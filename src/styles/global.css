@@ -1,0 +1,53 @@
+@import "tailwindcss";
+@import "@fontsource/gowun-batang/400.css";
+@import "@fontsource-variable/noto-sans-kr/wght.css";
+@import "@fontsource/cormorant-garamond/latin-500.css";
+@import "@fontsource/pinyon-script/latin-400.css";
+
+:root {
+  --sans: "Noto Sans KR Variable", "Apple SD Gothic Neo", sans-serif;
+  --serif: "Gowun Batang", "Batang", serif;
+  --script: "Pinyon Script", cursive;
+  --display: "Cormorant Garamond", serif;
+  --green: #4c6541;
+  --ink: #36382d;
+  --paper: #fffdf7;
+  --muted: #747668;
+  --rule: #dedfd0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 16px/1.65 var(--sans);
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+html:has(dialog[open]) { overflow: hidden; }
+dialog { margin: auto; color: var(--ink); }
+dialog::backdrop { background: #252b20ad; }
+a, button { touch-action: manipulation; }
+button, summary { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+svg { flex-shrink: 0; }
+:focus-visible { outline: 2px solid #698660; outline-offset: 4px; }
+::selection { background-color: #fde1ce; }
+.section { padding: clamp(68px, 7.6vw, 108px) 22px; text-align: center; }
+.eyebrow { font: 500 13px/1.6 var(--display); letter-spacing: .23em; text-indent: .23em; text-transform: uppercase; color: #738264; }
+.section-title { font: 400 clamp(28px, 3vw, 36px)/1.55 var(--serif); letter-spacing: .04em; color: #374b32; margin: 9px auto 0; }
+.section-desc { font: 400 clamp(16px, 1.65vw, 18px)/2 var(--serif); margin: 20px auto 30px; }
+.primary, .secondary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  min-height: 50px; padding: 12px 28px; border-radius: 99px; border: 1px solid var(--green);
+  font: 450 15px/1.4 var(--sans); color: var(--paper); background: var(--green); transition: background .2s;
+}
+.secondary { color: var(--green); border-color: #a7b19b; background: transparent; }
+@media (hover: hover) {
+  .primary:hover { background: #384f30; }
+  .secondary:hover { background: #ecf0e6; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

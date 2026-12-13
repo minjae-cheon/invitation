@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict'
+import { readFileSync, statSync } from 'node:fs'
+
+const site = new URL('https://minjae-cheon.github.io/invitation/')
+const dist = new URL('../dist/', import.meta.url)
+const read = path => readFileSync(new URL(path, dist), 'utf8')
+const checked = new Set()
+
+// Resolve references as the browser will on the GitHub Pages project path.
+function checkResource(ref, parent) {
+  const url = new URL(ref, parent)
+  if (url.origin !== site.origin || checked.has(url.pathname)) return
+  assert(url.pathname.startsWith(site.pathname), `Outside the project path: ${ref}`)
+  checked.add(url.pathname)
+  const path = url.pathname.slice(site.pathname.length) + (url.pathname.endsWith('/') ? 'index.html' : '')
+  const file = statSync(new URL(path, dist), { throwIfNoEntry: false })
+  assert(file?.isFile() && file.size, `Missing or empty asset: ${url.pathname}`)
+  if (path.endsWith('.css')) {
+    for (const [, asset] of read(path).matchAll(/url\(\s*["']?([^"'\s)]+)/g)) checkResource(asset, url)
+  }
+}
+
+function checkPage(route) {
+  const html = read(route + 'index.html')
+  const url = new URL(route, site)
+  assert(html.includes(`rel="canonical" href="${url.href}"`), `Wrong canonical URL for ${url.href}`)
+  const image = html.match(/property="og:image" content="([^"]+)"/)?.[1]
+  assert(image?.startsWith(site.href), `Missing or invalid sharing image for ${url.href}`)
+  checkResource(image, url)
+  for (const [, ref] of html.matchAll(/\s(?:href|src|poster)="([^"]+)"/g)) checkResource(ref, url)
+  for (const [, list] of html.matchAll(/\ssrcset="([^"]+)"/g)) {
+    for (const item of list.split(',')) checkResource(item.trim().split(/\s+/)[0], url)
+  }
+  return html
+}
+
+const home = checkPage('')
+const snap = checkPage('snap/')
+const music = home.match(/<audio\b[^>]*>/)?.[0] ?? ''
+assert.match(music, /src="\/invitation\/audio\/[^"]+\.mp3"/, 'Missing local background music')
+assert.match(music, /preload="none"/)
+assert.match(music, /\bloop\b/)
+assert.doesNotMatch(music, /\bautoplay\b/)
+assert(home.includes('Kevin MacLeod') && home.includes('https://creativecommons.org/licenses/by/4.0/'), 'Missing music credit')
+assert(home.includes('href="/invitation/snap/"'), 'Missing guest snap link')
+assert(snap.includes('href="/invitation/"') && snap.includes('id="snap-files"'), 'Incomplete guest snap page')
+const gallery = home.match(/<section[^>]*id="gallery"[^>]*>(.*?)<\/section>/s)?.[1]
+assert.match(gallery ?? '', /<img\s[^>]*src="[^"]+"/, 'Empty gallery')
+
+assert(home.includes('href="/invitation/wedding.ics"'), 'Missing calendar link')
+const calendar = read('wedding.ics')
+const datetime = home.match(/<time datetime="([^"]+)"/)?.[1]
+assert(datetime, 'Missing wedding date')
+const start = new Date(datetime).toISOString().replace(/[-:]/g, '').replace('.000Z', 'Z')
+assert.match(calendar, /^BEGIN:VCALENDAR.*BEGIN:VEVENT.*END:VEVENT.*END:VCALENDAR\s*$/s)
+assert(calendar.includes('DTSTART:' + start), 'Calendar start differs from the invitation')
+assert.match(read('snap-qr.svg'), /<svg\b[^>]*viewBox=.*<path\b[^>]* d="[^"]+".*<\/svg>/s, 'Invalid QR SVG')
+
+console.log(`Verified both pages, ${checked.size} local resources, music, calendar and QR SVG.`)

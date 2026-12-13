@@ -1,0 +1,187 @@
+---
+const groups = [
+  { name: 'side', label: '어느 쪽 하객이신가요?', options: [['groom', '신랑 측'], ['bride', '신부 측']] },
+  { name: 'attending', label: '참석 여부', options: [['yes', '참석해요'], ['no', '참석이 어려워요']] },
+]
+---
+
+<section id="rsvp" class="section" aria-labelledby="rsvp-title">
+  <svg class="letter" width="68" height="60" viewBox="0 0 68 60" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 26 34 9l22 17v27H12z" fill="#f9f5e4" />
+    <path d="M17 31V16h34v15" fill="#fffdf7" />
+    <path d="M12 26 34 42 56 26v27H12z" fill="#fffdf7" />
+    <path d="m12 53 17-14m10 0 17 14M34 36Q35 20 42 9" />
+    <path d="M36 25q-11 0-10-10 9 3 10 10Zm-1 5q4-9 12-9-1 8-12 9Z" fill="#a4b68a" />
+    <path d="M43 5q4-6 5 1 7 2 0 6 0 7-6 2-6 2-4-4-4-6 5-5Z" fill="#fffdf7" />
+    <circle cx="43.5" cy="9.5" r="2.2" fill="#e6b15c" stroke="none" />
+  </svg>
+  <p class="eyebrow" lang="en">RSVP</p>
+  <h2 id="rsvp-title" class="section-title">참석 여부</h2>
+  <p class="section-desc">
+    한 분 한 분 정성껏 모실 수 있도록<br />
+    참석 여부를 미리 알려주시면 감사하겠습니다.
+  </p>
+  <button type="button" class="primary" data-open="rsvp" aria-haspopup="dialog">참석 여부 전달하기</button>
+</section>
+
+<section id="guestbook" class="section" aria-labelledby="guestbook-title">
+  <p class="eyebrow" lang="en">Guest Book</p>
+  <h2 id="guestbook-title" class="section-title">방명록</h2>
+  <p class="section-desc">두 사람에게 따뜻한 축하의 말을 남겨주세요.</p>
+  <button type="button" class="secondary" data-open="guestbook" aria-haspopup="dialog">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m3 21 5-1L21 7q1-1 0-2l-2-2q-1-1-2 0L4 16zM15 5l4 4M12 21h9" />
+    </svg>
+    축하 글 남기기
+  </button>
+  <div class="notes">
+    <p id="guestbook-demo" class="notice" hidden>미리보기용 방명록이에요. 새 글은 이 화면에만 표시돼요.</p>
+    <p id="guestbook-status" class="notice" role="status"></p>
+    <button type="button" class="more" id="guestbook-retry" hidden>다시 불러오기</button>
+    <ul id="guestbook-list"></ul>
+    <button type="button" class="more" id="guestbook-more" hidden>더 보기</button>
+  </div>
+</section>
+
+<template id="guestbook-entry">
+  <li>
+    <div class="note-meta"><strong></strong><time></time></div>
+    <p class="note-body"></p>
+  </li>
+</template>
+
+<dialog id="response-dialog" aria-labelledby="response-heading">
+  <div class="panel">
+    <button type="button" class="close" aria-label="닫기" data-dismiss>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+        <path d="m5 5 14 14M19 5 5 19" />
+      </svg>
+    </button>
+    <h2 id="response-heading" tabindex="-1" autofocus></h2>
+    <p id="response-demo" class="notice" hidden>미리보기 중이에요. 입력한 내용은 실제로 전송되지 않아요.</p>
+
+    <form id="rsvp-form" hidden>
+      <label>성함<input name="name" type="text" maxlength="30" autocomplete="name" required pattern=".*\S.*" /></label>
+      {groups.map(({ name, label, options }) => (
+        <fieldset>
+          <legend>{label}</legend>
+          <div class="choices">
+            {options.map(([value, text]) => (
+              <label>
+                <input type="radio" name={name} value={value} required checked={name === 'attending' && value === 'yes'} />
+                <span>{text}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ))}
+      <fieldset id="attendance-details">
+        <div class="attendance">
+          <label>참석 인원
+            <select name="guests">
+              {Array.from({ length: 20 }, (_, i) => <option value={i + 1}>{i + 1}명 (본인 포함)</option>)}
+            </select>
+          </label>
+          <fieldset>
+            <legend>식사 여부 (일행 포함)</legend>
+            <div class="choices">
+              <label><input type="radio" name="meal" value="yes" required /><span>식사</span></label>
+              <label><input type="radio" name="meal" value="no" required /><span>안 함</span></label>
+            </div>
+          </fieldset>
+        </div>
+      </fieldset>
+      <div>
+        <label class="consent"><input name="consent" type="checkbox" required />개인정보 수집 및 이용에 동의합니다 (필수)</label>
+        <p class="help">예식 준비를 위해 성함, 신랑·신부 측, 참석 여부와 인원, 식사 여부를 수집하고 예식 30일 후 파기합니다. 동의하지 않으면 응답을 제출할 수 없습니다.</p>
+      </div>
+      <button type="submit" class="primary">참석 여부 전달하기</button>
+    </form>
+
+    <form id="guestbook-form" hidden>
+      <label>이름<input name="name" type="text" maxlength="30" autocomplete="name" required pattern=".*\S.*" /></label>
+      <label>축하 메시지
+        <textarea name="message" rows="5" maxlength="500" placeholder="두 사람에게 전하고 싶은 이야기" required></textarea>
+        <span class="help">최대 500자 · 작성한 이름과 글은 방문자 모두에게 공개돼요.</span>
+      </label>
+      <button type="submit" class="primary">축하 글 남기기</button>
+    </form>
+
+    <p id="response-error" role="alert"></p>
+    <div id="response-done" hidden>
+      <p id="response-result"></p>
+      <button type="button" class="primary" data-dismiss>확인</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  import '../scripts/responses'
+</script>
+
+<style>
+  #rsvp { background: #f2f4e9; }
+  .letter { display: block; margin: 0 auto 1.35rem; color: #5a714c; }
+  .notes { margin: 2.25rem auto 0; max-width: 36rem; }
+  .notice, .help { color: #6a7163; font: 400 .8rem/1.7 var(--sans); word-break: keep-all; }
+  .notice { background: #f1f2e9; padding: .65rem .9rem; border-radius: .3rem; text-align: center; margin-bottom: 1rem; }
+  .notice:empty, #response-error:empty, [hidden] { display: none; }
+  .notes ul { list-style: none; padding: 0; margin: 0; text-align: left; }
+  .notes li { padding: 1.5rem .3rem; border-top: 1px solid #dadfd1; }
+  .notes li:last-child { border-bottom: 1px solid #dadfd1; }
+  .note-meta { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; }
+  .note-meta strong { font: 500 .94rem/1.5 var(--sans); color: #465d3c; overflow-wrap: anywhere; }
+  .note-meta time { font: 400 .8rem var(--sans); color: #72786b; white-space: nowrap; }
+  .note-body { margin: .65rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 1rem/1.9 var(--serif); }
+  .more { padding: .8rem; margin-top: 1rem; font: 500 .9rem var(--sans); color: #4c6541; text-decoration: underline; text-underline-offset: .4rem; }
+
+  dialog {
+    background: #fffdf7;
+    width: min(28.5rem, 94vw);
+    max-height: 90dvh;
+    border: 0;
+    border-radius: 1rem;
+    padding: 0;
+    font: 400 .91rem/1.5 var(--sans);
+    overscroll-behavior: contain;
+    text-align: left;
+  }
+  .panel { padding: 2.25rem clamp(1rem, 5vw, 2rem) 1.8rem; }
+  .close { position: absolute; top: .45rem; right: .45rem; display: grid; width: 44px; height: 44px; place-items: center; }
+  #response-heading { font: 500 1.4rem/1.5 var(--serif); text-align: center; margin: 0 1rem 1.4rem; outline: none; }
+  form { display: grid; gap: 1.15rem; }
+  fieldset { min-width: 0; border: none; margin: 0; padding: 0; }
+  legend, label { display: block; font-weight: 500; }
+  input[type="text"], textarea, select, .choices span {
+    display: block;
+    width: 100%;
+    padding: .72rem .6rem;
+    margin-top: .38rem;
+    background: #fffefa;
+    border: 1px solid #ccd2c3;
+    border-radius: .45rem;
+    font-weight: 400;
+    color: #303928;
+    min-height: 46px;
+  }
+  input[type="text"], textarea, select { font-size: 1rem; }
+  textarea { resize: vertical; }
+  .choices, .attendance { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+  .attendance { grid-template-columns: minmax(0, 1.1fr) 1fr; column-gap: .9rem; }
+  .choices label { position: relative; }
+  .choices input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .choices span { text-align: center; padding-inline: .25rem; }
+  .choices input:checked + span { color: #364f2c; background: #e6ecdd; border-color: #4c6541; font-weight: 500; }
+  .choices input:focus-visible + span, select:focus-visible, textarea:focus-visible, input[type="text"]:focus-visible { outline: 2px solid #4c6541; outline-offset: 2px; }
+  .consent { display: flex; gap: .5rem; align-items: center; font-size: .85rem; cursor: pointer; }
+  input[type="checkbox"] { accent-color: #4c6541; width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
+  .help { display: block; margin-top: .5rem; }
+  dialog .primary { width: 100%; }
+  button:disabled { opacity: .7; cursor: wait; }
+  #response-error { margin: .8rem 0 0; color: #9d443a; }
+  #response-result { text-align: center; margin-bottom: 1.5rem; }
+  @media (max-width: 390px) {
+    .attendance { grid-template-columns: 1fr; }
+    .choices span { font-size: .85rem; }
+  }
+</style>

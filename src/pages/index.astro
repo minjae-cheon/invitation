@@ -1,0 +1,151 @@
+---
+import Layout from '../layouts/Layout.astro'
+import Cover from '../components/Cover.astro'
+import Calendar from '../components/Calendar.astro'
+import Gallery from '../components/Gallery.astro'
+import Responses from '../components/Responses.astro'
+import { wedding, names } from '../data/wedding'
+import { Phone, MessageCircle, MapPin, Copy, Share2, LinkHorizontal, Camera, ChevronUp, ArrowUpRight } from '@lucide/astro'
+
+const base = import.meta.env.BASE_URL
+const destination = encodeURIComponent(wedding.venue)
+---
+<Layout>
+  <Cover />
+  <main>
+    <section class="section greeting" id="invitation">
+      <img class="bouquet" src={base + 'images/detail.webp'} width="178" height="178" loading="lazy" alt="" />
+      <p class="eyebrow" lang="en">Invitation</p>
+      <h2 class="section-title">초대합니다</h2>
+      {wedding.greeting.map(line => <p class="section-desc whitespace-pre-line">{line}</p>)}
+      <div class="sign">
+        <span>신랑</span>{wedding.groom}
+        <img src={base + 'flower.svg'} alt="" width="14" height="14" />
+        <span>신부</span>{wedding.bride}
+      </div>
+      {wedding.contacts.map(c => (
+        <div class="contact">
+          {c.label}
+          <a href={'tel:' + c.phone} aria-label={c.label + ' 전화'}><Phone size={18}/></a>
+          <a href={'sms:' + c.phone} aria-label={c.label + ' 문자'}><MessageCircle size={18}/></a>
+        </div>
+      ))}
+    </section>
+    <Calendar />
+    <Gallery />
+    <section class="section location" id="location">
+      <p class="eyebrow" lang="en">Location</p>
+      <h2 class="section-title">오시는 길</h2>
+      <div class="venue">
+        <MapPin size={29} stroke-width={1.35} />
+        <h3>{wedding.venue} {wedding.hall}</h3>
+        <div class="address">
+          <p>{wedding.address}</p>
+          <button type="button" data-copy={wedding.address} aria-label="예식장 주소 복사"><Copy size={16}/></button>
+        </div>
+        <div class="flex flex-wrap gap-2 justify-center mt-6">
+          <a class="secondary" href={'https://map.naver.com/p/search/' + destination} target="_blank" rel="noopener noreferrer">네이버지도 <ArrowUpRight size={16}/></a>
+          <a class="secondary" href={'https://map.kakao.com/link/search/' + destination} target="_blank" rel="noopener noreferrer">카카오맵 <ArrowUpRight size={16}/></a>
+        </div>
+        {wedding.venueLink && <a class="inline-block mt-5 underline underline-offset-4" href={wedding.venueLink} target="_blank" rel="noopener noreferrer">예식장 홈페이지</a>}
+      </div>
+      {wedding.directions.map(dir => <dl class="directions"><dt>{dir.label}</dt><dd>{dir.note}</dd></dl>)}
+    </section>
+    {wedding.accounts.length > 0 &&
+      <section class="section">
+        <p class="eyebrow" lang="en">For the couple</p>
+        <h2 class="section-title">마음 전하실 곳</h2>
+        {wedding.accounts.map(a =>
+          <details class="account">
+            <summary>{a.label}</summary>
+            <p>{a.bank} {a.number} · {a.holder}</p>
+            <button type="button" class="secondary" data-copy={a.number}>계좌번호 복사 <Copy size={16}/></button>
+          </details>
+        )}
+      </section>
+    }
+    <Responses />
+    <section class="section snap-link" id="snap">
+      <img src={base + 'images/hands.webp'} class="portrait" alt="" width="230" height="230" loading="lazy"/>
+      <div>
+        <p class="eyebrow" lang="en">Guest Snap</p>
+        <h2 class="section-title">하객 스냅</h2>
+        <p class="section-desc">여러분이 담아주신 그날의 순간들을<br />저희 두 사람에게 선물해 주세요.</p>
+        <a class="primary" href={base + 'snap/'}><Camera size={19} stroke-width={1.5}/>사진과 영상 보내기</a>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <a href="#top" class="go-top" aria-label="맨 위로"><ChevronUp size={24}/></a>
+    <p lang="en">With love</p>
+    <span>{names}</span>
+    <div class="flex flex-wrap justify-center gap-5 mt-8">
+      <button data-share><Share2 size={16}/>청첩장 공유</button>
+      <button data-copy-url><LinkHorizontal size={18}/>링크 복사</button>
+    </div>
+    <small class="music-credit">
+      <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100207" lang="en" target="_blank" rel="noopener noreferrer">Heartwarming · Kevin MacLeod (incompetech.com)</a><br />
+      <a href="https://creativecommons.org/licenses/by/4.0/" lang="en" target="_blank" rel="license noopener noreferrer">CC BY 4.0</a> · 음량 조정 및 MP3 재인코딩
+    </small>
+  </footer>
+  <div id="notice" role="status"></div>
+</Layout>
+<script>
+  import { description, names } from '../data/wedding'
+  const link = new URL(import.meta.env.BASE_URL, window.location.origin).href
+  const notice = document.getElementById('notice')!
+  let timeout: number
+  function inform(text: string) {
+    notice.textContent = text
+    clearTimeout(timeout)
+    timeout = window.setTimeout(() => { notice.textContent = '' }, 2600)
+  }
+  window.addEventListener('notice', e => inform((e as CustomEvent).detail))
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text)
+      inform('복사했어요.')
+    } catch { window.prompt('아래 내용을 길게 눌러 복사해 주세요.', text) }
+  }
+  document.querySelectorAll<HTMLElement>('[data-copy],[data-copy-url]').forEach(b => b.onclick = () => copy(b.dataset.copy ?? link))
+  document.querySelectorAll<HTMLButtonElement>('[data-share]').forEach(b => b.onclick = async () => {
+    if (!navigator.share) return copy(link)
+    try {
+      await navigator.share({ title: names+' 결혼합니다', text: names+' 결혼합니다\n'+description, url:link })
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name==='AbortError')) await copy(link)
+    }
+  })
+</script>
+<style>
+  .greeting { padding-top:clamp(40px,5vw,78px); }
+  .bouquet { margin:0 auto 20px; width:clamp(134px,15vw,178px); mix-blend-mode:multiply; mask-image:radial-gradient(ellipse,black 46%,#000a 63%,transparent 73%); }
+  .sign { display:flex; justify-content:center; align-items:center; font:400 20px/1.8 var(--serif); gap:10px; margin-top:46px; letter-spacing:.04em; }
+  .sign span { font-size:14px; color:#6d705d; }
+  .sign img { margin:0 8px; }
+  .contact { display:flex; gap:20px; align-items:center; justify-content:center; margin-top:20px; }
+  .location { padding-top: 10px; }
+  .venue { margin:32px auto 0; }
+  .venue > :global(svg) { color:var(--green); margin:0 auto 14px; }
+  h3 { font:400 clamp(20px,2.8vw,25px)/1.6 var(--serif) }
+  .address { display:flex; align-items:center; justify-content:center; font-size:15px; color:#626354; }
+  .address button, .contact a { padding:13px;color:var(--green); }
+  .venue .secondary { min-width:136px; padding-inline:18px; }
+  .account, .directions { max-width:460px; margin:25px auto 0; padding:22px 5px; border-block:1px solid var(--rule); }
+  .account p, dd { margin: 14px 0; }
+  .snap-link { background:#f6f3e8; display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:clamp(30px,6vw,100px); }
+  .portrait { border-radius:50% 50% 6px 6px; aspect-ratio:4/5; object-fit:cover; }
+  footer { color:var(--green); padding:60px 20px 74px; }
+  .go-top { display:inline-block; padding:10px 16px; margin-bottom:30px; }
+  footer p { font:400 46px/1.3 var(--script); }
+  footer span { font:400 18px/1.8 var(--serif); letter-spacing:.12em; }
+  footer button { display:flex; align-items:center; gap:7px; padding:12px 6px; font-size:14px; }
+  .music-credit { display:block; margin-top:26px; font-size:12px; line-height:2; color:#686956; }
+  .music-credit a { text-decoration:underline; text-underline-offset:3px; text-decoration-color:#68695675; }
+  #notice:not(:empty) { position:fixed; z-index:20; bottom:48px; left:50%; transform:translateX(-50%); background:#2f392bf2; color:white; padding:12px 24px; border-radius:30px; white-space:nowrap; }
+  @media(max-width:600px) {
+    .snap-link { flex-direction:column; }
+    .portrait { width:190px; }
+    .address { font-size:14px; }
+  }
+</style>

@@ -1,0 +1,141 @@
+---
+import { ChevronDown, Menu, X, EighthNote, AudioLines, Share2, ArrowUpRight } from '@lucide/astro'
+import { wedding, koreanDate, koreanTime, start } from '../data/wedding'
+const base = import.meta.env.BASE_URL
+const mobileCover = base + 'images/invitation-mobile.webp'
+const links = [
+  ['초대합니다', '#invitation'], ['예식 일시', '#calendar'], ['우리의 순간', '#gallery'],
+  ['오시는 길', '#location'], ['참석 여부', '#rsvp'], ['방명록', '#guestbook'], ['하객 스냅', base + 'snap/'],
+]
+---
+<div class="controls">
+  <audio preload="none" loop src={base + 'audio/heartwarming.mp3'}></audio>
+  <button class="round" type="button" id="music" title="Heartwarming · Kevin MacLeod" aria-label="배경음악 재생" aria-pressed="false">
+    <EighthNote size={20} stroke-width={1.6}/><AudioLines size={20} stroke-width={1.6}/>
+  </button>
+  <button class="round" type="button" id="open-menu" aria-label="메뉴 열기" aria-haspopup="dialog"><Menu size={22} stroke-width={1.5}/></button>
+</div>
+<dialog id="menu" aria-label="청첩장 메뉴">
+  <button class="round close" aria-label="메뉴 닫기"><X size={23} stroke-width={1.5}/></button>
+  <p lang="en">Our Wedding</p>
+  <nav>
+    {links.map(([label, href]) => <a href={href}>{label}{href.endsWith('/') && <ArrowUpRight size={16}/>}</a>)}
+  </nav>
+  <button class="secondary" type="button" data-share><Share2 size={16} />청첩장 공유하기</button>
+</dialog>
+<header class="cover" id="top">
+  <picture style={{ '--mobile-cover': `url(${mobileCover})` }}>
+    <source media="(max-aspect-ratio: 9/10)" srcset={mobileCover} />
+    <img alt="" src={base + 'images/invitation.webp'} fetchpriority="high" width="1536" height="1024" />
+  </picture>
+  <div class="petals" aria-hidden="true">{Array.from({length: 7}, (_, i) =>
+    <i style={`--x:${[14,76,5,86,22,67,96][i]}%;--delay:-${[9,6,3,13,1,14,7][i]}s;--speed:${14+i%3*3}s`}></i>)}
+  </div>
+  <div class="cover-text">
+    <p class="script" lang="en">Our Wedding</p>
+    <h1>
+      <span>{wedding.groom}</span>
+      <svg width="30" height="28" viewBox="0 0 32 30" role="img" aria-label="그리고">
+        <path fill="#ec8a77" d="M15 29C12 23 0 16 1 7 .9-.3 11-3 16 10 20-2 31-3 31 6 31 14 21 22 15 29Z" />
+        <path fill="#f6a28b" d="M15 26C5 18 0 10 3 5c4-7 10 0 13 7C22-1 30 1 29 9c-1 6-9 13-14 17" />
+        <path d="M4 10q-1-6 4-6" stroke="#ffdfbc" stroke-linecap="round" fill="none" />
+      </svg>
+      <span>{wedding.bride}</span>
+    </h1>
+    <div class="ornament" aria-hidden="true"><img src={base + 'flower.svg'} alt="" width="17" height="17" /></div>
+    <time datetime={start.toISOString()}>{koreanDate} {koreanTime}</time>
+    <p class="place">{wedding.venue}{wedding.hall && ' ' + wedding.hall}</p>
+  </div>
+  <a class="round down" href="#invitation" aria-label="초대의 글 보기"><ChevronDown size={21} stroke-width={1.5}/></a>
+</header>
+<script>
+  const menu = document.querySelector<HTMLDialogElement>('#menu')!
+  document.getElementById('open-menu')!.addEventListener('click', () => menu.showModal())
+  menu.addEventListener('click', e => {
+    if ((e.target as Element).closest('a, button')) menu.close()
+    const bounds = menu.getBoundingClientRect()
+    if (e.clientX < bounds.left || e.clientX > bounds.right || e.clientY < bounds.top || e.clientY > bounds.bottom) menu.close()
+  })
+  const music = document.querySelector<HTMLAudioElement>('.controls audio')!
+  const play = document.querySelector<HTMLButtonElement>('#music')!
+  music.volume = .65
+  play.addEventListener('click', async () => {
+    if (!music.paused) { music.pause(); return }
+    try { await music.play() }
+    catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
+      window.dispatchEvent(new CustomEvent('notice', { detail: '배경음악을 재생할 수 없어요.' }))
+    }
+  })
+  for (const type of ['play','pause','error']) music.addEventListener(type, () => {
+    play.setAttribute('aria-pressed', String(!music.paused))
+    play.setAttribute('aria-label', music.paused ? '배경음악 재생' : '배경음악 일시정지')
+  })
+</script>
+
+<style>
+  .cover { position: relative; isolation: isolate; height: clamp(55vw, 100svh, 80vw); min-height: 540px; overflow: hidden; background: #fff5e9; container-type: size; }
+  picture, picture img, .petals { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+  picture img { object-fit: cover; object-position: 50% 48%; }
+  .cover-text { height: 46.4%; padding-top: 2.5cqh; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--serif); color: #393a28; }
+  .script { font: 400 9.2cqh/1.2 var(--script); color: #52683d; transform: rotate(-4deg); margin-bottom: 1.7cqh; }
+  h1 { display:flex; align-items:center; gap: 2.65cqh; font-size: 5.85cqh; font-weight: 400; line-height: 1.4; letter-spacing: .095em; }
+  h1 span { text-indent:.095em }
+  h1 svg { width: 2.85cqh; height:auto; transform:rotate(-6deg) }
+  .ornament { display:flex; gap: 12px; align-items:center; margin-block: 2.15cqh; }
+  .ornament::before,.ornament::after { content:''; width: 6.8cqh; height: 1px; background: linear-gradient(to right, transparent, #939765ad); }
+  .ornament::after { transform:rotate(180deg); }
+  .ornament img { width:1.75cqh; height:1.75cqh; transform:rotate(18deg); }
+  time,.place { font-size: max(16px,2.25cqh); letter-spacing:.045em; line-height: 1.8; }
+  .place { font-size: max(15px,2.05cqh); }
+  .round { width: 46px; height: 46px; display:grid; place-items:center; border-radius:100%; color:#3e522d; background: #fffdf3eb; box-shadow: 0 2px 14px #62532a14; border: 1px solid #fffef3; transition: background .2s; }
+  .round:hover { background:white; }
+  .controls { position: fixed; top: calc(env(safe-area-inset-top) + clamp(16px,2.3vw,36px)); right:clamp(16px,2.7vw,44px); display:flex; gap:10px; z-index:10; }
+  #music[aria-pressed="false"] :global(svg:last-child), #music[aria-pressed="true"] :global(svg:first-child) {display:none}
+  #music[aria-pressed="true"] { background: var(--green); color: white; }
+  .down { position:absolute; left:calc(50% - 21px); bottom: 3.2%; width:42px; height:42px; }
+  #menu { background:var(--paper); width:min(360px,90vw); color:var(--green); padding: 60px 25px 44px; border-radius: 46% 46% 8px 8px / 22% 22% 8px 8px; max-height:90svh; }
+  #menu .close { box-shadow:none; margin: 0 auto 16px; background:none; border:0; width:38px; height:38px; }
+  #menu p { font: 39px/1.3 var(--script); }
+  nav { padding:22px 0 28px; }
+  nav a { font: 19px/2.45 var(--serif); display:flex; gap:5px; align-items:center; justify-content:center; }
+  nav a:hover { color:#b65b45; }
+  .petals { pointer-events: none; }
+  .petals i { position:absolute; top:-3%; left:var(--x); width: 10px; height:16px; border-radius: 90% 10% 90% 10%; background:linear-gradient(70deg,#f1a083,#fdd2c1); animation: fall var(--speed) var(--delay) infinite linear; }
+  .petals i:nth-child(even) { background:linear-gradient(50deg,#f6b847,#ffd888); height:11px; width:7px; }
+  @keyframes fall {
+    0% { transform: translate(0,0) rotate(0deg); opacity:0 }
+    20% { transform:translate(-5vw,22cqh) rotate(100deg); opacity:.7 }
+    50% { transform:translate(3vw,52cqh) rotate(230deg); opacity:.55 }
+    80%,100% { transform:translate(-3vw,90cqh) rotate(325deg); opacity:0 }
+  }
+  @media (min-aspect-ratio: 2/1) { .cover { min-height: 510px; } }
+  @media (min-aspect-ratio: 9/10) and (max-aspect-ratio: 5/4) {
+    .cover { height: 96vw; }
+  }
+  @media (max-aspect-ratio: 9/10) {
+    .cover { height:clamp(141vw,100svh,215vw); min-height: 555px; }
+    .cover-text { height: 51%; padding-top:7.5cqh; }
+    .script { font-size:min(14cqw,7.5cqh); margin-bottom:2.25cqh; }
+    h1 { font-size:min(9cqw,4.9cqh); gap:4cqw; }
+    h1 svg { width:4.5cqw; }
+    time { font-size:min(4.6cqw,2.3cqh); }
+    .place { font-size:min(4.25cqw,2.15cqh); }
+    .ornament { margin-block: 2.55cqh; }
+  }
+  /* On tall phones, keep the stars at the edges without stretching the couple. */
+  @media (max-aspect-ratio: 9/16) {
+    picture::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--mobile-cover) center top / 100% auto no-repeat;
+      mask-image: linear-gradient(black 22%, transparent 31%);
+    }
+  }
+  @media(max-width: 680px) {
+    .controls { gap:8px; }
+    .round { width:40px; height:40px; }
+    .down { bottom: max(15px, env(safe-area-inset-bottom)); }
+  }
+</style>

@@ -1,0 +1,129 @@
+---
+import { ChevronDown, ChevronLeft, ChevronRight, X } from '@lucide/astro'
+import { wedding } from '../data/wedding'
+
+const { gallery } = wedding
+const previewCount = 8
+---
+
+<section class="section" id="gallery" aria-labelledby="gallery-title">
+  <p class="eyebrow" lang="en">Gallery</p>
+  <h2 class="section-title" id="gallery-title">우리의 순간</h2>
+  <div class="moments" id="moments">
+    {gallery.map(({ src, alt }, i) => (
+      <button type="button" aria-label={alt + ' 크게 보기'} aria-haspopup="dialog" hidden={i >= previewCount}>
+        <img src={import.meta.env.BASE_URL + 'images/' + src} alt={alt} width="623" height="623" loading="lazy" decoding="async" />
+      </button>
+    ))}
+  </div>
+  {gallery.length > previewCount && (
+    <button type="button" class="secondary" id="gallery-toggle" aria-controls="moments" aria-expanded="false">
+      <span>{gallery.length - previewCount}장 더 보기</span>
+      <span>접기</span>
+      <ChevronDown size={17} aria-hidden="true" />
+    </button>
+  )}
+  <dialog id="lightbox" aria-label="우리의 순간 크게 보기">
+    <button type="button" class="close" aria-label="갤러리 닫기"><X size={26} stroke-width={1.4}/></button>
+    <img alt="" draggable="false" />
+    <button type="button" class="prev" aria-label="이전 사진" hidden={gallery.length < 2}><ChevronLeft size={30} stroke-width={1.4}/></button>
+    <span aria-live="polite"></span>
+    <button type="button" class="next" aria-label="다음 사진" hidden={gallery.length < 2}><ChevronRight size={30} stroke-width={1.4}/></button>
+  </dialog>
+</section>
+
+<script>
+  const viewer = document.querySelector<HTMLDialogElement>('#lightbox')!
+  const full = viewer.querySelector('img')!
+  const thumbnails = document.querySelectorAll<HTMLButtonElement>('#gallery .moments button')
+  const toggle = document.querySelector<HTMLButtonElement>('#gallery-toggle')
+  const extra = document.querySelectorAll<HTMLButtonElement>('#moments button[hidden]')
+  toggle?.addEventListener('click', event => {
+    const expanded = toggle.getAttribute('aria-expanded') === 'true'
+    toggle.setAttribute('aria-expanded', String(!expanded))
+    extra.forEach(button => { button.hidden = expanded })
+    if (expanded) toggle.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+    else if (event.detail === 0) extra[0]?.focus()
+  })
+  let current = 0
+
+  function show(index: number) {
+    const count = thumbnails.length
+    current = (index + count) % count
+    const image = thumbnails[current].querySelector('img')!
+    full.src = image.src
+    full.alt = image.alt
+    viewer.querySelector('span')!.textContent = `${current + 1} / ${count}`
+  }
+
+  thumbnails.forEach((button, index) => {
+    button.onclick = () => {
+      show(index)
+      viewer.showModal()
+    }
+  })
+  viewer.querySelector<HTMLButtonElement>('.prev')!.onclick = () => show(current - 1)
+  viewer.querySelector<HTMLButtonElement>('.next')!.onclick = () => show(current + 1)
+  viewer.querySelector<HTMLButtonElement>('.close')!.onclick = () => viewer.close()
+  viewer.onclick = event => { if (event.target === viewer) viewer.close() }
+  viewer.onkeydown = event => {
+    if (event.key === 'ArrowLeft') show(current - 1)
+    if (event.key === 'ArrowRight') show(current + 1)
+  }
+
+  let start: Touch | undefined
+  full.ontouchstart = event => { start = event.touches.length === 1 ? event.touches[0] : undefined }
+  full.ontouchend = event => {
+    if (!start) return
+    const end = event.changedTouches[0]
+    const dx = end.clientX - start.clientX
+    const dy = end.clientY - start.clientY
+    if (Math.abs(dx) > Math.max(40, Math.abs(dy))) show(current + (dx < 0 ? 1 : -1))
+    start = undefined
+  }
+</script>
+
+<style>
+  .moments {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    max-width: 1040px;
+    margin: 34px auto 0;
+    gap: clamp(9px, 1.3vw, 18px);
+  }
+  .moments button { cursor: zoom-in; overflow: hidden; border-radius: 3px; }
+  .moments img { width: 100%; aspect-ratio: 1; object-fit: cover; transition: transform .5s; }
+  #gallery-toggle { margin-top: 28px; min-width: 154px; }
+  #gallery-toggle[aria-expanded="false"] span:last-of-type,
+  #gallery-toggle[aria-expanded="true"] span:first-of-type { display: none; }
+  #gallery-toggle[aria-expanded="true"] :global(svg) { transform: rotate(180deg); }
+  @media (hover: hover) {
+    .moments button:hover img { transform: scale(1.04); }
+    dialog button:hover { background: #ffffff1a; }
+  }
+  dialog {
+    --controls: max(66px, calc(env(safe-area-inset-bottom) + 54px));
+    --top: max(66px, calc(env(safe-area-inset-top) + 54px));
+    max-width: none; max-height: none; width: 100%; height: 100dvh;
+    color: var(--paper); background: #15190fd9;
+  }
+  dialog[open] { display: grid; place-items: center; grid-template-rows: var(--top) 1fr var(--controls); }
+  dialog img { grid-row: 2; width: auto; height: auto; max-width: 84vw; max-height: calc(100dvh - var(--top) - var(--controls)); touch-action: pan-y pinch-zoom; }
+  dialog button {
+    display: grid; place-items: center; position: absolute;
+    width: 48px; height: 48px; border-radius: 50%; outline-color: var(--paper);
+  }
+  dialog button[hidden] { display: none; }
+  .close { top: calc(var(--top) - 54px); right: max(12px, env(safe-area-inset-right)); }
+  .prev { left: 1.5vw; }
+  .next { right: 1.5vw; }
+  .prev, .next { top: calc(50% - 24px); }
+  dialog span { grid-row: 3; font: 500 20px/1 var(--display); letter-spacing: .14em; padding-bottom: env(safe-area-inset-bottom); }
+  @media (max-width: 700px) {
+    .moments { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 25px; }
+    dialog img { max-width: 100vw; }
+    .prev, .next { top: auto; bottom: calc(var(--controls) - 54px); }
+    .prev { left: calc(50% - 112px); }
+    .next { right: calc(50% - 112px); }
+  }
+</style>

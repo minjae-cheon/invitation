@@ -1,0 +1,84 @@
+---
+import { CalendarPlus, ChevronDown } from '@lucide/astro'
+import { wedding, year, month, day, start, koreanDate, koreanTime, names } from '../data/wedding'
+
+const monthName = new Date(Date.UTC(year, month - 1, 1)).toLocaleString('en', { month: 'long', timeZone: 'UTC' })
+const offset = new Date(Date.UTC(year, month - 1, 1)).getUTCDay()
+const length = new Date(Date.UTC(year, month, 0)).getUTCDate()
+const dates = Array.from({ length: offset + length }, (_, i) => i + 1 - offset)
+const stamp = (date: Date) => date.toISOString().replace(/[-:]/g, '').replace('.000', '')
+const params = new URLSearchParams({
+  action: 'TEMPLATE',
+  text: names + ' 결혼식',
+  location: [wedding.venue, wedding.hall, wedding.address].filter(Boolean).join(' '),
+  dates: stamp(start) + '/' + stamp(new Date(start.getTime() + 3_600_000)),
+  ctz: 'Asia/Seoul',
+})
+---
+
+<section class="section" id="calendar" aria-labelledby="calendar-title">
+  <h2 id="calendar-title" lang="en">{monthName} {year}</h2>
+  <time datetime={start.toISOString()}>{koreanDate} {koreanTime}</time>
+  <div class="month" aria-hidden="true">
+    {Array.from('일월화수목금토', weekday => <span class="weekday">{weekday}</span>)}
+    {dates.map(date => (
+      <span class:list={{ marked: date === day }}>
+        {date === day && (
+          <svg width="37" height="35" viewBox="0 0 37 35" fill="#f5b8a6">
+            <path d="M18.3 33.4C13.8 30 1 20 1.2 10.9 1.5 1.2 12.2-2 18.1 6.6 24.3-2.8 35.7 1.4 35.6 11.3 35.5 19 23 30.6 18.3 33.4Z"/>
+          </svg>
+        )}
+        {date > 0 && date}
+      </span>
+    ))}
+  </div>
+  <p class="countdown" data-ceremony={wedding.date}></p>
+  <details>
+    <summary class="secondary"><CalendarPlus size={17} stroke-width={1.5} />일정 추가하기<ChevronDown size={15} /></summary>
+    <div class="links">
+      <a href={import.meta.env.BASE_URL + 'wedding.ics'} download="wedding.ics">기본 캘린더 <small>(.ics)</small></a>
+      <a href={'https://calendar.google.com/calendar/render?' + params} target="_blank" rel="noopener noreferrer">Google 캘린더</a>
+    </div>
+  </details>
+</section>
+
+<script>
+  const countdown = document.querySelector<HTMLElement>('[data-ceremony]')!
+  const dayMs = 86_400_000
+  const eventDay = Date.parse(countdown.dataset.ceremony!) / dayMs
+  function updateCountdown() {
+    const seoulNow = Date.now() + 9 * 3_600_000
+    const days = eventDay - Math.floor(seoulNow / dayMs)
+    countdown.textContent = days > 0 ? '결혼식까지 ' + days + '일 남았습니다'
+      : days === 0 ? '오늘, 저희 결혼합니다' : '저희의 시작을 축하해 주셔서 감사합니다'
+    setTimeout(updateCountdown, dayMs - seoulNow % dayMs)
+  }
+  updateCountdown()
+</script>
+
+<style>
+  #calendar { background: #f7f7ef; }
+  h2 { font: 500 clamp(38px, 5vw, 50px)/1.2 var(--display); color: var(--green); }
+  time, .countdown { display: block; font: 400 17px/1.8 var(--serif); }
+  time { margin-top: .6rem; }
+  .month {
+    max-width: 390px;
+    margin: 1.8rem auto;
+    padding-block: .85rem;
+    border-block: 1px solid var(--rule);
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    font: 500 19px/1 var(--display);
+  }
+  .month span { display: grid; place-items: center; position: relative; min-height: 41px; }
+  .month span:nth-child(7n+1) { color: #b56153; }
+  .month .weekday { font: 400 .9rem/1 var(--serif); color: var(--green); }
+  .marked { isolation: isolate; color: #493126; }
+  .marked svg { position: absolute; z-index: -1; }
+  .countdown { color: var(--green); margin-bottom: 1.25rem; }
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  details[open] summary :global(svg:last-child) { transform: rotate(180deg); }
+  .links { display: flex; justify-content: center; margin-top: .6rem; }
+  .links a { font-size: .9rem; padding: .8rem; color: var(--green); text-underline-offset: .3rem; text-decoration: underline; }
+</style>
