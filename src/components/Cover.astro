@@ -112,16 +112,16 @@ const links = [
   .cover { position: relative; isolation: isolate; height: clamp(55vw, 100svh, 80vw); min-height: 540px; overflow: hidden; background: #fff5e9; container-type: size; }
   picture, picture img, .petals { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
   picture img { object-fit: cover; object-position: 50% 27%; }
-  .cover-text { height: 35%; padding-top: 1cqh; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--serif); color: #393a28; }
-  .script { font: 400 7.8cqh/1.2 var(--script); color: #52683d; transform: rotate(-4deg); margin-bottom: 1cqh; }
-  h1 { display:flex; align-items:center; gap: 2.65cqh; font-size: 5.35cqh; font-weight: 400; line-height: 1.4; letter-spacing: .095em; }
+  .cover-text { height: 29%; padding-top: 1cqh; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--serif); color: #393a28; }
+  .script { font: 400 6.5cqh/1.2 var(--script); color: #52683d; transform: rotate(-4deg); margin-bottom: .5cqh; }
+  h1 { display:flex; align-items:center; gap: 2.65cqh; font-size: 4.9cqh; font-weight: 400; line-height: 1.4; letter-spacing: .095em; }
   h1 span { text-indent:.095em }
   h1 svg { width: 2.85cqh; height:auto; transform:rotate(-6deg) }
-  .ornament { display:flex; gap: 12px; align-items:center; margin-block: 1.2cqh; }
+  .ornament { display:flex; gap: 12px; align-items:center; margin-block: .75cqh; }
   .ornament::before,.ornament::after { content:''; width: 6.8cqh; height: 1px; background: linear-gradient(to right, transparent, #939765ad); }
   .ornament::after { transform:rotate(180deg); }
   .ornament img { width:1.75cqh; height:1.75cqh; transform:rotate(18deg); }
-  time,.place { font-size: max(16px,2.25cqh); letter-spacing:.045em; line-height: 1.6; }
+  time,.place { font-size: max(16px,2.25cqh); letter-spacing:.045em; line-height: 1.4; }
   .place { font-size: max(15px,2.05cqh); }
   .round { width: 46px; height: 46px; display:grid; place-items:center; border-radius:100%; color:#3e522d; background: #fffdf3eb; box-shadow: 0 2px 14px #62532a14; border: 1px solid #fffef3; transition: background .2s; }
   .round:hover { background:white; }
@@ -160,6 +160,7 @@ const links = [
     .script { font-size:min(14cqw,7.5cqh); margin-bottom:1.8cqh; }
     h1 { font-size:min(9cqw,4.9cqh); gap:4cqw; }
     h1 svg { width:4.5cqw; }
+    time,.place { line-height:1.6; }
     time { font-size:min(4.6cqw,2.3cqh); }
     .place { font-size:min(4.25cqw,2.15cqh); }
     .ornament { margin-block: 1.8cqh; }
