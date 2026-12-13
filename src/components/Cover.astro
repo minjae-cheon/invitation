@@ -10,9 +10,10 @@ const links = [
 ]
 ---
 <div class="controls">
-  <audio preload="none" loop src={base + 'audio/heartwarming.mp3'}></audio>
-  <button class="round" type="button" id="music" title="Heartwarming · Kevin MacLeod" aria-label="배경음악 재생" aria-pressed="false">
+  <audio preload="auto" autoplay loop src={base + 'audio/heartwarming.mp3'}></audio>
+  <button class="round" type="button" id="music" title="Heartwarming · Kevin MacLeod" aria-label="배경음악 재생 대기 중, 자동 재생 끄기" aria-pressed="true" data-state="pending">
     <EighthNote size={20} stroke-width={1.6}/><AudioLines size={20} stroke-width={1.6}/>
+    <span aria-hidden="true">대기</span>
   </button>
   <button class="round" type="button" id="open-menu" aria-label="메뉴 열기" aria-haspopup="dialog"><Menu size={22} stroke-width={1.5}/></button>
 </div>
@@ -60,40 +61,78 @@ const links = [
   const music = document.querySelector<HTMLAudioElement>('.controls audio')!
   const play = document.querySelector<HTMLButtonElement>('#music')!
   music.volume = .65
-  play.addEventListener('click', async () => {
-    if (!music.paused) { music.pause(); return }
-    try { await music.play() }
-    catch (error) {
+  const gestures = new AbortController()
+  const labels = {
+    pending: '배경음악 재생 대기 중, 자동 재생 끄기',
+    playing: '배경음악 일시정지',
+    off: '배경음악 재생',
+  }
+  function setMusic(state: keyof typeof labels) {
+    if (state !== 'pending') gestures.abort()
+    play.dataset.state = state
+    play.setAttribute('aria-pressed', String(state !== 'off'))
+    play.setAttribute('aria-label', labels[state])
+  }
+  async function startMusic(automatic = false) {
+    setMusic('pending')
+    try {
+      await music.play()
+      if (!music.paused) setMusic('playing')
+    } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return
+      if (automatic && error instanceof DOMException && error.name === 'NotAllowedError') return
+      setMusic('off')
       window.dispatchEvent(new CustomEvent('notice', { detail: '배경음악을 재생할 수 없어요.' }))
     }
+  }
+  // A browser can require a user gesture. The music button always controls the
+  // user's preference, so tapping it while waiting cancels the pending start.
+  function retryMusic(event: Event) {
+    if (!event.isTrusted || event.composedPath().includes(play) || !music.paused) return
+    if (event instanceof KeyboardEvent && (event.repeat || event.altKey || event.ctrlKey || event.metaKey ||
+        ['Escape', 'Shift', 'Control', 'Meta', 'Alt'].includes(event.key))) return
+    gestures.abort()
+    void startMusic()
+  }
+  for (const type of ['touchend', 'click', 'keydown']) {
+    document.addEventListener(type, retryMusic, { signal: gestures.signal, passive: true, capture: true })
+  }
+  play.addEventListener('click', () => {
+    if (play.dataset.state === 'off') { void startMusic(); return }
+    setMusic('off')
+    music.autoplay = false
+    music.pause()
   })
-  for (const type of ['play','pause','error']) music.addEventListener(type, () => {
-    play.setAttribute('aria-pressed', String(!music.paused))
-    play.setAttribute('aria-label', music.paused ? '배경음악 재생' : '배경음악 일시정지')
-  })
+  music.addEventListener('pause', () => { if (music.paused) setMusic('off') })
+  music.addEventListener('error', () => setMusic('off'))
+  void startMusic(true)
 </script>
 
 <style>
   .cover { position: relative; isolation: isolate; height: clamp(55vw, 100svh, 80vw); min-height: 540px; overflow: hidden; background: #fff5e9; container-type: size; }
   picture, picture img, .petals { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
-  picture img { object-fit: cover; object-position: 50% 48%; }
-  .cover-text { height: 46.4%; padding-top: 2.5cqh; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--serif); color: #393a28; }
-  .script { font: 400 9.2cqh/1.2 var(--script); color: #52683d; transform: rotate(-4deg); margin-bottom: 1.7cqh; }
-  h1 { display:flex; align-items:center; gap: 2.65cqh; font-size: 5.85cqh; font-weight: 400; line-height: 1.4; letter-spacing: .095em; }
+  picture img { object-fit: cover; object-position: 50% 27%; }
+  .cover-text { height: 35%; padding-top: 1cqh; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--serif); color: #393a28; }
+  .script { font: 400 7.8cqh/1.2 var(--script); color: #52683d; transform: rotate(-4deg); margin-bottom: 1cqh; }
+  h1 { display:flex; align-items:center; gap: 2.65cqh; font-size: 5.35cqh; font-weight: 400; line-height: 1.4; letter-spacing: .095em; }
   h1 span { text-indent:.095em }
   h1 svg { width: 2.85cqh; height:auto; transform:rotate(-6deg) }
-  .ornament { display:flex; gap: 12px; align-items:center; margin-block: 2.15cqh; }
+  .ornament { display:flex; gap: 12px; align-items:center; margin-block: 1.2cqh; }
   .ornament::before,.ornament::after { content:''; width: 6.8cqh; height: 1px; background: linear-gradient(to right, transparent, #939765ad); }
   .ornament::after { transform:rotate(180deg); }
   .ornament img { width:1.75cqh; height:1.75cqh; transform:rotate(18deg); }
-  time,.place { font-size: max(16px,2.25cqh); letter-spacing:.045em; line-height: 1.8; }
+  time,.place { font-size: max(16px,2.25cqh); letter-spacing:.045em; line-height: 1.6; }
   .place { font-size: max(15px,2.05cqh); }
   .round { width: 46px; height: 46px; display:grid; place-items:center; border-radius:100%; color:#3e522d; background: #fffdf3eb; box-shadow: 0 2px 14px #62532a14; border: 1px solid #fffef3; transition: background .2s; }
   .round:hover { background:white; }
   .controls { position: fixed; top: calc(env(safe-area-inset-top) + clamp(16px,2.3vw,36px)); right:clamp(16px,2.7vw,44px); display:flex; gap:10px; z-index:10; }
-  #music[aria-pressed="false"] :global(svg:last-child), #music[aria-pressed="true"] :global(svg:first-child) {display:none}
-  #music[aria-pressed="true"] { background: var(--green); color: white; }
+  #music:not([data-state="playing"]) :global(svg:nth-of-type(2)),
+  #music[data-state="playing"] :global(svg:first-child),
+  #music:not([data-state="pending"]) span { display: none; }
+  #music[data-state="playing"] { background: var(--green); color: white; }
+  #music[data-state="pending"] { align-content:center; gap:1px; }
+  #music[data-state="pending"] :global(svg) { width:15px; height:15px; }
+  #music span { font-size:10px; line-height:1.15; }
   .down { position:absolute; left:calc(50% - 21px); bottom: 3.2%; width:42px; height:42px; }
   #menu { background:var(--paper); width:min(360px,90vw); color:var(--green); padding: 60px 25px 44px; border-radius: 46% 46% 8px 8px / 22% 22% 8px 8px; max-height:90svh; }
   #menu .close { box-shadow:none; margin: 0 auto 16px; background:none; border:0; width:38px; height:38px; }
@@ -116,13 +155,18 @@ const links = [
   }
   @media (max-aspect-ratio: 9/10) {
     .cover { height:clamp(141vw,100svh,215vw); min-height: 555px; }
-    .cover-text { height: 51%; padding-top:7.5cqh; }
-    .script { font-size:min(14cqw,7.5cqh); margin-bottom:2.25cqh; }
+    picture img { object-position: 50% 45%; }
+    .cover-text { height: 43%; padding-top:6.5cqh; }
+    .script { font-size:min(14cqw,7.5cqh); margin-bottom:1.8cqh; }
     h1 { font-size:min(9cqw,4.9cqh); gap:4cqw; }
     h1 svg { width:4.5cqw; }
     time { font-size:min(4.6cqw,2.3cqh); }
     .place { font-size:min(4.25cqw,2.15cqh); }
-    .ornament { margin-block: 2.55cqh; }
+    .ornament { margin-block: 1.8cqh; }
+  }
+  @media (max-aspect-ratio: 9/10) and (max-height: 670px) {
+    .cover-text { padding-top:9cqh; }
+    .script { font-size:6.7cqh; }
   }
   /* On tall phones, keep the stars at the edges without stretching the couple. */
   @media (max-aspect-ratio: 9/16) {

@@ -34,7 +34,7 @@ npm run preview
 - [예식 정보](src/data/wedding.ts)에서 이름과 시간, 초대 문구, 장소와 지도 검색어를 관리합니다. 라온제나홀과 주소는 예식장 안내문으로 최종 확인하세요. `directions`에 교통·주차 안내, `venueLink`에 공식 홈페이지를 넣을 수 있습니다.
 - `contacts`와 `accounts`는 입력할 때만 보입니다. 여기에 넣는 정보는 배포한 페이지에서 누구나 볼 수 있습니다.
 - [이미지](public/images)에는 가로·세로 표지, 공유용 JPG와 수채화 갤러리가 있습니다. 그림을 더하려면 이 폴더에 정사각형 WebP 파일을 넣고 [예식 정보](src/data/wedding.ts)의 `gallery`에 파일 이름과 대체 텍스트를 추가하세요. 배열 순서대로 표시됩니다. 참고용 원본 사진은 공개 폴더에 넣지 마세요. 부케와 손 그림은 초대 글과 하객 스냅 안내에도 사용합니다.
-- 배경음악은 Kevin MacLeod (incompetech.com)의 [Heartwarming](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100207)입니다. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)에 따라 원곡의 음량을 3.5 dB 낮추고 [MP3](public/audio/heartwarming.mp3)로 재인코딩했습니다. 오른쪽 위 음표 버튼을 누르면 재생하고 다시 누르면 일시 정지합니다. 음악을 바꿀 때는 표지의 오디오와 버튼 제목, 본문 하단의 출처, 빌드 검사도 함께 변경하세요.
+- 배경음악은 Kevin MacLeod (incompetech.com)의 [Heartwarming](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100207)입니다. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)에 따라 원곡의 음량을 3.5 dB 낮추고 [MP3](public/audio/heartwarming.mp3)로 재인코딩했습니다. 청첩장을 열면 자동 재생을 시도합니다. 브라우저에서 차단하면 ‘대기’로 표시하고 화면을 터치하거나 클릭하거나 키를 누를 때 다시 시도합니다. 오른쪽 위 음악 버튼으로 대기를 취소하거나 재생을 멈출 수 있고, 다시 누르면 재생됩니다. 음악을 바꿀 때는 표지의 오디오와 버튼 제목, 본문 하단의 출처, 빌드 검사도 함께 변경하세요.
 - 예식일이 변경되면 [접수 기간](supabase/README.md)도 조정하세요. 배포 경로를 옮기면 [Astro 설정](astro.config.mjs)과 [스냅 QR](src/pages/snap-qr.svg.ts)을 함께 수정합니다.
 
 ## 실제 접수와 배포

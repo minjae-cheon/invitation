@@ -93,6 +93,9 @@ const previewCount = 8
     gap: clamp(9px, 1.3vw, 18px);
   }
   .moments button { cursor: zoom-in; overflow: hidden; border-radius: 3px; }
+  @media (width > 700px) {
+    .moments button:nth-child(4n + 1):nth-last-child(2) { grid-column-start: 2; }
+  }
   .moments img { width: 100%; aspect-ratio: 1; object-fit: cover; transition: transform .5s; }
   #gallery-toggle { margin-top: 28px; min-width: 154px; }
   #gallery-toggle[aria-expanded="false"] span:last-of-type,
