@@ -1,6 +1,7 @@
 ---
 import { ChevronDown, ChevronLeft, ChevronRight, X } from '@lucide/astro'
 import { wedding } from '../data/wedding'
+import { portraitUrl } from '../lib/portrait'
 
 const { gallery } = wedding
 const previewCount = 8
@@ -12,7 +13,7 @@ const previewCount = 8
   <div class="moments" id="moments">
     {gallery.map(({ src, alt }, i) => (
       <button type="button" aria-label={alt + ' 크게 보기'} aria-haspopup="dialog" hidden={i >= previewCount}>
-        <img src={import.meta.env.BASE_URL + 'images/' + src} alt={alt} width="623" height="623" loading="lazy" decoding="async" />
+        <img src={portraitUrl(src)} alt={alt} width="623" height="623" loading="lazy" decoding="async" />
       </button>
     ))}
   </div>
