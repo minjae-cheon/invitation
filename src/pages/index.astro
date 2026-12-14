@@ -2,7 +2,6 @@
 import Layout from '../layouts/Layout.astro'
 import GuestSnapArt from '../components/GuestSnapArt.astro'
 import Cover from '../components/Cover.astro'
-import Story from '../components/Story.astro'
 import Accounts from '../components/Accounts.astro'
 import Calendar from '../components/Calendar.astro'
 import Gallery from '../components/Gallery.astro'
@@ -16,7 +15,6 @@ const destination = encodeURIComponent(wedding.venue)
 <Layout>
   <Cover />
   <main>
-    <Story />
     <section class="section greeting" id="invitation">
       <img class="bouquet" data-reveal src={base + 'images/detail.webp'} width="178" height="178" loading="lazy" alt="" />
       <p class="eyebrow" lang="en">Invitation</p>

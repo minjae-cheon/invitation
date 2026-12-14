@@ -48,11 +48,27 @@ assert.match(musicButton, /aria-label="배경음악 듣기"/)
 assert.match(musicButton, /data-state="off"/)
 assert.doesNotMatch(home, /id="enter-(music|quiet)"|음악과 함께 열기|조용히 열기/, 'Unexpected music choice on the cover')
 const opening = home.match(/<header[^>]*id="top"[^>]*>(.*?)<\/header>/s)?.[1] ?? ''
-for (const image of ['june-paper.webp', 'wedding-look.webp', 'laonzena.webp', 'laonzena-wide.webp']) {
-  assert(opening.includes('images/' + image), 'Missing cover asset ' + image)
+// The viewer also loads photos that have no <img> in the static story.
+const manifest = opening.match(/\sdata-prints="([^"]+)"/)?.[1]
+assert(manifest, 'Missing opening album')
+const prints = JSON.parse(manifest.replaceAll('&quot;', '"').replaceAll('&amp;', '&'))
+assert(Array.isArray(prints) && prints.length >= 5, 'The cover and three spreads need five photos')
+for (const { src, alt } of prints) {
+  assert(src.startsWith(site.pathname + 'images/') && alt.trim(), 'Invalid album image or missing description')
+  checkResource(src, site)
 }
-assert.match(opening, /href="#hall".*?id="hall".*?href="#story"/s, 'Missing transition from the portrait to the hall and story')
-assert.match(opening, /OUR WEDDING/)
+const story = opening.match(/<section\b[^>]*id="story"[^>]*>(.*?)<\/section>/s)?.[1] ?? ''
+assert.equal((story.match(/<figcaption\b/g) ?? []).length, 3, 'Expected three illustrated spreads')
+const fallback = [...opening.split('id="hall"')[0].matchAll(/<img\b[^>]*\ssrc="([^"]+)"/g)]
+assert.deepEqual(fallback.map(m => m[1]), prints.slice(0, 5).map(p => p.src), 'Static story differs from the album')
+assert.match(opening, /id="story".*?id="hall".*?images\/laonzena\.webp/s, 'Missing hall after the story')
+assert.match(opening, /<canvas\b[^>]*id="stage"/, 'Missing animated album')
+for (const id of ['album-gallery', 'back', 'next', 'again', 'pick']) {
+  assert(opening.includes(`id="${id}"`), `Missing album control: ${id}`)
+}
+assert.match(opening, /<input\b(?=[^>]*id="photos")(?=[^>]*type="file")(?=[^>]*accept="image\/\*")/, 'Missing local album preview input')
+assert.match(opening, /<a\b(?=[^>]*id="details")(?=[^>]*href="#invitation")/, 'Missing link from the hall to the invitation')
+assert.match(home, /<\/header>.*?<main\b[^>]*>\s*<section\b[^>]*id="invitation"/s, 'Invitation should follow the album')
 const musicTitle = musicButton.match(/title="([^"]+)"/)?.[1]
 assert(musicTitle && home.includes(`배경음악 · ${musicTitle}</small>`), 'Music title missing or inconsistent')
 assert.doesNotMatch(home + snap, /guest[ -]?book|방명록|축하 글 남기기/i, 'Guestbook still present')
@@ -66,11 +82,10 @@ for (const page of [home, snap]) {
 }
 assert(home.includes('href="/invitation/snap/"'), 'Missing guest snap link')
 assert(snap.includes('href="/invitation/"') && snap.includes('id="snap-files"'), 'Incomplete guest snap page')
-for (const id of ['story', 'invitation', 'gallery', 'calendar', 'location', 'rsvp', 'accounts']) {
+for (const id of ['story', 'hall', 'invitation', 'gallery', 'calendar', 'location', 'rsvp', 'accounts']) {
   assert(home.includes(`href="#${id}"`) && home.includes(`id="${id}"`), `Missing menu link or section: ${id}`)
 }
 assert.match(home, /aria-label="우리, 결혼합니다"/, 'Missing handwritten opening')
-assert.match(home, /<section[^>]*id="story"[^>]*>.*?<figure.*?<figcaption/s, 'Missing illustrated story')
 assert(home.includes('마음 전하실 곳'), 'Missing gift information')
 const gallery = home.match(/<section[^>]*id="gallery"[^>]*>(.*?)<\/section>/s)?.[1]
 assert.match(gallery ?? '', /<img\s[^>]*src="[^"]+"/, 'Empty gallery')
@@ -84,4 +99,4 @@ assert.match(calendar, /^BEGIN:VCALENDAR.*BEGIN:VEVENT.*END:VEVENT.*END:VCALENDA
 assert(calendar.includes('DTSTART:' + start), 'Calendar start differs from the invitation')
 assert.match(read('snap-qr.svg'), /<svg\b[^>]*viewBox=.*<path\b[^>]* d="[^"]+".*<\/svg>/s, 'Invalid QR SVG')
 
-console.log(`Verified both pages, ${checked.size} local resources, music, calendar and QR SVG.`)
+console.log(`Verified both pages, ${prints.length} album photos, ${checked.size} local resources, music, calendar and QR SVG.`)

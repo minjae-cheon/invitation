@@ -38,52 +38,22 @@ const strokes: [string, number, number][] = [
   ['M504 24C498 23 481 29 475 28Q470 53 474 62C481 64 507 55 514 50', 147, 3.7],
   ['M523 8C525 19 514 68 519 83', 105, 4.1],
   ['M519 41Q538 34 547 36', 73, 3.3],
-  // A small heart at the end of the line.
-  ['M553 62C548 56 535 43 532 55C529 64 547 73 551 79C556 67 569 51 562 48C556 45 551 54 551 60', 196, 3.3],
 ]
-let elapsed = 110
+let elapsed = 0
 const lines = strokes.map(([d, duration, width], index) => {
-  if (index === 6 || index === strokes.length - 1) elapsed += 45
+  if (index === 6) elapsed += 80
   const delay = elapsed
-  const inkTime = Math.round(duration * .545)
-  elapsed += inkTime
-  return { d, width, delay, duration: inkTime }
+  elapsed += duration
+  return { d, width, delay, duration }
 })
 ---
-<svg class="lettering" viewBox="0 0 570 100" role="img" aria-label="우리, 결혼합니다" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+<svg class="lettering" viewBox="0 0 550 100" role="img" aria-label="우리, 결혼합니다" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
   {lines.map(({ d, width, delay, duration }) => (
-    <path d={d} stroke-width={width} pathLength="100" style={`--delay:${delay}ms;--duration:${duration}ms`} />
+    <path d={d} stroke-width={width} pathLength="100" style={`--delay:${80 + delay / elapsed * 1750}ms;--duration:${duration / elapsed * 1750}ms`} />
   ))}
 </svg>
-
 <style>
-  .lettering {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: min(72cqw, 47cqh, 520px);
-    transform: translate(-50%, -50%) rotate(-3deg);
-    color: #725c32;
-    pointer-events: none;
-    overflow: visible;
-    opacity: 0;
-  }
-  path:last-child { color: #c85f4d; }
-  @media (prefers-reduced-motion: no-preference) {
-    :global(.cover:not(.complete)) .lettering {
-      animation: settle .58s ease-in-out 1.94s both;
-    }
-    :global(.cover:not(.complete)) path {
-      stroke-dasharray: 100 110;
-      animation: ink var(--duration) ease-in-out var(--delay) both;
-    }
-    @keyframes settle {
-      from { opacity: 1; }
-      to { opacity: 0; transform: translate(-50%, calc(-50% - 8cqh)) rotate(-3deg) scale(.9); }
-    }
-    @keyframes ink {
-      from { stroke-dashoffset: 105; }
-      to { stroke-dashoffset: 0; }
-    }
-  }
+  .lettering { width:100%; overflow: visible; }
+  :global(#intro) path { stroke-dasharray:100 101; animation: write var(--duration) linear var(--delay) both; }
+  @keyframes write { from { stroke-dashoffset:101 } to { stroke-dashoffset:0 } }
 </style>

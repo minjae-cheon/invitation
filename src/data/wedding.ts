@@ -6,26 +6,26 @@ export const wedding = {
   music: { file: 'june-light.mp3', title: '유월의 빛' },
   venue: '웨딩여율리',
   hall: '라온제나홀',
-  hallEnglish: 'Laonzena Hall',
   address: '서울 영등포구 국제금융로6길 26 한국노총빌딩',
   venueLink: '',
   directions: [] as { label: string; note: string }[],
   story: [
-    {
-      src: 'seaside.webp',
-      alt: '바위 위에 나란히 앉아 바다를 바라보는 두 사람',
-      caption: '처음엔 함께 보고 싶은\n풍경이 참 많았습니다.',
-    },
-    {
-      src: 'starlight.webp',
-      alt: '별빛 아래 다정하게 어깨를 맞댄 두 사람',
-      caption: '그러다 어느새 풍경보다\n옆에서 웃는 얼굴이 더 좋아졌습니다.',
-    },
-    {
-      src: 'road.webp',
-      alt: '꽃이 핀 길을 손잡고 나란히 걷는 두 사람',
-      caption: '이제는 그 사람과 나란히\n한평생을 걷기로 했습니다.',
-    },
+    '처음엔 함께 보고 싶은\n풍경이 참 많았습니다.',
+    '어느새 그 풍경보다\n옆에서 웃는 얼굴이 더 좋았습니다.',
+    '이제는 그 사람과 나란히\n한평생을 걷기로 했습니다.',
+  ],
+  // The opening uses the first five prints. The rest are in its photo viewer.
+  album: [
+    { src: 'wedding-look.webp', alt: '꽃 사이에서 서로 마주 보고 웃는 민재와 민지' },
+    { src: 'seaside.webp', alt: '바위 위에 나란히 앉아 바다를 바라보는 두 사람' },
+    { src: 'cafe-groom.webp', alt: '카페에서 마주 본 민재' },
+    { src: 'cafe-bride.webp', alt: '카페에서 마주 본 민지' },
+    { src: 'road.webp', alt: '꽃이 핀 길을 손잡고 나란히 걷는 두 사람' },
+    { src: 'wedding.webp', alt: '푸른 바다 앞에서 머리를 맞댄 두 사람' },
+    { src: 'starlight.webp', alt: '별빛 아래의 두 사람' },
+    { src: 'together.webp', alt: '어깨를 나란히 하고 찍은 사진' },
+    { src: 'city-lights.webp', alt: '야경을 보던 밤' },
+    { src: 'candle.webp', alt: '둘이서 촛불을 켜고' },
   ],
   greeting: [
     '햇살이 길어지고 잎이 짙어지는 6월,\n저희 두 사람이 부부가 됩니다.',

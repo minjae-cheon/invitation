@@ -26,16 +26,22 @@ const previewCount = 10
   )}
   <dialog id="lightbox" aria-label="우리의 순간 크게 보기">
     <button type="button" class="close" aria-label="갤러리 닫기"><X size={26} stroke-width={1.4}/></button>
-    <img alt="" draggable="false" />
-    <button type="button" class="prev" aria-label="이전 사진" hidden={gallery.length < 2}><ChevronLeft size={30} stroke-width={1.4}/></button>
-    <span aria-live="polite"></span>
-    <button type="button" class="next" aria-label="다음 사진" hidden={gallery.length < 2}><ChevronRight size={30} stroke-width={1.4}/></button>
+    <img class="full" alt="" draggable="false" />
+    <div id="strip" role="group" aria-label="사진 선택"></div>
+    <div class="pager">
+      <button type="button" class="prev" aria-label="이전 사진"><ChevronLeft size={25} stroke-width={1.4}/></button>
+      <span aria-live="polite" aria-atomic="true"></span>
+      <button type="button" class="next" aria-label="다음 사진"><ChevronRight size={25} stroke-width={1.4}/></button>
+    </div>
   </dialog>
 </section>
 
 <script>
   const viewer = document.querySelector<HTMLDialogElement>('#lightbox')!
-  const full = viewer.querySelector('img')!
+  const full = viewer.querySelector<HTMLImageElement>('.full')!
+  const strip = viewer.querySelector<HTMLDivElement>('#strip')!
+  const previous = viewer.querySelector<HTMLButtonElement>('.prev')!
+  const next = viewer.querySelector<HTMLButtonElement>('.next')!
   const thumbnails = document.querySelectorAll<HTMLButtonElement>('#gallery .moments button')
   const toggle = document.querySelector<HTMLButtonElement>('#gallery-toggle')
   const extra = document.querySelectorAll<HTMLButtonElement>('#moments button[hidden]')
@@ -46,34 +52,66 @@ const previewCount = 10
     if (expanded) toggle.scrollIntoView({ block: 'nearest', behavior: 'instant' })
     else if (event.detail === 0) extra[0]?.focus()
   })
+  type Photo = { src: string; alt: string }
+  type Album = { index: number; images: Photo[] }
+  const moments = Array.from(thumbnails, button => button.querySelector('img')!)
+  let photos: Photo[] = moments
   let current = 0
 
   function show(index: number) {
-    const count = thumbnails.length
+    const count = photos.length
     current = (index + count) % count
-    const image = thumbnails[current].querySelector('img')!
+    const image = photos[current]
     full.src = image.src
     full.alt = image.alt
     viewer.querySelector('span')!.textContent = `${current + 1} / ${count}`
+    const buttons = strip.querySelectorAll('button')
+    buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(current === i)))
+    const active = buttons[current]
+    // Keep scrolling within the strip, even when the dialog was opened from the cover.
+    strip.scrollLeft = active.offsetLeft + (active.offsetWidth - strip.clientWidth) / 2
+    if (strip.contains(document.activeElement)) active.focus({ preventScroll: true })
+  }
+
+  function openAlbum({ index, images }: Album) {
+    if (!images.length) return
+    photos = images
+    previous.hidden = next.hidden = strip.hidden = photos.length < 2
+    strip.replaceChildren(...photos.map((photo, i) => {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.setAttribute('aria-label', `${i + 1}번째 사진 보기`)
+      const thumb = new Image()
+      thumb.alt = ''
+      thumb.src = photo.src
+      button.append(thumb)
+      button.onclick = () => show(i)
+      return button
+    }))
+    viewer.showModal()
+    show(index)
   }
 
   thumbnails.forEach((button, index) => {
-    button.onclick = () => {
-      show(index)
-      viewer.showModal()
-    }
+    button.onclick = () => openAlbum({ index, images: moments })
   })
-  viewer.querySelector<HTMLButtonElement>('.prev')!.onclick = () => show(current - 1)
-  viewer.querySelector<HTMLButtonElement>('.next')!.onclick = () => show(current + 1)
+  document.addEventListener('album:open', event => {
+    openAlbum((event as CustomEvent<Album>).detail)
+  })
+  previous.onclick = () => show(current - 1)
+  next.onclick = () => show(current + 1)
   viewer.querySelector<HTMLButtonElement>('.close')!.onclick = () => viewer.close()
   viewer.onclick = event => { if (event.target === viewer) viewer.close() }
   viewer.onkeydown = event => {
-    if (event.key === 'ArrowLeft') show(current - 1)
-    if (event.key === 'ArrowRight') show(current + 1)
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    event.stopPropagation()
+    show(current + (event.key === 'ArrowLeft' ? -1 : 1))
   }
 
   let start: Touch | undefined
   full.ontouchstart = event => { start = event.touches.length === 1 ? event.touches[0] : undefined }
+  full.ontouchcancel = () => { start = undefined }
   full.ontouchend = event => {
     if (!start) return
     const end = event.changedTouches[0]
@@ -106,28 +144,41 @@ const previewCount = 10
     dialog button:hover { background: #ffffff1a; }
   }
   dialog {
-    --controls: max(66px, calc(env(safe-area-inset-bottom) + 54px));
-    --top: max(66px, calc(env(safe-area-inset-top) + 54px));
-    max-width: none; max-height: none; width: 100%; height: 100dvh;
-    color: var(--paper); background: #15190fd9;
+    --top: max(58px, calc(env(safe-area-inset-top) + 48px));
+    --bottom: max(4dvh, env(safe-area-inset-bottom));
+    max-width: none; max-height: none; width: 100%; height: 100vh; height: 100dvh;
+    padding: var(--top) 0 var(--bottom); overflow: hidden; overscroll-behavior: contain;
+    color: var(--paper); background: #1f1b18fa;
   }
-  dialog[open] { display: grid; place-items: center; grid-template-rows: var(--top) 1fr var(--controls); }
-  dialog img { grid-row: 2; width: auto; height: auto; max-width: 84vw; max-height: calc(100dvh - var(--top) - var(--controls)); touch-action: pan-y pinch-zoom; }
-  dialog button {
-    display: grid; place-items: center; position: absolute;
+  dialog[open] { display: grid; place-items: center; grid-template-rows: minmax(0, 1fr) auto auto; }
+  .full {
+    max-width: min(96vw, 1050px); max-height: min(65dvh, 100%); min-height: 0;
+    object-fit: contain; touch-action: pan-y pinch-zoom; box-shadow: 0 6px 32px #0c0c0952;
+  }
+  dialog button:not([hidden]) {
+    display: grid; place-items: center;
     width: 48px; height: 48px; border-radius: 50%; outline-color: var(--paper);
   }
-  dialog button[hidden] { display: none; }
-  .close { top: calc(var(--top) - 54px); right: max(12px, env(safe-area-inset-right)); }
-  .prev { left: 1.5vw; }
-  .next { right: 1.5vw; }
-  .prev, .next { top: calc(50% - 24px); }
-  dialog span { grid-row: 3; font: 500 20px/1 var(--display); letter-spacing: .14em; padding-bottom: env(safe-area-inset-bottom); }
+  .close { position: absolute; top: calc(var(--top) - 52px); right: max(12px, env(safe-area-inset-right)); }
+  .pager { display: flex; gap: clamp(8px, 5vw, 28px); align-items: center; }
+  .pager span { width: 72px; font: 500 18px/1 var(--display); white-space: nowrap; }
+  #strip {
+    --gap: clamp(2px, .8vw, 6px);
+    position: relative; width: min(96vw, 595px); gap: var(--gap); padding: 4px;
+    margin: 2dvh auto; overflow-x: auto; scrollbar-width: none; overscroll-behavior: contain;
+  }
+  #strip:not([hidden]) { display: flex; justify-content: safe center; }
+  #strip :global(button) {
+    position: relative; flex: 0 0 calc((100% - 9 * var(--gap)) / 10);
+    aspect-ratio: 1; opacity: .62; outline-color: var(--paper);
+  }
+  #strip :global(button[aria-pressed="true"]) { opacity: 1; outline: 1px solid #f5ebde; outline-offset: 1px; }
+  #strip :global(img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   @media (max-width: 700px) {
     .moments { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 25px; }
-    dialog img { max-width: 100vw; }
-    .prev, .next { top: auto; bottom: calc(var(--controls) - 54px); }
-    .prev { left: calc(50% - 112px); }
-    .next { right: calc(50% - 112px); }
+  }
+  @media (max-height: 550px) {
+    dialog { --bottom: max(1dvh, env(safe-area-inset-bottom)); }
+    #strip:not([hidden]) { display: none; }
   }
 </style>
