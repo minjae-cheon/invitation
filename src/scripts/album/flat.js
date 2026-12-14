@@ -2,7 +2,7 @@ import { ease, lerp, seed } from './math.js'
 
 // Canvas fallback. Reflect the paper about the moving crease and keep the
 // botanical design attached to its back throughout the turn.
-export function flat(el) {
+export function flat(el, minimal = false) {
   const g = el.getContext('2d'),
     random = seed(9227)
   const dust = Array.from({ length: 240 }, () => [random(), random(), random(), random()])
@@ -56,6 +56,11 @@ export function flat(el) {
     const { width: w, height: h } = el
     if (i >= 4 || t <= 0) return draw(i)
     if (t >= 1) return draw(i + 1)
+    if (minimal && i < 3) {
+      g.fillStyle = '#fffdf8'
+      g.fillRect(0, 0, w, h)
+      return draw(t < 0.5 ? i : i + 1, Math.abs(2 * t - 1))
+    }
     if (i < 3) return curl(i, t, w, h)
     g.fillStyle = sheets[3].stock
     g.fillRect(0, 0, w, h)

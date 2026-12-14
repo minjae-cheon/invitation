@@ -6,6 +6,7 @@ import { petalDrift } from './petals.js'
 
 const get = (selector) => document.querySelector(selector)
 const root = get('#top'), prologue = get('#prologue')
+const minimal = root.hasAttribute('data-minimal')
 const menu = get('#menu'), intro = get('#intro'), ink = get('#ink')
 const petals = get('#petals')
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -32,7 +33,7 @@ function layout() {
   sheet = composition(width, height, get('.controls').getBoundingClientRect().bottom)
 }
 function print(index) {
-  return inkedPage(index, sheet, cw, ch, images, hall)
+  return inkedPage(index, sheet, cw, ch, images, hall, minimal)
 }
 function press() {
   stage.width = cw
@@ -45,7 +46,7 @@ function makeFlat() {
   const next = stage.cloneNode(false)
   stage.replaceWith(next)
   stage = next
-  renderer = flat(stage)
+  renderer = flat(stage, minimal)
   press()
 }
 function showPage(n) {
@@ -93,7 +94,7 @@ function lettering(t) {
   const wash = petals ? ease(t, 0.04, 0.84) : smooth(t)
   intro.style.setProperty('--reveal', (1 - wash) * 100 + '%')
   if (petals && !drawPetals && (elapsed >= leadIn + writing || t)) {
-    drawPetals = petalDrift(petals)
+    drawPetals = petalDrift(petals, minimal)
   }
   if (drawPetals && t) {
     if (!intro.classList.contains('washing')) intro.classList.add('washing')
@@ -107,7 +108,8 @@ function draw(force = false) {
   if (page === 0) lettering(t)
   else if (!intro.hidden) closeIntro()
   showPage(Math.min(3, page + Math.round(phase)))
-  if (force || phase || ((page || t) && clock - lastDraw > 60)) {
+  const still = minimal && page < 3
+  if (force || phase || ((page || t) && (!still || lastDraw === -Infinity) && clock - lastDraw > 60)) {
     renderer.render(Math.max(1, page), phase, clock / 1000)
     lastDraw = clock
   }
@@ -254,7 +256,7 @@ async function init() {
     images = pictures
     leaves = branches()
     try {
-      renderer = createRenderer(stage)
+      renderer = createRenderer(stage, minimal)
       press()
     } catch {
       makeFlat()
@@ -266,6 +268,15 @@ async function init() {
     enableStory()
   } else {
     enterInvitation()
+    // With reduced motion the hall opens immediately. Wait until WebKit
+    // finishes restoring its scroll offset on reload, then start at the hall.
+    if (minimal && motion.matches && performance.getEntriesByType('navigation')[0]?.type === 'reload') {
+      if (document.readyState !== 'complete') {
+        await new Promise(resolve => window.addEventListener('pageshow', resolve, { once: true }))
+      }
+      await new Promise(requestAnimationFrame)
+      if (!location.hash) window.scrollTo({ top: 0, behavior: 'instant' })
+    }
   }
   root.dataset.ready = 'true'
   let resizeTimer

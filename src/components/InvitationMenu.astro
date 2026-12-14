@@ -4,6 +4,7 @@ import {
   Images, MailOpen, MapPin, MessageCircleHeart, Share2, X,
 } from '@lucide/astro'
 import { wedding } from '../data/wedding'
+interface Props { snapUrl: string }
 
 const links = [
   { label: '초대합니다', href: '#invitation', Icon: MailOpen },
@@ -12,7 +13,7 @@ const links = [
   { label: '웨딩 스냅', href: '#gallery', Icon: Images },
   { label: '참석 여부 · 축하 인사', href: '#rsvp', Icon: MessageCircleHeart },
   { label: '마음 전하실 곳', href: '#accounts', Icon: Gift },
-  { label: '하객 스냅', href: import.meta.env.BASE_URL + 'snap/', Icon: Camera },
+  { label: '하객 스냅', href: Astro.props.snapUrl, Icon: Camera },
 ]
 ---
 <dialog id="menu" aria-label="청첩장 메뉴">

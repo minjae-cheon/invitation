@@ -123,6 +123,15 @@ void main(){
   uv=a;
   gl_Position=vec4(a*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
 }`
+const fadeFragment = `
+precision highp float;
+varying vec2 uv;
+uniform sampler2D art;
+uniform float opacity;
+void main(){
+  vec3 paper=vec3(255.,253.,248.)/255.;
+  gl_FragColor=vec4(mix(paper,texture2D(art,uv).rgb,opacity),1.);
+}`
 const screenFragment = `
 precision highp float;
 varying vec2 uv;
@@ -244,11 +253,11 @@ void main(){
   alpha=mix(alpha,exp(-3.4*d*d),shape.z);
   gl_FragColor=vec4(colour.rgb,colour.a*alpha);
 }`
-export function createRenderer(el) {
+export function createRenderer(el, minimal = false) {
   const opts = { alpha: false, antialias: true, depth: true, stencil: false, powerPreference: 'low-power' }
   const v2 = el.getContext('webgl2', opts),
     gl = v2 || el.getContext('webgl', opts)
-  if (!gl) return flat(el)
+  if (!gl) return flat(el, minimal)
   if (!gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS)) throw Error('No vertex texture samplers')
   const use = (p) => gl.useProgram(p.program)
   function build(v, f, names) {
@@ -288,7 +297,13 @@ export function createRenderer(el) {
     gl.activeTexture(gl.TEXTURE0 + i)
     gl.bindTexture(gl.TEXTURE_2D, t)
   }
-  const fold = pageTurn(gl, build, bind)
+  const fold = minimal ? null : pageTurn(gl, build, bind)
+  const fade = minimal ? build(screenVertex, fadeFragment, 'art opacity') : null
+  if (fade) {
+    use(fade)
+    gl.uniform1i(fade.art, 0)
+    fade.position = gl.getAttribLocation(fade.program, 'a')
+  }
   use(base)
   ;['art0', 'art1', 'delay0', 'delay1', 'leaves'].forEach((key, index) => gl.uniform1i(base[key], index))
   use(dust)
@@ -324,7 +339,7 @@ export function createRenderer(el) {
     if (!shade) shade = texture(light)
     items = pages.map((page, i) => {
       // Only the flower path and the hall need particle data.
-      const src = texture(page.canvas, false, i < 3)
+      const src = texture(page.canvas, false, !minimal && i < 3)
       if (i < 3) return { src }
       const { map, points } = pigmentField(page, i)
       const vbo = gl.createBuffer()
@@ -348,12 +363,26 @@ export function createRenderer(el) {
     gl.uniform1f(dust.direction, dir)
     gl.drawArrays(gl.POINTS, 0, d.count)
   }
+  function drawScreen(position) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, screen)
+    gl.enableVertexAttribArray(position)
+    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    gl.disableVertexAttribArray(position)
+  }
   function render(i, t, clock) {
     const j = Math.min(4, i + 1),
       left = items[i],
       right = items[j]
     gl.viewport(0, 0, el.width, el.height)
-    if (i < 3) return fold(items, i, t, clock)
+    if (i < 3) {
+      if (fold) return fold(items, i, t, clock)
+      // Switch prints at zero opacity. Only the midpoint is bare paper.
+      use(fade)
+      bind(0, t < 0.5 ? left.src : right.src)
+      gl.uniform1f(fade.opacity, Math.abs(2 * t - 1))
+      return drawScreen(fade.position)
+    }
     use(base)
     gl.uniform1f(base.clock, clock)
     gl.uniform1f(base.phase, t)
@@ -365,11 +394,7 @@ export function createRenderer(el) {
     bind(1, right.src)
     bind(2, left.field)
     bind(3, right.field)
-    gl.bindBuffer(gl.ARRAY_BUFFER, screen)
-    gl.enableVertexAttribArray(a)
-    gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0)
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
-    gl.disableVertexAttribArray(a)
+    drawScreen(a)
     if (t > 0 && t < 1 && i !== 4) {
       use(dust)
       gl.enable(gl.BLEND)

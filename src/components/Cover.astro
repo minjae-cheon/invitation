@@ -5,11 +5,11 @@ import Story from './Story.astro'
 import PaintedIntro from './PaintedIntro.astro'
 import type { Opening } from '../data/openings'
 import InvitationMenu from './InvitationMenu.astro'
-interface Props { opening?: Opening }
-const { opening = 'a' } = Astro.props
+interface Props { opening?: Opening; minimal: boolean; snapUrl: string }
+const { opening = 'a', minimal, snapUrl } = Astro.props
 const base = import.meta.env.BASE_URL
 ---
-<header id="top">
+<header id="top" data-minimal={minimal || undefined}>
   <script is:inline>
     // Choose the screen before first paint so a shared section has its final offset.
     (function () {
@@ -27,12 +27,12 @@ const base = import.meta.env.BASE_URL
   <div id="prologue">
     <canvas id="stage" aria-hidden="true"></canvas>
     <div id="intro" class:list={[{ bloom: opening === 'a' }]} aria-hidden="true">
-      <PaintedIntro variant={opening} animated />
+      <PaintedIntro variant={opening} minimal={minimal} animated />
     </div>
     {opening === 'a' && <canvas id="petals" width="1" height="1" aria-hidden="true" hidden></canvas>}
     <span class="sr-only" id="reading" aria-live="polite"></span>
     <button type="button" id="skip-story" aria-label="스토리 건너뛰고 예식 안내 보기">
-      건너뛰기 <ChevronsRight size={15} stroke-width={1.5}/>
+      건너뛰기 {!minimal && <ChevronsRight size={15} stroke-width={1.5}/>}
     </button>
     <nav id="ending" aria-label="청첩장 안내">
       <a id="details" href="#invitation">예식 안내 <ChevronDown size={15} /></a>
@@ -49,7 +49,7 @@ const base = import.meta.env.BASE_URL
   </button>
   <button class="tool" type="button" id="open-menu" aria-label="메뉴 열기" aria-haspopup="dialog"><Menu size={20} stroke-width={1.5}/></button>
 </div>
-<InvitationMenu />
+<InvitationMenu snapUrl={snapUrl} />
 <script>
   import '../scripts/music'
   import '../scripts/album/index.js'

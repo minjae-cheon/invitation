@@ -1,0 +1,80 @@
+---
+import { ArrowUpRight } from '@lucide/astro'
+import Layout from '../layouts/Layout.astro'
+import PaintedIntro from '../components/PaintedIntro.astro'
+import { wedding } from '../data/wedding'
+import { portraitUrl } from '../lib/portrait'
+const base = import.meta.env.BASE_URL
+const scenes = ['첫 화면', '바다', '카페', '꽃길']
+const editions = [{ title: '기존 버전', href: base }, { title: '미니멀 버전', href: base + 'minimal/' }]
+---
+<Layout title="청첩장 비교">
+  <main>
+    <h1>청첩장 비교</h1>
+    <div role="group" aria-label="비교할 장면" hidden>
+      {scenes.map((title,i) => <button aria-pressed={i === 0} type="button">{title}</button>)}
+    </div>
+    <div class="pair">
+      {editions.map(({ title, href }, i) => (
+        <a href={href} aria-label={title + ' 전체 재생'}>
+          <div class="frame">
+            <div class="cover"><PaintedIntro variant="a" minimal={i === 1} /></div>
+            <canvas width="780" height="1688" role="img" hidden></canvas>
+          </div>
+          <h2>{title} <ArrowUpRight size={17} stroke-width={1.5}/></h2>
+        </a>
+      ))}
+    </div>
+    <p>청첩장을 누르면 처음부터 재생돼요.</p>
+    <div hidden id="prints">
+      {wedding.album.map(({ src }) => <img src={portraitUrl(src)} alt=""/>)}
+    </div>
+  </main>
+</Layout>
+<script>
+  import { composition, inkedPage } from '../scripts/album/pages.js'
+  import { wedding } from '../data/wedding'
+  // Render the same phone layout from the invitation artwork. No duplicate
+  // audio, WebGL sessions or guest forms are needed to compare the two.
+  const layout = composition(390, 844, 56)
+  const images = [...document.querySelectorAll<HTMLImageElement>('#prints img')]
+  const tabs = document.querySelectorAll('button')
+  const panels = document.querySelectorAll<HTMLCanvasElement>('.frame canvas')
+  const ready = Promise.all([
+    document.fonts.load('19px "Gowun Batang"', wedding.story.join(' ')),
+    ...images.map(img => img.decode()),
+  ])
+  ready.then(() => {
+    document.querySelector<HTMLElement>('[role=group]')!.hidden = false
+    tabs.forEach((tab,i) => tab.addEventListener('click', () => {
+      tabs.forEach(other => other.setAttribute('aria-pressed', String(tab === other)))
+      panels.forEach((panel, side) => {
+        panel.hidden = !i
+        panel.parentElement!.querySelector<HTMLElement>('.cover')!.hidden = i > 0
+        if (!i) return
+        const { canvas } = inkedPage(i, layout, panel.width, panel.height, images, null, side === 1)
+        panel.getContext('2d')!.drawImage(canvas, 0, 0)
+        panel.setAttribute('aria-label', wedding.story[i-1])
+      })
+    }))
+  }).catch(() => { /* The two full invitations remain accessible. */ })
+</script>
+<style>
+  main { min-height:100svh; padding:clamp(24px,5svh,54px) 12px 18px; background:#f4f1eb; color:#403832; }
+  h1,h2,button { font:400 16px/1.6 var(--serif); }
+  h1 { font-size:clamp(24px,3.3vw,30px); letter-spacing:.06em; }
+  [role=group]:not([hidden]) { display:flex; gap:clamp(8px,3.2vw,22px); justify-content:center; margin:14px 0 0; }
+  button { min-height:44px; padding:0 7px; color:#726a63; border-bottom:1px solid transparent; }
+  button[aria-pressed=true] { color:#793d3c; border-color:currentColor; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:clamp(10px,3vw,30px); margin:26px auto 0; width:min(100%, 696px, max(416px, calc((100svh - 290px) * .92))); }
+  .frame { aspect-ratio:390/844; box-shadow:0 6px 24px #4f403813; background:#fffdf8; }
+  .cover,canvas { width:100%; height:100%; }
+  h2 { display:flex; align-items:center; justify-content:center; gap:5px; min-height:48px; font-size:clamp(15px,2vw,19px); margin-top:6px; }
+  p { font-size:13px; color:#706961; margin:12px auto; }
+  a:is(:hover,:focus-visible) h2 { text-decoration:underline; text-underline-offset:5px; }
+  @media (max-height: 680px) {
+    main { padding-block: 16px 8px; }
+    [role=group]:not([hidden]), p { margin-block: 4px; }
+    .pair { margin-top: 14px; }
+  }
+</style>

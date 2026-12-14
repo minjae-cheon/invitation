@@ -1,0 +1,67 @@
+/* These rules are loaded by the separate minimal invitation only. */
+#top[data-minimal] + .controls { box-shadow: 0 0 0 1px #50423412; background: #fffdf8ed; }
+#top[data-minimal] #skip-story { font-size: 12px; color: #5d554d; }
+#top[data-minimal] ~ :is(.controls, #menu, main, footer) {
+  --paper: #fffdf8;
+  --ink: #372f2b;
+  --green: #59423d;
+  --rule: #ded8cf;
+  color: var(--ink);
+}
+#top[data-minimal] ~ #menu .heading svg:not(button svg),
+#top[data-minimal] ~ #menu nav a svg:first-child,
+main.minimal :is(.eyebrow, .heart, .sprig, .letter) { display: none; }
+#top[data-minimal] ~ #menu nav a { border-color: var(--rule); }
+#top[data-minimal] ~ #menu .share { border-radius: 5px; }
+main.minimal { background: var(--paper); }
+main.minimal [data-reveal] { animation: none; }
+main.minimal > .section {
+  padding-block: clamp(74px, 8vw, 104px);
+  padding-inline: clamp(16px, 5vw, 32px);
+}
+main.minimal #invitation { padding-block: clamp(90px, 12vw, 138px); }
+main.minimal .section .section-title {
+  color: var(--ink);
+  font: 400 clamp(24px, 6.5vw, 29px)/1.55 var(--serif);
+  letter-spacing: .045em;
+  margin: 0;
+}
+main.minimal .section .section-desc {
+  font: 400 clamp(15px, 4.25vw, 17px)/2.08 var(--serif);
+  color: #504841;
+  margin: 24px auto 32px;
+}
+main.minimal #invitation p { margin: 22px auto 0; }
+main.minimal #invitation h2 { margin-bottom: 36px; }
+main.minimal .sign { margin-top: 46px; font-size: clamp(17px, 4.8vw, 21px); gap: 8px; }
+main.minimal .sign span { color: #75685f; font-size: 13px; }
+main.minimal .sign i { width: 1px; height: 14px; background: #c8bbb0; margin: 0 10px; }
+main.minimal :is(#calendar, #rsvp, #snap) { background: #f7f4ef; }
+main.minimal #calendar time { margin-top: 20px; color: #504841; font-size: 16px; }
+main.minimal #calendar .month { max-width: 356px; border-color: var(--rule); }
+main.minimal #calendar .marked { color: white; }
+main.minimal #calendar .marked::before {
+  content: ""; border-radius: 50%; width: 32px; height: 32px;
+  position: absolute; z-index: -1; background: #834e48;
+}
+main.minimal #calendar .countdown { font-size: 15px; }
+main.minimal #location { padding-bottom: 0; }
+main.minimal #location .venue { margin-top: 25px; }
+main.minimal .venue h3 { font-size: clamp(18px, 4.9vw, 21px); }
+main.minimal .venue .address { color: #665e58; font-size: 14px; }
+main.minimal .venue .map-links { margin-top: 16px; }
+main.minimal #gallery { padding-top: clamp(90px, 10vw, 130px); }
+main.minimal #moments { max-width: 620px; gap: 5px; margin-top: 32px; }
+main.minimal #moments button { border-radius: 0; }
+main.minimal .primary, main.minimal .secondary { border-radius: 5px; font-size: 14px; min-height: 48px; }
+main.minimal .secondary { border-color: #bfb3a9; }
+main.minimal .primary { min-width: 208px; }
+main.minimal .primary:hover { background: #3a2d29; }
+main.minimal .secondary:hover { background: #ece5dc; }
+main.minimal #accounts .accounts { max-width: 390px; }
+main.minimal #accounts summary { padding-inline: 4px; font-size: 17px; }
+main.minimal #rsvp .section-desc { font-size: clamp(14px, 3.95vw, 16px); }
+main.minimal + footer { background: #fffdf8; padding-block: 48px 66px; }
+main.minimal + footer .go-top { display: block; width: fit-content; margin: 0 auto 26px; }
+main.minimal + footer span { letter-spacing: .09em; }
+main.minimal + footer .music-credit { color: #766c64; }

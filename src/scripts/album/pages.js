@@ -276,7 +276,26 @@ function wideHall(g, { w, h }, hall) {
   caption(g, 4, y + 44, milk, 16.5, w / 2)
 }
 
-export function inkedPage(i, layout, wpx, hpx, imgs, hall) {
+// The minimal sequence uses one paper colour and a fixed caption position
+// for the first two scenes. Leave the lower half of the path for the finale.
+function minimalScene(g, i, { w, h, wide, safeTop }, photo) {
+  const x = wide ? w * 0.27 : w / 2
+  const textX = wide ? w * 0.73 : x
+  const textY = wide ? h * 0.5 : i === 3 ? Math.max(safeTop + 42, h * 0.234) : h * 0.773
+  const y = wide ? h * 0.5 : i === 3 ? h * 0.614 : h * 0.415
+  const size = wide ? Math.min(w * 0.43, h * 0.76) : Math.min(w + 2, h * 0.54)
+  if (i === 2) {
+    const large = size * 0.568, small = large * wedding.cafeBrideScale
+    photo(1, x - size * 0.151, y - size * 0.167, large, large)
+    photo(2, x + size * 0.196, y + size * 0.21, small, small, 'inset')
+  } else {
+    const full = !wide && size >= w
+    photo(i === 1 ? 0 : 3, x, y, size, size, full ? 'wash' : 'edge')
+  }
+  caption(g, i, textY, '#423a35', wide ? Math.min(22, w * 0.025) : 18.8, textX)
+}
+
+export function inkedPage(i, layout, wpx, hpx, imgs, hall, minimal = false) {
   const { w: width, h, wide, safeTop } = layout
   const canvas = sheet(wpx, hpx),
     g = canvas.getContext('2d'),
@@ -286,7 +305,7 @@ export function inkedPage(i, layout, wpx, hpx, imgs, hall) {
   g.lineJoin = 'round'
   g.lineCap = 'round'
   // Slot 0 holds the common reverse. Slots 1–4 match the scenes after the pen overlay.
-  const stock = ['#f3efe1', '#f4f7f3', '#fbf5eb', '#faf8ef', '#101725'][i]
+  const stock = minimal && i < 4 ? '#fffdf8' : ['#f3efe1', '#f4f7f3', '#fbf5eb', '#faf8ef', '#101725'][i]
   g.fillStyle = stock
   g.fillRect(0, 0, width, h)
   function photo(id, x, y, bw, bh, style = 'edge', roll = 0) {
@@ -325,12 +344,27 @@ export function inkedPage(i, layout, wpx, hpx, imgs, hall) {
         g.closePath()
         g.clip()
       }
+      if (style === 'inset') {
+        g.fillStyle = stock
+        g.fillRect(-w / 2 - 5, -height / 2 - 5, w + 10, height + 10)
+      }
       g.drawImage(im, -w / 2, -height / 2, w, height)
+      if (style === 'wash') {
+        const fringe = g.createLinearGradient(0, -height / 2, 0, height / 2)
+        fringe.addColorStop(0, stock)
+        fringe.addColorStop(0.14, stock + '00')
+        fringe.addColorStop(0.78, stock + '00')
+        fringe.addColorStop(1, stock)
+        g.fillStyle = fringe
+        g.fillRect(-w / 2 - 1, -height / 2 - 1, w + 2, height + 2)
+      }
       if (style === 'soft') g.restore()
     })
     return { w, height }
   }
-  if (i === 0) {
+  if (minimal && i < 4) {
+    if (i > 0) minimalScene(g, i, layout, photo)
+  } else if (i === 0) {
     // Faint two-colour botanical block print on the reverse of the leaves.
     g.globalAlpha = 0.33
     for (let a = -1; a < h / 93 + 2; a++)
@@ -393,7 +427,7 @@ export function inkedPage(i, layout, wpx, hpx, imgs, hall) {
     ceremonyDate(g, 195, h * 0.746, gold)
     caption(g, 4, h * 0.836, milk, 16.5)
   }
-  texture(g, width, h, i === 4 ? 0.12 : 0.27)
+  if (!minimal || i === 4) texture(g, width, h, i === 4 ? 0.12 : 0.27)
   return { canvas, hits, stock, width }
 }
 // Dappled shade projected from the foliage above the paper.

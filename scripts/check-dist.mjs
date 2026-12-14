@@ -38,6 +38,19 @@ function checkPage(route) {
 
 const home = checkPage('')
 const snap = checkPage('snap/')
+const minimal = checkPage('minimal/')
+const minimalSnap = checkPage('minimal/snap/')
+const editions = checkPage('compare/')
+assert.doesNotMatch(home, /<header\b[^>]*data-minimal/)
+assert.match(home, /class="birds".*?class="flourish"/s)
+assert.match(minimal, /<header\b[^>]*data-minimal="true"/)
+assert.doesNotMatch(minimal, /class="(?:birds|flourish)"/)
+assert.match(minimal, /data-variant="a".*?wedding-look\.webp.*?id="ink".*?id="petals"/s)
+assert(minimal.includes('href="/invitation/minimal/snap/"'))
+assert(minimalSnap.includes('href="/invitation/minimal/#hall"') && minimalSnap.includes('id="snap-files"'))
+for (const route of ['', 'minimal/']) {
+  assert(editions.includes(`href="${site.pathname + route}"`), 'Missing invitation link: ' + route)
+}
 const music = home.match(/<audio\b[^>]*>/)?.[0] ?? ''
 assert.match(music, /src="\/invitation\/audio\/[^"]+\.mp3"/, 'Missing local background music')
 assert.match(music, /preload="metadata"/)
@@ -58,6 +71,7 @@ assert(Array.isArray(prints) && prints.length === 4, 'Three story scenes need fo
 assert.doesNotMatch(opening, /class="front"/, 'Redundant opening cover')
 assert.match(opening, /id="intro".*?data-variant="a".*?<img\b[^>]*wedding-look\.webp.*?id="ink".*?<canvas\b[^>]*id="petals"/s, 'Missing watercolor, lettering or petals')
 const captions = html => [...html.matchAll(/<figcaption\b[^>]*>(.*?)<\/figcaption>/gs)].map(m => m[1])
+assert.deepEqual(captions(minimal), wedding.story)
 const comparison = checkPage('intro/')
 for (const { id } of openings) {
   const route = 'intro/' + id + '/'
@@ -149,4 +163,4 @@ assert.match(calendar, /^BEGIN:VCALENDAR.*BEGIN:VEVENT.*END:VEVENT.*END:VCALENDA
 assert(calendar.includes('DTSTART:' + start), 'Calendar start differs from the invitation')
 assert.match(read('snap-qr.svg'), /<svg\b[^>]*viewBox=.*<path\b[^>]* d="[^"]+".*<\/svg>/s, 'Invalid QR SVG')
 
-console.log(`Verified invitation, snap, comparison, ${openings.length} openings, ${prints.length} illustrations, ${photos.length} gallery photos, ${checked.size} local resources, music, calendar and QR SVG.`)
+console.log(`Verified both invitations, snap pages, comparisons, ${openings.length} openings, ${prints.length} illustrations, ${photos.length} gallery photos, ${checked.size} local resources, music, calendar and QR SVG.`)

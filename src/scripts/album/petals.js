@@ -56,11 +56,17 @@ function petalSheet() {
   return sheet
 }
 
-export function petalDrift(canvas) {
+export function petalDrift(canvas, minimal = false) {
   const random = seed(612)
   // Stable positions let rotation, menu pauses and the 2D fallback share
   // the exact same breeze without starting a separate animation loop.
-  const petals = Array.from({ length: 34 }, (_, i) => {
+  const petals = minimal ? [
+    { x: 0.28, y: 0.18, phase: 1.8, depth: 0.32, spin: 1.6, rate: 5, delay: 0.04 },
+    { x: 0.21, y: 0.45, phase: 0.5, depth: 0.49, spin: -2, rate: 6, delay: 0.09 },
+    { x: 0.76, y: 0.08, phase: 2.1, depth: 0.23, spin: 0.9, rate: 8, delay: 0.16 },
+    { x: -0.14, y: 0.12, phase: 3.8, depth: 0.52, spin: -1, rate: 5, delay: 0.25 },
+    { x: -0.3, y: -0.1, phase: 4.9, depth: 0.41, spin: 2.3, rate: 6, delay: 0.3 },
+  ] : Array.from({ length: 34 }, (_, i) => {
     const depth = (i / 33) ** 2
     return {
       depth, x: random() * 1.32 - 0.24 - depth * 0.17, y: random() * 0.68 - 0.1,
@@ -70,7 +76,7 @@ export function petalDrift(canvas) {
   })
   // A few lead petals skim the edge of the portrait. A lighter second
   // group drifts over the water after the portrait is gone.
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; !minimal && i < 5; i++) {
     const p = petals[18 + 3 * i]
     petals.push({ ...p, x: 0.12 + 0.107 * i, y: i % 2 ? 0.48 : 0.208, delay: i * 0.028 })
     petals.push({ ...p, x: -0.46 + 0.045 * i, y: -0.04 - i * 0.035, phase: p.phase + 2 })
