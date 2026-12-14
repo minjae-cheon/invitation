@@ -216,10 +216,21 @@ async function init() {
     document.getElementById(location.hash.slice(1))?.scrollIntoView()
   }, { signal })
 
+  let hallY = null
   get('#details').addEventListener('click', () => {
     // Let the native anchor create the history entry and respect reduced motion.
+    hallY = location.hash ? null : window.scrollY
     document.documentElement.classList.add('navigating')
     requestAnimationFrame(() => document.documentElement.classList.remove('navigating'))
+  })
+  window.addEventListener('hashchange', e => {
+    // WebKit can finish a smooth anchor scroll after an immediate Back.
+    if (hallY === null || new URL(e.oldURL).hash !== '#invitation') return
+    const top = hallY
+    hallY = null
+    if (!location.hash) requestAnimationFrame(() => {
+      if (!location.hash) window.scrollTo({ top, behavior: 'instant' })
+    })
   })
 
   const illustration = intro.querySelector('img')
