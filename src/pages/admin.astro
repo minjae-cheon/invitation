@@ -1,6 +1,7 @@
 ---
 import { ChevronRight, LogOut, MessageSquareText, RefreshCw, RotateCcw, Search, X } from '@lucide/astro'
 import PlanCosts from '../components/PlanCosts.astro'
+import Preparation from '../components/Preparation.astro'
 import PlanBoard from '../components/PlanBoard.astro'
 import Layout from '../layouts/Layout.astro'
 import { names, wedding } from '../data/wedding'
@@ -12,12 +13,12 @@ const totals = [
   ['suspected', '중복 의심', '건'],
 ]
 ---
-<Layout title="하객 관리">
+<Layout title="결혼식 관리">
   <main>
     <header class="masthead">
       <div>
         <p class="couple">{names} <span>{wedding.date.replaceAll('-', '. ')}</span></p>
-        <h1>하객 관리</h1>
+        <h1>결혼식 관리</h1>
       </div>
       <button id="logout" class="quiet" hidden><LogOut size={16}/>로그아웃</button>
     </header>
@@ -32,21 +33,23 @@ const totals = [
     </form>
     <p id="notice" role="status" aria-live="polite"></p>
 
-    <section id="dashboard" aria-label="참석 현황" hidden>
+    <section id="dashboard" aria-label="결혼식 관리 화면" hidden>
       <aside id="demo" hidden>
         <p><strong>미리보기</strong><span id="demo-text">가상 명단과 예시 응답을 보고 있어요.</span></p>
         <button id="reset" class="quiet" data-request><RotateCcw size={15}/>초기화</button>
       </aside>
       <div class="navigation">
-        <nav aria-label="하객 관리">
+        <nav aria-label="결혼식 관리">
           <button data-panel="plan-panel" aria-controls="plan-panel" aria-pressed="true">기준 명단</button>
           <button data-panel="reply-panel" aria-controls="reply-panel" aria-pressed="false">하객 응답</button>
           <button data-panel="cost-panel" aria-controls="cost-panel" aria-pressed="false">비용·정산</button>
+          <button data-panel="prep-panel" aria-controls="prep-panel" aria-pressed="false">결혼 준비</button>
         </nav>
-        <button class="quiet" id="refresh" aria-label="저장한 명단과 응답 새로고침" title="저장한 명단과 응답 새로고침" data-request><RefreshCw size={16}/><span>새로고침</span></button>
+        <button class="quiet" id="refresh" aria-label="저장한 내용 새로고침" title="저장한 내용 새로고침" data-request><RefreshCw size={16}/><span>새로고침</span></button>
       </div>
       <PlanBoard />
       <PlanCosts />
+      <Preparation />
       <section id="reply-panel" aria-label="하객 응답" hidden>
         <dl class="totals">
           {totals.map(([id, title, unit]) => (
@@ -155,6 +158,7 @@ const totals = [
   [hidden] { display: none !important; }
   header, aside, .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .masthead { margin-bottom: 22px; }
+  #dashboard[data-view="prep-panel"] #demo { display:none; }
   .navigation, nav { display: flex; align-items: center; }
   .navigation { border-bottom: 1px solid var(--line); justify-content: space-between; margin-bottom: 24px; }
   nav { gap: clamp(14px,4vw,36px); }
@@ -163,8 +167,9 @@ const totals = [
   #refresh { min-width: 40px; justify-content: center; }
   @media(max-width:560px) {
     #refresh span { display: none; }
-    nav { font-size: 14px; }
-    .navigation { margin-bottom: 18px; }
+    nav { font-size: clamp(12px, 3.65vw, 14px); gap: clamp(8px, 3vw, 16px); }
+    #refresh { min-width: 34px; }
+    .navigation { gap: 4px; margin-bottom: 18px; }
   }
   .couple { color: var(--subtle); font-size: 13px; }
   .couple span { margin-left: 10px; letter-spacing: .04em; }

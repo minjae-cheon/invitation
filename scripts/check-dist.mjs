@@ -42,12 +42,14 @@ const admin = checkPage('admin/')
 assert.match(admin, /<form\b[^>]*id="login"[^>]*hidden/)
 assert.match(admin, /<section\b[^>]*id="dashboard"[^>]*hidden/)
 for (const id of ['responses', 'headcount', 'meals', 'suspected', 'exclude', 'distinct', 'undo',
-  'plan-panel', 'reply-panel', 'cost-panel', 'plan-file', 'plan-url', 'plan-apply', 'plan-list', 'plan-checks']) {
+  'plan-panel', 'reply-panel', 'cost-panel', 'prep-panel', 'prep-config', 'prep-progress', 'plan-file', 'plan-url', 'plan-apply', 'plan-list', 'plan-checks']) {
   assert(admin.includes(`id="${id}"`), 'Missing admin control: ' + id)
 }
 assert(!home.includes('href="/invitation/admin/"'), 'Keep admin separate from the invitation')
 assert.doesNotMatch(admin, /docs\.google\.com\/spreadsheets\/d\/[-_A-Za-z0-9]+/, 'Do not publish a source sheet link')
-assert.doesNotMatch(home, /id="(?:plan-panel|plan-file|cost-panel|plan-dialog)"/, 'Do not render admin tools on the guest page')
+assert.doesNotMatch(home, /id="(?:plan-panel|plan-file|cost-panel|plan-dialog|prep-panel)"/, 'Do not render admin tools on the guest page')
+assert.equal(admin.match(/<details\b[^>]*data-task=/g)?.length, 18, 'Missing preparation tasks')
+assert.equal(admin.match(/<button\b[^>]*data-jump=/g)?.length, 2, 'Missing preparation deadlines')
 const legacyMinimal = checkPage('minimal/')
 const legacySnap = checkPage('minimal/snap/')
 const editions = checkPage('compare/')

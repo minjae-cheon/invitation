@@ -13,13 +13,20 @@ const summary = (r: AdminRow) => r.attending ? r.guests + '명 · ' + (r.meal ? 
 
 const views = document.querySelectorAll<HTMLButtonElement>('button[data-panel]')
 export function switchPanel(id: string) {
+  el('dashboard').dataset.view = id
   for (const button of views) {
     const active = button.dataset.panel === id
     button.setAttribute('aria-pressed', String(active))
     el(button.dataset.panel!).hidden = !active
   }
 }
-for (const button of views) button.onclick = () => switchPanel(button.dataset.panel!)
+for (const button of views) button.onclick = () => {
+  const panel = button.dataset.panel!
+  switchPanel(panel)
+  if (panel === 'prep-panel' || location.hash === '#prep') {
+    history.replaceState(null, '', location.pathname + location.search + (panel === 'prep-panel' ? '#prep' : ''))
+  }
+}
 
 export function renderBoard(snapshot: PlanSnapshot | null, responses: AdminRow[], review: (r: AdminRow) => void, reset = false) {
   const plan = snapshot?.plan ?? null

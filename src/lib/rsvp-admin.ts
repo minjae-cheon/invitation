@@ -1,3 +1,5 @@
+import type { Preparation, PrepSnapshot } from './preparation'
+import { wedding } from '../data/wedding'
 import type { PlanRow, PlanSide, WeddingPlan } from './wedding-plan'
 import { supabase, type RSVP } from './supabase'
 import { demoEntries, reviewDemo } from './rsvp-demo'
@@ -125,4 +127,44 @@ function samplePlan(): WeddingPlan {
     venue: '예시 웨딩홀', date: '', adultPrice: 60000, childPrice: 30000,
     guarantee: 12, includeChildren: false, rent: 500000, extras: 0, discount: 0, prepaid: 100000,
   } }
+}
+
+// Only the preview's checklist is local. No guest names, sheet or session data
+// go into this slot, and connected builds never load it.
+const prepKey = 'wedding-prep:' + import.meta.env.BASE_URL + wedding.date
+const stale = '다른 화면에서 준비 목록이 바뀌었어요. 새로고침으로 최신 내용을 확인한 뒤 다시 시도해 주세요.'
+
+function localPrep(): PrepSnapshot {
+  try {
+    const saved = localStorage.getItem(prepKey)
+    if (!saved) return { revision: 0, updated_at: null, prep: null }
+    const result = JSON.parse(saved)
+    const data = result.prep
+    if (Number.isInteger(result.revision) && data?.version === 1 && Array.isArray(data.checked)
+      && Array.isArray(data.skipped) && data.notes && typeof data.studio === 'string') return result
+  } catch { /* Report a storage problem rather than overwriting an existing list. */ }
+  throw new Error('이 브라우저에서 준비 기록을 읽지 못했어요. 사이트 저장 공간을 확인해 주세요.')
+}
+
+export async function readPrep(): Promise<PrepSnapshot> {
+  if (!supabase) return localPrep()
+  const { data, error } = await supabase.rpc('get_wedding_prep')
+  if (error?.code === 'PGRST202') throw new Error('결혼 준비를 저장하려면 Supabase에서 최신 setup.sql을 적용해 주세요.')
+  if (error || !data) return fail(error?.code)
+  return data
+}
+
+export async function savePrep(revision: number, prep: Preparation): Promise<PrepSnapshot> {
+  if (!supabase) {
+    if (localPrep().revision !== revision) throw new Error(stale)
+    const result = { revision: revision + 1, updated_at: new Date().toISOString(), prep }
+    try { localStorage.setItem(prepKey, JSON.stringify(result)) }
+    catch { throw new Error('저장하지 못했어요. 이 브라우저의 사이트 저장 공간을 확인해 주세요.') }
+    return result
+  }
+  const { data, error } = await supabase.rpc('save_wedding_prep', { p_revision: revision, p_prep: prep })
+  if (error?.message === 'prep_conflict') throw new Error(stale)
+  if (error?.message === 'prep_invalid') throw new Error('준비 내용의 길이나 입력값을 확인해 주세요.')
+  if (error || !data) return fail(error?.code)
+  return data
 }

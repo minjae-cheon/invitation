@@ -1,0 +1,187 @@
+---
+import {
+  Camera, Ribbon, Sparkles, Footprints, Plane, HandHeart, House, Users, Mail, Shirt, Flower, ContactRound,
+  Mic, Utensils, Brush, Flower2, Scissors, Smartphone, ChevronDown, Settings2, ChevronRight, Notebook, Check,
+} from '@lucide/astro'
+import { phases, tasks } from '../data/preparation'
+import { stepKey } from '../lib/preparation'
+
+const icons: Record<string, typeof Camera> = {
+  studio: Camera, dress: Ribbon, makeup: Sparkles, route: Footprints, trip: Plane, meeting: HandHeart, home: House,
+  guests: Users, cards: Mail, suit: Shirt, hanbok: Flower, formal: ContactRound, ceremony: Mic,
+  tasting: Utensils, family: Brush, flowers: Flower2, hair: Scissors, snap: Smartphone,
+}
+---
+<section id="prep-panel" aria-label="결혼 준비" hidden>
+  <header>
+    <div><h2>결혼 준비</h2><p id="prep-profile"></p></div>
+    <button id="prep-settings" aria-controls="prep-config" aria-expanded="false"><Settings2 size={16}/>준비 설정</button>
+  </header>
+  <p id="prep-mode"></p>
+  <form id="prep-config" autocomplete="off" hidden>
+    <label>스튜디오<input name="studio" maxlength="40" placeholder="스튜디오 이름" /></label>
+    <label>성인 보증 인원<input name="guarantee" type="number" inputmode="numeric" min="0" max="99999" step="1" placeholder="미정" /></label>
+    <button type="submit" data-request>설정 저장</button>
+    <p>준비 목록에서만 사용해요. 비용은 기준 명단의 계약 정보로 계산해요.</p>
+  </form>
+  <p id="prep-warning" hidden></p>
+  <div class="prep-layout">
+    <div class="summary">
+      <div class="progress">
+        <div class="progress-title"><span>필수 준비</span><span><b id="prep-done">0</b> / <span id="prep-total"></span>개 완료</span></div>
+        <progress id="prep-progress" aria-label="필수 항목 완료율" value="0" max="16"></progress>
+        <span id="prep-status" role="status" aria-live="polite"></span>
+      </div>
+      <div class="deadlines">
+        {tasks.filter(t => t.due).map(task => (
+          <button type="button" data-jump={task.id}>
+            <span class="day">5월 {Number(task.due!.slice(-2))}일 <small></small></span>
+            <span>{task.id === 'tasting' ? '여율리 시식' : '혼주 헤어·메이크업 신청'}<ChevronRight size={14}/></span>
+          </button>
+        ))}
+      </div>
+    </div>
+    <div class="list">
+      <div class="filters" role="group" aria-label="준비 상태">
+        {[['all', '전체'], ['todo', '남은 일'], ['done', '완료'], ['optional', '선택 사항']].map(([id, text]) => (
+          <button type="button" data-filter={id} aria-pressed={id === 'all' ? 'true' : 'false'}>{text}</button>
+        ))}
+      </div>
+      {phases.map((title, phase) => (
+        <section data-phase={phase}>
+          <h3>{title}<small></small></h3>
+          {tasks.filter(t => t.phase === phase).map(task => {
+            const Icon = icons[task.id]
+            return (
+              <details data-task={task.id}>
+                <summary>
+                  <span class="symbol"><Icon size={19} stroke-width={1.6}/><Check size={18}/></span>
+                  <span class="label">
+                    <span class="name">{task.title}<span data-has-note hidden><Notebook size={13} aria-label="메모 있음"/></span></span>
+                    <span class="next"></span>
+                  </span>
+                  <span class="count"></span>
+                  <ChevronDown size={16} class="angle"/>
+                </summary>
+                <div class="subtasks">
+                  {task.steps.map(([key, , when]) => (
+                    <label>
+                      <input type="checkbox" data-step={stepKey(task, key)} />
+                      <span><span data-label></span>{when && <small>{when}</small>}</span>
+                    </label>
+                  ))}
+                </div>
+                {phase === 3 && <button class="skip" data-skip={task.id} data-request>이번엔 생략</button>}
+                <form data-memo={task.id} autocomplete="off">
+                  <textarea rows="1" aria-label={task.title + ' 메모'} placeholder="예약일이나 확인한 내용 메모" maxlength="220"></textarea>
+                  <button type="submit" data-request>메모 저장</button>
+                </form>
+              </details>
+            )
+          })}
+        </section>
+      ))}
+      <p id="prep-empty" hidden></p>
+    </div>
+  </div>
+</section>
+
+<style>
+  [hidden] { display: none !important; }
+  #prep-panel { --sage: #50684f; --soft: #f3efe8; font-size: 14px; }
+  header, button, .progress-title, .name, .deadlines span, summary, form, .filters, h3, .subtasks label { display: flex; align-items: center; gap: 8px; }
+  header, .progress-title, .deadlines span { justify-content: space-between; }
+  h2 { font: 400 25px/1.45 var(--serif); }
+  button { min-height: 42px; color: var(--wine); justify-content: center; }
+  button:disabled, input:disabled { opacity: .6; }
+  [aria-busy=true] .subtasks label { cursor: wait; }
+  #prep-mode, #prep-status, #prep-config p, #prep-empty { font-size: 13px; line-height: 1.65; color: var(--subtle); }
+  #prep-mode { margin: 6px 0 18px; }
+  #prep-profile:not(:empty) { margin-top: 4px; color: var(--wine); font-weight: 500; }
+  #prep-settings { flex-shrink: 0; }
+  #prep-warning { padding: 13px 16px; margin-bottom: 18px; background: #faebdf; color: #863b23; border-radius: 8px; }
+  #prep-config { padding: 16px; margin: 0 0 16px; background: var(--soft); border-radius: 10px; align-items: end; flex-wrap: wrap; }
+  #prep-config label { flex: 1 1 150px; }
+  #prep-config p { width: 100%; }
+  #prep-config input, textarea { display: block; width: 100%; min-width: 0; padding: 9px 11px; background: white; border-radius: 7px; border: 1px solid var(--line); font: 400 16px/1.55 var(--sans); }
+  #prep-config input { margin-top: 3px; }
+  form button { background: #5b423c; color: white; border-radius: 7px; min-height: 44px; flex-shrink: 0; padding: 0 13px; }
+  .prep-layout { display: grid; grid-template-columns: 30% minmax(0, 1fr); align-items: start; gap: clamp(20px, 4vw, 44px); }
+  .summary { position: sticky; top: 22px; border-radius: 13px; overflow: hidden; border: 1px solid var(--line); background: #fff; }
+  .progress { padding: 15px 18px; background: #f5f1ea; }
+  .progress-title b { color: var(--wine); font: 500 24px/1.25 var(--sans); }
+  .progress-title span:last-child { font-variant-numeric: tabular-nums; }
+  progress { display: block; width: 100%; appearance: none; height: 6px; border-radius: 6px; overflow: hidden; background: #e2dad0; margin: 12px 0; }
+  progress::-webkit-progress-bar { background: #e2dad0; }
+  progress::-webkit-progress-value { background: var(--sage); }
+  progress::-moz-progress-bar { background: var(--sage); }
+  .deadlines button { display: block; text-align: left; color: inherit; width: 100%; padding: 14px 18px; }
+  .deadlines button + button { border-top: 1px solid var(--line); }
+  .deadlines .day { color: var(--wine); font-weight: 550; margin-bottom: 3px; font-variant-numeric: tabular-nums; }
+  .day small { font-size: 12px; font-weight: 400; color: var(--subtle); }
+  .deadlines button[data-state=done] .day { color: var(--sage); }
+  .deadlines button[data-state=urgent] small { color: #9f3d21; font-weight: 600; }
+  .filters { gap: 0; padding: 3px; border-radius: 10px; background: #eeeae4; }
+  .filters button { flex: 1; min-height: 39px; color: var(--subtle); }
+  .filters button[aria-pressed=true] { color: var(--wine); background: white; font-weight: 550; box-shadow: 0 1px 3px #68532f12; border-radius: 7px; }
+  h3 { font: 400 19px/1.45 var(--serif); margin: 23px 0 10px; }
+  h3 small { font: 400 13px var(--sans); color: var(--subtle); }
+  details { background: white; border: 1px solid var(--line); }
+  details + details { margin-top: 7px; }
+  details, summary { border-radius: 10px; }
+  summary { padding: 15px 14px; list-style: none; gap: 12px; scroll-margin-top: 20px; }
+  summary::-webkit-details-marker { display: none; }
+  .symbol { flex-shrink: 0; color: var(--wine); background: #f8f3ed; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; }
+  .symbol :global(svg:last-child), [data-state=done] .symbol :global(svg:first-child) { display: none; }
+  [data-state=done] .symbol :global(svg:last-child) { display: block; }
+  [data-state=done] .symbol { background: #eaf1e7; color: var(--sage); }
+  .label { flex: 1; min-width: 0; }
+  .name { font-size: 16px; font-weight: 520; }
+  .name [data-has-note] { color: var(--wine); }
+  .next { display: block; margin-top: 2px; color: var(--subtle); font-size: 13px; }
+  .count { font-size: 13px; color: var(--subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  [data-state=done] .count { color: var(--sage); font-weight: 500; }
+  details[open] summary :global(.angle) { transform: rotate(180deg); }
+  details[open] .next, .next:empty { display: none; }
+  details[open] { border-color: #c6b9ad; }
+  .subtasks { padding: 0 16px; }
+  .subtasks label { align-items: start; gap: 11px; padding: 12px 0; border-top: 1px solid #f1ede7; cursor: pointer; }
+  .subtasks small { display: block; font-size: 13px; color: var(--wine); margin-top: 2px; }
+  input[type=checkbox] { accent-color: var(--sage); margin-top: 2px; width: 19px; height: 19px; flex-shrink: 0; cursor: pointer; }
+  input:checked + span { color: var(--subtle); text-decoration: line-through; }
+  [data-state=skipped] .subtasks { display: none; }
+  .skip { margin: 0 16px; text-decoration: underline; text-underline-offset: 4px; }
+  form[data-memo] { margin: 8px 16px 16px; align-items: flex-end; }
+  textarea { min-height: 46px; resize: vertical; }
+  form[data-memo] button { font-size: 13px; }
+  #prep-empty { text-align: center; padding: 46px 0; }
+  @media (hover:hover) {
+    summary:hover, .deadlines button:hover { background: #faf8f5; }
+    .filters button:hover { color: var(--ink); }
+  }
+  @media (max-width:780px) {
+    .prep-layout { grid-template-columns: minmax(0, 1fr); gap: 19px; }
+    .summary { position: static; }
+    .progress { padding: 12px 14px; }
+    progress { margin: 7px 0 5px; }
+    .deadlines { display: flex; }
+    .deadlines button { padding: 12px; font-size: 13px; align-self: stretch; }
+    .deadlines button + button { border: none; border-left: 1px solid var(--line); }
+    .deadlines span { gap: 2px; }
+    .deadlines :global(svg) { display: none; }
+    .day small { font-size: 11px; }
+    summary { padding: 13px 11px; gap: 8px; }
+    .name { font-size: 15px; }
+    .symbol { width: 31px; height: 31px; }
+    .subtasks { padding-inline: 12px; }
+    form[data-memo] { margin: 8px 12px 12px; }
+  }
+  @media (max-width:370px) {
+    .filters button { font-size: 13px; }
+    .deadlines button { padding: 10px; }
+    .symbol { display: none; }
+    form[data-memo] { flex-wrap: wrap; }
+    form[data-memo] button { width: 100%; }
+    .deadlines .day { flex-wrap: wrap; }
+  }
+</style>

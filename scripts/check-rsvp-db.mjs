@@ -68,6 +68,8 @@ async function check(upgrade) {
   const review = (row, status) => rpc('authenticated', 'review_rsvp', [row.id, status, row.updated_at])
   const getPlan = () => rpc('authenticated', 'get_wedding_plan')
   const savePlan = (revision, plan) => rpc('authenticated', 'save_wedding_plan', [revision, plan])
+  const getPrep = () => rpc('authenticated', 'get_wedding_prep')
+  const savePrep = (revision, prep) => rpc('authenticated', 'save_wedding_prep', [revision, prep])
   const setWindow = (clause) => db.exec(`update public.invitation_windows set ${clause} where kind='rsvp'`)
   const open = () => setWindow("enabled=true, opens_at=now()-interval '1 day', closes_at=now()+interval '1 day'")
   const total = async () => (await rows("select * from public.rsvp_summary where side='total'"))[0]
@@ -87,7 +89,7 @@ async function check(upgrade) {
       ])
     }
     for (const role of ['anon', 'authenticated']) {
-      for (const relation of ['rsvps', 'rsvp_admins', 'rsvp_summary', 'rsvp_review', 'wedding_plan']) {
+      for (const relation of ['rsvps', 'rsvp_admins', 'rsvp_summary', 'rsvp_review', 'wedding_plan', 'wedding_prep']) {
         const [access] = await rows(
           `
           select has_any_column_privilege($1::name,$2::text,'SELECT,INSERT,UPDATE')
@@ -149,15 +151,40 @@ async function check(upgrade) {
     await assert.rejects(rpc('anon', 'list_rsvps'), { code: '42501' })
     await assert.rejects(rpc('anon', 'get_wedding_plan'), { code: '42501' })
     await assert.rejects(rpc('anon', 'save_wedding_plan', [0, null]), { code: '42501' })
+    await assert.rejects(rpc('anon', 'get_wedding_prep'), { code: '42501' })
+    await assert.rejects(rpc('anon', 'save_wedding_prep', [0, null]), { code: '42501' })
     await assert.rejects(rpc('authenticated', 'read_rsvp', [key]), { code: '42501' })
     const [{ id }] = await rows('insert into auth.users values (gen_random_uuid()) returning id')
     await rows("select set_config('request.jwt.claim.sub',$1,false)", [id])
     await assert.rejects(list(), /rsvp_forbidden/)
     await assert.rejects(getPlan(), /rsvp_forbidden/)
     await assert.rejects(savePlan(0, null), /rsvp_forbidden/)
+    await assert.rejects(getPrep(), /rsvp_forbidden/)
+    await assert.rejects(savePrep(0, null), /rsvp_forbidden/)
     const [target] = await rows('select id, updated_at::text from public.rsvps limit 1')
     await assert.rejects(review(target, 'excluded'), /rsvp_forbidden/)
     await rows('insert into public.rsvp_admins(user_id) values ($1)', [id])
+    const prep = {
+      version: 1, checked: ['example'], skipped: ['extra'], studio: '', guarantee: null,
+      notes: { example: '테스트 메모' },
+    }
+    const initialPrep = await getPrep()
+    assert.deepEqual(initialPrep, { revision: 0, updated_at: null, prep: null })
+    for (const invalid of [
+      { version: 2 }, { checked: {} }, { checked: ['ok', null] }, { skipped: [42] },
+      { studio: false }, { guarantee: undefined }, { guarantee: -1 }, { guarantee: 1.5 },
+      { guarantee: '1' }, { guarantee: 2147483648 }, { notes: undefined }, { notes: [] },
+      { notes: { example: 0 } }, { notes: { example: '가'.repeat(11000) } },
+    ]) {
+      await assert.rejects(savePrep(0, { ...prep, ...invalid }), /prep_invalid/)
+    }
+    assert.deepEqual(await getPrep(), initialPrep)
+    const savedPrep = await savePrep(0, prep)
+    assert.equal(savedPrep.revision, 1)
+    assert.deepEqual(savedPrep.prep, prep)
+    assert.ok(Number.isFinite(Date.parse(savedPrep.updated_at)))
+    await assert.rejects(savePrep(null, prep), /prep_conflict/)
+    await assert.rejects(savePrep(0, null), /prep_conflict/)
     const all = await list()
     assert.equal(all.length, prior + 3)
     assert.equal(all.filter((r) => r.suspected && r.side === 'groom').length, 2)
@@ -230,16 +257,30 @@ async function check(upgrade) {
     await rows('insert into public.rsvp_admins(user_id) values ($1)', [partner.id])
     await rows("select set_config('request.jwt.claim.sub',$1,false)", [partner.id])
     assert.deepEqual(await getPlan(), saved)
+    // RSVP edits, sheet imports and re-running setup leave shared preparation data intact.
+    assert.deepEqual(await getPrep(), savedPrep)
+    const partnerPrep = { ...prep, checked: [], skipped: [], studio: '예시', guarantee: 7, notes: {} }
+    const revisedPrep = await savePrep(savedPrep.revision, partnerPrep)
+    assert.equal(revisedPrep.revision, 2)
+    assert.deepEqual(revisedPrep.prep, partnerPrep)
+    assert.deepEqual(await getPlan(), saved)
     const replaced = await savePlan(saved.revision, { ...plan, rows: [] })
     assert.equal(replaced.revision, 2)
     assert.deepEqual(replaced.plan.rows, [])
     await rows("select set_config('request.jwt.claim.sub',$1,false)", [id])
+    await assert.rejects(savePrep(savedPrep.revision, prep), /prep_conflict/)
     await assert.rejects(savePlan(saved.revision, plan), /plan_conflict/)
     assert.deepEqual(await getPlan(), replaced)
     const cleared = await savePlan(replaced.revision, null)
     assert.equal(cleared.revision, 3)
     assert.equal(cleared.plan, null)
     await assert.rejects(savePlan(replaced.revision, plan), /plan_conflict/)
+    assert.deepEqual(await getPrep(), revisedPrep)
+    const clearedPrep = await savePrep(revisedPrep.revision, null)
+    assert.equal(clearedPrep.revision, 3)
+    assert.equal(clearedPrep.prep, null)
+    await assert.rejects(savePrep(revisedPrep.revision, prep), /prep_conflict/)
+    assert.deepEqual(await getPrep(), clearedPrep)
     assert.deepEqual(await getPlan(), cleared)
     assert.deepEqual(await list(), snapshot)
     assert.deepEqual(await rows('select * from public.invitation_windows order by kind'), windows)
@@ -247,6 +288,8 @@ async function check(upgrade) {
     await assert.rejects(list(), /rsvp_forbidden/)
     await assert.rejects(getPlan(), /rsvp_forbidden/)
     await assert.rejects(savePlan(cleared.revision, plan), /rsvp_forbidden/)
+    await assert.rejects(getPrep(), /rsvp_forbidden/)
+    await assert.rejects(savePrep(clearedPrep.revision, prep), /rsvp_forbidden/)
     console.log('RSVP checks passed for', upgrade ? 'upgrade' : 'fresh install')
   } finally {
     await db.close()

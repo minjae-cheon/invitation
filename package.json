@@ -10,7 +10,7 @@
     "dev": "astro dev",
     "check": "astro check",
     "build": "astro build",
-    "test:dist": "node scripts/check-dist.mjs && npm run test:plan && npm run test:rsvp",
+    "test:dist": "node scripts/check-dist.mjs && node scripts/check-preparation.mjs && npm run test:plan && npm run test:rsvp",
     "test:plan": "node scripts/check-plan-import.mjs && node scripts/check-plan-matches.mjs && node scripts/check-plan-costs.mjs",
     "preview": "astro preview",
     "test:rsvp": "node scripts/check-rsvp-db.mjs"

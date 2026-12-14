@@ -4,6 +4,7 @@ import {
 } from '../lib/rsvp-admin'
 
 import { renderBoard, switchPanel } from './plan-board'
+import { setupPreparation, loadPreparation, clearPreparation, setContractCount, setPrepBusy } from './preparation'
 import { setupSource, closeSource, sourceError } from './plan-source'
 import { normalizeName as normal } from '../lib/wedding-plan'
 
@@ -47,6 +48,7 @@ function lock() {
   rows = []
   snapshot = null
   closeSource()
+  clearPreparation()
   renderBoard(null, [], openReview, true)
   switchPanel('plan-panel')
   dialog.close()
@@ -67,6 +69,7 @@ window.addEventListener('pageshow', event => { if (event.persisted) location.rel
 async function run(action: () => Promise<void>) {
   if (busy) return
   busy = true
+  setPrepBusy(true)
   const controls = document.querySelectorAll<HTMLButtonElement>('[data-request], #logout')
   controls.forEach(button => { button.disabled = true })
   notify('')
@@ -80,6 +83,7 @@ async function run(action: () => Promise<void>) {
     else if (!sourceError(message)) notify(message)
   } finally {
     controls.forEach(button => { button.disabled = false })
+    setPrepBusy(false)
     busy = false
   }
 }
@@ -145,6 +149,11 @@ async function refresh({ loadPlan = false, reset = false } = {}) {
       warning = error instanceof Error ? error.message : '기준 명단을 불러오지 못했어요.'
     }
   }
+  if (dashboard.hidden) {
+    if (location.hash === '#prep') switchPanel('prep-panel')
+    await loadPreparation()
+  }
+  setContractCount(demo && !snapshot?.revision ? null : snapshot?.plan?.contract.guarantee ?? null)
   rows = nextRows
   rows.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
   const included = rows.filter(row => row.review !== 'excluded')
@@ -170,7 +179,10 @@ setupSource(() => snapshot, plan => run(async () => {
   if (demo) {
     search.value = side.value = status.value = ''
     await refresh({ reset: true })
-  } else renderBoard(snapshot, rows, openReview, true)
+  } else {
+    setContractCount(snapshot.plan?.contract.guarantee ?? null)
+    renderBoard(snapshot, rows, openReview, true)
+  }
   notify(!plan ? '저장한 기준 명단을 삭제했어요.' : demo ? '명단을 이 화면에 적용했어요.' : '새 기준 명단을 저장했어요.', true)
 }))
 
@@ -227,7 +239,12 @@ get('close').onclick = () => dialog.close()
 dialog.onclose = () => { if (!dialog.open) clearDetail() }
 
 search.oninput = side.onchange = status.onchange = showRows
+setupPreparation(run)
 get('refresh').onclick = () => run(async () => {
+  if (!get('prep-panel').hidden) {
+    await loadPreparation()
+    return
+  }
   if (await refresh({ loadPlan: true })) notify(demo ? '이 탭의 응답을 새로고침했어요.' : '저장한 명단과 응답을 불러왔어요.', true)
 })
 get('reset').onclick = () => run(async () => {

@@ -1,5 +1,5 @@
 -- Run in the SQL Editor of the dedicated invitation project, also for upgrades.
--- Re-running keeps submissions, the couple's plan, collection dates, files and bucket settings.
+-- Re-running keeps submissions, the couple's plan and checklist, collection dates, files and bucket settings.
 begin;
 
 create table if not exists public.invitation_windows (
@@ -55,11 +55,21 @@ create table if not exists public.wedding_plan (
 );
 insert into public.wedding_plan (singleton) values (true) on conflict do nothing;
 
+-- The shared checklist has its own revision. Replacing the sheet never resets progress.
+create table if not exists public.wedding_prep (
+  singleton boolean primary key default true check (singleton),
+  revision integer not null default 0 check (revision >= 0),
+  updated_at timestamptz,
+  prep jsonb
+);
+insert into public.wedding_prep (singleton) values (true) on conflict do nothing;
+
 alter table public.invitation_windows enable row level security;
 alter table public.rsvps enable row level security;
 alter table public.rsvp_admins enable row level security;
 alter table public.wedding_plan enable row level security;
-revoke all on public.invitation_windows, public.rsvps, public.rsvp_admins, public.wedding_plan
+alter table public.wedding_prep enable row level security;
+revoke all on public.invitation_windows, public.rsvps, public.rsvp_admins, public.wedding_plan, public.wedding_prep
   from public, anon, authenticated;
 revoke insert (name, side, attending, guests, meal, message) on public.rsvps
   from public, anon, authenticated;
@@ -233,11 +243,61 @@ begin
 end;
 $$;
 
+create or replace function public.get_wedding_prep() returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not exists (select 1 from public.rsvp_admins where user_id = auth.uid()) then
+    raise exception 'rsvp_forbidden' using errcode = '42501';
+  end if;
+  return (select jsonb_build_object('revision', revision, 'updated_at', updated_at, 'prep', prep)
+          from public.wedding_prep);
+end;
+$$;
+
+create or replace function public.save_wedding_prep(p_revision integer, p_prep jsonb) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  guarantee numeric;
+begin
+  if not exists (select 1 from public.rsvp_admins where user_id = auth.uid()) then
+    raise exception 'rsvp_forbidden' using errcode = '42501';
+  end if;
+  if p_prep is not null then
+    if octet_length(p_prep::text) > 32 * 1024
+       or jsonb_typeof(p_prep) is distinct from 'object'
+       or p_prep -> 'version' is distinct from '1'::jsonb
+       or jsonb_typeof(p_prep -> 'checked') is distinct from 'array'
+       or jsonb_typeof(p_prep -> 'skipped') is distinct from 'array'
+       or jsonb_typeof(p_prep -> 'studio') is distinct from 'string'
+       or jsonb_typeof(p_prep -> 'notes') is distinct from 'object'
+       or coalesce(jsonb_typeof(p_prep -> 'guarantee'), '') not in ('number', 'null') then
+      raise exception 'prep_invalid';
+    end if;
+    guarantee := (p_prep ->> 'guarantee')::numeric;
+    if guarantee not between 0 and 2147483647 or guarantee <> trunc(guarantee)
+       or exists (select 1 from jsonb_array_elements((p_prep -> 'checked') || (p_prep -> 'skipped'))
+                  where jsonb_typeof(value) <> 'string')
+       or exists (select 1 from jsonb_each(p_prep -> 'notes') where jsonb_typeof(value) <> 'string') then
+      raise exception 'prep_invalid';
+    end if;
+  end if;
+  update public.wedding_prep
+    set revision = revision + 1, updated_at = clock_timestamp(), prep = p_prep
+    where revision = p_revision;
+  if not found then raise exception 'prep_conflict'; end if;
+  return public.get_wedding_prep();
+end;
+$$;
+
 revoke all on function public.list_rsvps(), public.review_rsvp(uuid,text,timestamptz),
-  public.get_wedding_plan(), public.save_wedding_plan(integer,jsonb)
+  public.get_wedding_plan(), public.save_wedding_plan(integer,jsonb),
+  public.get_wedding_prep(), public.save_wedding_prep(integer,jsonb)
   from public, anon, authenticated;
 grant execute on function public.list_rsvps(), public.review_rsvp(uuid,text,timestamptz),
-  public.get_wedding_plan(), public.save_wedding_plan(integer,jsonb)
+  public.get_wedding_plan(), public.save_wedding_plan(integer,jsonb),
+  public.get_wedding_prep(), public.save_wedding_prep(integer,jsonb)
   to authenticated;
 
 -- The project's global file size limit also applies.
