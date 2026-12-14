@@ -66,6 +66,8 @@ async function check(upgrade) {
   const read = (token) => rpc('anon', 'read_rsvp', [token])
   const list = () => rpc('authenticated', 'list_rsvps')
   const review = (row, status) => rpc('authenticated', 'review_rsvp', [row.id, status, row.updated_at])
+  const getPlan = () => rpc('authenticated', 'get_wedding_plan')
+  const savePlan = (revision, plan) => rpc('authenticated', 'save_wedding_plan', [revision, plan])
   const setWindow = (clause) => db.exec(`update public.invitation_windows set ${clause} where kind='rsvp'`)
   const open = () => setWindow("enabled=true, opens_at=now()-interval '1 day', closes_at=now()+interval '1 day'")
   const total = async () => (await rows("select * from public.rsvp_summary where side='total'"))[0]
@@ -85,7 +87,7 @@ async function check(upgrade) {
       ])
     }
     for (const role of ['anon', 'authenticated']) {
-      for (const relation of ['rsvps', 'rsvp_admins', 'rsvp_summary', 'rsvp_review']) {
+      for (const relation of ['rsvps', 'rsvp_admins', 'rsvp_summary', 'rsvp_review', 'wedding_plan']) {
         const [access] = await rows(
           `
           select has_any_column_privilege($1::name,$2::text,'SELECT,INSERT,UPDATE')
@@ -145,10 +147,14 @@ async function check(upgrade) {
     })
 
     await assert.rejects(rpc('anon', 'list_rsvps'), { code: '42501' })
+    await assert.rejects(rpc('anon', 'get_wedding_plan'), { code: '42501' })
+    await assert.rejects(rpc('anon', 'save_wedding_plan', [0, null]), { code: '42501' })
     await assert.rejects(rpc('authenticated', 'read_rsvp', [key]), { code: '42501' })
     const [{ id }] = await rows('insert into auth.users values (gen_random_uuid()) returning id')
     await rows("select set_config('request.jwt.claim.sub',$1,false)", [id])
     await assert.rejects(list(), /rsvp_forbidden/)
+    await assert.rejects(getPlan(), /rsvp_forbidden/)
+    await assert.rejects(savePlan(0, null), /rsvp_forbidden/)
     const [target] = await rows('select id, updated_at::text from public.rsvps limit 1')
     await assert.rejects(review(target, 'excluded'), /rsvp_forbidden/)
     await rows('insert into public.rsvp_admins(user_id) values ($1)', [id])
@@ -195,12 +201,52 @@ async function check(upgrade) {
     assert.equal((await total()).suspected, 0)
 
     const snapshot = await list()
+    const initial = await getPlan()
+    assert.deepEqual(initial, { revision: 0, updated_at: null, plan: null })
+    const plan = { version: 1, contract: { guarantee: 42 }, rows: [{ side: 'groom', name: '예시 일행' }] }
+    for (const invalid of [{}, { ...plan, version: '1' }, { ...plan, rows: {} },
+      { ...plan, contract: [] }, { ...plan, rows: Array(6001).fill({}) }]) {
+      await assert.rejects(savePlan(0, invalid), /plan_invalid/)
+    }
+    // Bound serialized bytes even for compressible text. Generate the data in memory.
+    await db.exec('set role authenticated')
+    await assert.rejects(rows(`
+      select public.save_wedding_plan(0, jsonb_build_object('version', 1,
+        'rows', '[]'::jsonb, 'contract', jsonb_build_object('note', repeat('가', 1800000))))
+    `), /plan_invalid/)
+    await db.exec('reset role')
+    assert.deepEqual(await getPlan(), initial)
+    const saved = await savePlan(initial.revision, plan)
+    assert.equal(saved.revision, 1)
+    assert.deepEqual(saved.plan, plan)
+    assert.ok(Number.isFinite(Date.parse(saved.updated_at)))
+    await assert.rejects(savePlan(null, plan), /plan_conflict/)
+    await assert.rejects(savePlan(initial.revision, null), /plan_conflict/)
+    assert.deepEqual(await getPlan(), saved)
     const windows = await rows('select * from public.invitation_windows order by kind')
     await db.exec(setup)
+    // Both admins see the same snapshot, and a stale save cannot undo a partner's update.
+    const [partner] = await rows('insert into auth.users values (gen_random_uuid()) returning id')
+    await rows('insert into public.rsvp_admins(user_id) values ($1)', [partner.id])
+    await rows("select set_config('request.jwt.claim.sub',$1,false)", [partner.id])
+    assert.deepEqual(await getPlan(), saved)
+    const replaced = await savePlan(saved.revision, { ...plan, rows: [] })
+    assert.equal(replaced.revision, 2)
+    assert.deepEqual(replaced.plan.rows, [])
+    await rows("select set_config('request.jwt.claim.sub',$1,false)", [id])
+    await assert.rejects(savePlan(saved.revision, plan), /plan_conflict/)
+    assert.deepEqual(await getPlan(), replaced)
+    const cleared = await savePlan(replaced.revision, null)
+    assert.equal(cleared.revision, 3)
+    assert.equal(cleared.plan, null)
+    await assert.rejects(savePlan(replaced.revision, plan), /plan_conflict/)
+    assert.deepEqual(await getPlan(), cleared)
     assert.deepEqual(await list(), snapshot)
     assert.deepEqual(await rows('select * from public.invitation_windows order by kind'), windows)
     await rows('delete from auth.users where id=$1', [id])
     await assert.rejects(list(), /rsvp_forbidden/)
+    await assert.rejects(getPlan(), /rsvp_forbidden/)
+    await assert.rejects(savePlan(cleared.revision, plan), /rsvp_forbidden/)
     console.log('RSVP checks passed for', upgrade ? 'upgrade' : 'fresh install')
   } finally {
     await db.close()

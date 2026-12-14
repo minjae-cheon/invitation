@@ -1,5 +1,5 @@
 -- Run in the SQL Editor of the dedicated invitation project, also for upgrades.
--- Re-running keeps submissions, collection dates, files and bucket settings.
+-- Re-running keeps submissions, the couple's plan, collection dates, files and bucket settings.
 begin;
 
 create table if not exists public.invitation_windows (
@@ -45,10 +45,21 @@ create table if not exists public.rsvp_admins (
   user_id uuid primary key references auth.users(id) on delete cascade
 );
 
+-- The couple's sheet is independent of guest responses. Keep the revision on clear
+-- so a second admin with an old copy cannot inadvertently restore an old list.
+create table if not exists public.wedding_plan (
+  singleton boolean primary key default true check (singleton),
+  revision integer not null default 0 check (revision >= 0),
+  updated_at timestamptz,
+  plan jsonb
+);
+insert into public.wedding_plan (singleton) values (true) on conflict do nothing;
+
 alter table public.invitation_windows enable row level security;
 alter table public.rsvps enable row level security;
 alter table public.rsvp_admins enable row level security;
-revoke all on public.invitation_windows, public.rsvps, public.rsvp_admins
+alter table public.wedding_plan enable row level security;
+revoke all on public.invitation_windows, public.rsvps, public.rsvp_admins, public.wedding_plan
   from public, anon, authenticated;
 revoke insert (name, side, attending, guests, meal, message) on public.rsvps
   from public, anon, authenticated;
@@ -184,9 +195,49 @@ begin
 end;
 $$;
 
-revoke all on function public.list_rsvps(), public.review_rsvp(uuid,text,timestamptz)
+create or replace function public.get_wedding_plan() returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not exists (select 1 from public.rsvp_admins where user_id = auth.uid()) then
+    raise exception 'rsvp_forbidden' using errcode = '42501';
+  end if;
+  return (select jsonb_build_object('revision', revision, 'updated_at', updated_at, 'plan', plan)
+          from public.wedding_plan);
+end;
+$$;
+
+create or replace function public.save_wedding_plan(p_revision integer, p_plan jsonb) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not exists (select 1 from public.rsvp_admins where user_id = auth.uid()) then
+    raise exception 'rsvp_forbidden' using errcode = '42501';
+  end if;
+  if p_plan is not null then
+    if jsonb_typeof(p_plan) is distinct from 'object'
+       or p_plan -> 'version' is distinct from '1'::jsonb
+       or jsonb_typeof(p_plan -> 'rows') is distinct from 'array'
+       or jsonb_typeof(p_plan -> 'contract') is distinct from 'object' then
+      raise exception 'plan_invalid';
+    end if;
+    if jsonb_array_length(p_plan -> 'rows') > 6000 or octet_length(p_plan::text) > 5 * 1024 * 1024 then
+      raise exception 'plan_invalid';
+    end if;
+  end if;
+  update public.wedding_plan
+    set revision = revision + 1, updated_at = clock_timestamp(), plan = p_plan
+    where revision = p_revision;
+  if not found then raise exception 'plan_conflict'; end if;
+  return public.get_wedding_plan();
+end;
+$$;
+
+revoke all on function public.list_rsvps(), public.review_rsvp(uuid,text,timestamptz),
+  public.get_wedding_plan(), public.save_wedding_plan(integer,jsonb)
   from public, anon, authenticated;
-grant execute on function public.list_rsvps(), public.review_rsvp(uuid,text,timestamptz)
+grant execute on function public.list_rsvps(), public.review_rsvp(uuid,text,timestamptz),
+  public.get_wedding_plan(), public.save_wedding_plan(integer,jsonb)
   to authenticated;
 
 -- The project's global file size limit also applies.

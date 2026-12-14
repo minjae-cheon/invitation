@@ -1,3 +1,4 @@
+import type { PlanRow, PlanSide, WeddingPlan } from './wedding-plan'
 import { supabase, type RSVP } from './supabase'
 import { demoEntries, reviewDemo } from './rsvp-demo'
 
@@ -31,8 +32,8 @@ async function fail(code?: string): Promise<never> {
   throw new Error('처리하지 못했어요. 새로고침해서 최신 응답을 확인해 주세요.')
 }
 
-export async function listResponses(): Promise<AdminRow[]> {
-  if (!supabase) return demoList()
+export async function listResponses(includeSamples = true): Promise<AdminRow[]> {
+  if (!supabase) return demoList(includeSamples)
   const { data, error } = await supabase.rpc('list_rsvps')
   if (error || !Array.isArray(data)) return fail(error?.code)
   return data as AdminRow[]
@@ -72,12 +73,56 @@ function fixtures(): AdminRow[] {
 let samples = demo ? fixtures() : []
 export function resetSamples() { if (demo) samples = fixtures() }
 
-function demoList(): AdminRow[] {
-  const rows = [...demoEntries(), ...samples]
+function demoList(includeSamples: boolean): AdminRow[] {
+  const rows = [...demoEntries(), ...(includeSamples ? samples : [])]
   const group = (r: RSVP) => r.side + '/' + r.name.normalize('NFC').replace(/\s+/g, '').toLowerCase()
   const counts = new Map<string, number>()
   for (const r of rows) {
     if (r.review !== 'excluded') counts.set(group(r), 1 + (counts.get(group(r)) ?? 0))
   }
   return rows.map(r => ({ ...r, suspected: r.review === 'pending' && (counts.get(group(r)) ?? 0) > 1 }))
+}
+
+export type PlanSnapshot = {
+  revision: number
+  updated_at: string | null
+  plan: WeddingPlan | null
+}
+
+export async function readSnapshot(): Promise<PlanSnapshot> {
+  if (!supabase) return { revision: 0, updated_at: null, plan: samplePlan() }
+  const { data, error } = await supabase.rpc('get_wedding_plan')
+  if (error?.code === 'PGRST202') throw new Error('기준 명단을 사용하려면 Supabase에서 최신 setup.sql을 적용해 주세요.')
+  if (error || !data) return fail(error?.code)
+  return data
+}
+
+export async function saveSnapshot(revision: number, plan: WeddingPlan | null): Promise<PlanSnapshot> {
+  if (!supabase) return { revision: revision + 1, updated_at: new Date().toISOString(), plan }
+  const { data, error } = await supabase.rpc('save_wedding_plan', { p_revision: revision, p_plan: plan })
+  if (error?.message === 'plan_conflict') throw new Error('다른 관리자가 명단을 변경했어요. 새로고침 후 최신 명단을 확인해 주세요.')
+  if (error?.message === 'plan_invalid') throw new Error('명단의 형식과 크기를 확인해 주세요. 최대 6,000행, 5MB까지 저장할 수 있어요.')
+  if (error || !data) return fail(error?.code)
+  return data
+}
+
+// Deliberately fictional names and contract values for the preview.
+function samplePlan(): WeddingPlan {
+  const group = (side: PlanSide, row: number, name: string, category: string,
+    adults: number, children: number, probability: number): PlanRow => ({
+    side, row, name, category, adults, children, probability,
+    invitation: category === '친구' ? '모바일' : '실물', copies: null,
+    actual: '', actualAdults: null, actualChildren: null, gift: null,
+  })
+  return { version: 1, rows: [
+    group('groom', 7, '김민수', '친구', 1, 0, 1),
+    group('bride', 7, '이서연', '친구', 2, 0, 1),
+    group('groom', 8, '한지호', '직장', 2, 1, 0.8),
+    group('bride', 8, '최유진', '직장', 1, 0, 0),
+    group('groom', 9, '이하늘 가족', '친척', 4, 1, 1),
+    group('bride', 9, '박수현', '부모님 지인', 2, 0, 0.5),
+  ], contract: {
+    venue: '예시 웨딩홀', date: '', adultPrice: 60000, childPrice: 30000,
+    guarantee: 12, includeChildren: false, rent: 500000, extras: 0, discount: 0, prepaid: 100000,
+  } }
 }

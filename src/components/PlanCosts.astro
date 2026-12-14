@@ -1,0 +1,82 @@
+<section id="cost-panel" hidden aria-label="비용과 정산">
+  <p id="cost-empty">기준 명단에서 시트를 불러오면 예식 비용과 축의금을 확인할 수 있어요.</p>
+  <div id="cost-content" hidden>
+    <div class="title">
+      <h2>웨딩홀 비용</h2>
+      <p id="cost-venue"></p>
+    </div>
+    <div class="summary">
+      {['예상 총비용', '실제 총비용'].map(label => (
+        <div>
+          <h3>{label}</h3>
+          <strong></strong>
+          <p></p>
+        </div>
+      ))}
+    </div>
+    <p id="cost-rates"></p>
+    <table aria-label="예상 비용과 실제 정산 금액 비교">
+      <thead><tr><th scope="col">정산 내역</th><th scope="col">예상</th><th scope="col">실제</th></tr></thead>
+      <tbody id="cost-lines"></tbody>
+    </table>
+    <p>양측 명단의 전체 행에서 대인과 소인 예상 인원을 각각 합산해 올림해요. 보증 인원 미달분은 대인 식대로 계산해요.</p>
+    <p>실제 비용은 기준 명단에 참석 여부와 식사 인원을 모두 기록하면 표시돼요.</p>
+
+    <div class="title">
+      <h2>축의금</h2>
+      <p>명단에 기록한 실제 식사 인원과 축의금 합계</p>
+    </div>
+    <table aria-label="관리 구분별 인원과 축의금">
+      <thead><tr>{['구분', '예상', '식사', '미기록', '축의금'].map(label => <th scope="col">{label}</th>)}</tr></thead>
+      <tbody id="cost-gifts"></tbody>
+    </table>
+    <p>가족·친척·부모님 지인은 양가로, 나머지는 부부로 구분해요. 시트에 입력한 0원은 기록으로, 빈칸은 미기록으로 집계해요.</p>
+
+    <div class="title">
+      <h2>청첩장 인쇄</h2>
+      <p id="cost-order"></p>
+    </div>
+    <table aria-label="양가별 청첩장 수량">
+      <thead><tr>{['구분', '실물', '모바일', '미선택', '필요 부수'].map(label => <th scope="col">{label}</th>)}</tr></thead>
+      <tbody id="cost-cards"></tbody>
+    </table>
+    <p>실물 부수를 비워 두면 1부로 계산해요. 다른 일행과 함께 전달할 때는 시트에 0부로 입력해 주세요.</p>
+  </div>
+</section>
+<style>
+  #cost-panel { font-variant-numeric: tabular-nums; }
+  [hidden] { display: none; }
+  .title { display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; margin: 32px 0 12px; }
+  .title:first-child { margin-top: 14px; }
+  h2 { font: 400 23px/1.5 var(--serif); }
+  #cost-empty { text-align: center; padding: 3rem 1rem; }
+  p, h3 { font-size: 13px; color: var(--subtle); }
+  #cost-rates { margin: 12px 0; }
+  .summary { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 20px 0;
+    border-radius: 12px; background: white; border: 1px solid var(--line); }
+  .summary div { padding-inline: clamp(16px,3vw,34px); }
+  .summary div + div { border-left: 1px solid var(--line); }
+  .summary strong { display: block; margin: 6px 0; color: var(--wine);
+    font: 500 clamp(19px,3.5vw,30px)/1.35 var(--sans); letter-spacing: -.04em; }
+  .summary strong[data-wait] { color: var(--subtle); font-weight: 400; }
+  table { width: 100%; table-layout: fixed; text-align: right; font-size: 14px; }
+  th, table :global(tbody :is(th,td)) { padding: 10px 4px; border-bottom: 1px solid var(--line); font-weight: 400; }
+  th:first-child, table :global(tbody th) { text-align: left; }
+  thead { font-size: 13px; color: var(--subtle); background: #f3efe9; }
+  table :global(tbody tr:last-child :is(th,td)) { font-weight: 550; color: var(--wine); }
+  table + p { margin-top: 10px; }
+  th:first-child { width: 26%; }
+  th:nth-child(5) { width: 28%; }
+  @media(max-width: 560px) {
+    .summary div { padding-inline: min(3vw,16px); }
+    table, thead { font-size: clamp(12px,3.5vw,14px); }
+    th, table :global(tbody :is(th,td)) { padding-inline: 2px; }
+    th:first-child { width: 23%; }
+    th:nth-child(5) { width: 29%; }
+  }
+  @media(max-width: 360px) {
+    .summary { grid-template-columns: 1fr; padding: 0; }
+    .summary div { padding: 12px 16px; }
+    .summary div + div { border: 0; border-top: 1px solid var(--line); }
+  }
+</style>

@@ -1,8 +1,13 @@
 import {
   demo, signIn, signOut, listResponses, setReview, resetSamples, AdminLoginError,
-  type AdminRow, type Review,
+  type AdminRow, type Review, readSnapshot, saveSnapshot, type PlanSnapshot,
 } from '../lib/rsvp-admin'
 
+import { renderBoard, switchPanel } from './plan-board'
+import { setupSource, closeSource, sourceError } from './plan-source'
+import { normalizeName as normal } from '../lib/wedding-plan'
+
+let snapshot: PlanSnapshot | null = null
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const login = get<HTMLFormElement>('login')
 const email = get<HTMLInputElement>('email')
@@ -15,7 +20,6 @@ const status = get<HTMLSelectElement>('status')
 const dialog = get<HTMLDialogElement>('detail')
 const matches = get<HTMLDetailsElement>('matches')
 const badgeText = { suspected: '중복 의심', pending: '집계 포함', distinct: '동명이인', excluded: '집계 제외' }
-const normal = (name: string) => name.normalize('NFC').replace(/\s+/g, '').toLowerCase()
 const date = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', month: 'long', day: 'numeric',
   hourCycle: 'h23', hour: '2-digit', minute: '2-digit',
@@ -41,6 +45,10 @@ function clearDetail() {
 
 function lock() {
   rows = []
+  snapshot = null
+  closeSource()
+  renderBoard(null, [], openReview, true)
+  switchPanel('plan-panel')
   dialog.close()
   clearDetail()
   list.replaceChildren()
@@ -52,11 +60,9 @@ function lock() {
   notify('')
 }
 
-// Do not restore a signed-in list or open message from the back/forward cache.
-if (!demo) {
-  window.addEventListener('pagehide', lock)
-  window.addEventListener('pageshow', event => { if (event.persisted) location.reload() })
-}
+// A demo can contain a real local file too. Clear both views before caching.
+window.addEventListener('pagehide', lock)
+window.addEventListener('pageshow', event => { if (event.persisted) location.reload() })
 
 async function run(action: () => Promise<void>) {
   if (busy) return
@@ -71,7 +77,7 @@ async function run(action: () => Promise<void>) {
     if (!demo && error instanceof AdminLoginError) lock()
     const message = error instanceof Error ? error.message : '요청을 마치지 못했어요. 다시 시도해 주세요.'
     if (dialog.open) get('detail-error').textContent = message
-    else notify(message)
+    else if (!sourceError(message)) notify(message)
   } finally {
     controls.forEach(button => { button.disabled = false })
     busy = false
@@ -128,8 +134,18 @@ function showRows() {
   list.replaceChildren(...filtered.map(row => render(row, 'entry')))
 }
 
-async function refresh() {
-  rows = await listResponses()
+async function refresh({ loadPlan = false, reset = false } = {}) {
+  const nextRows = await listResponses(!demo || !snapshot?.revision)
+  let warning = ''
+  if (loadPlan && (!demo || !snapshot || reset)) {
+    try {
+      snapshot = await readSnapshot()
+    } catch (error) {
+      if (error instanceof AdminLoginError) throw error
+      warning = error instanceof Error ? error.message : '기준 명단을 불러오지 못했어요.'
+    }
+  }
+  rows = nextRows
   rows.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
   const included = rows.filter(row => row.review !== 'excluded')
   get('responses').textContent = String(included.length)
@@ -141,9 +157,25 @@ async function refresh() {
   dashboard.hidden = false
   get('demo').hidden = !demo
   get('logout').hidden = demo
+  renderBoard(snapshot, rows, openReview, reset)
+  if (warning) notify(warning)
+  return !warning
 }
 
+setupSource(() => snapshot, plan => run(async () => {
+  if (!snapshot) return
+  snapshot = await saveSnapshot(snapshot.revision, plan)
+  closeSource()
+  // Keep live RSVP filters. When previewing a real file hide fictional replies.
+  if (demo) {
+    search.value = side.value = status.value = ''
+    await refresh({ reset: true })
+  } else renderBoard(snapshot, rows, openReview, true)
+  notify(!plan ? '저장한 기준 명단을 삭제했어요.' : demo ? '명단을 이 화면에 적용했어요.' : '새 기준 명단을 저장했어요.', true)
+}))
+
 function openReview(row: AdminRow) {
+  if (busy) return
   current = row
   const others = rows.filter(other =>
     other.id !== row.id && other.side === row.side && normal(other.name) === normal(row.name))
@@ -196,14 +228,16 @@ dialog.onclose = () => { if (!dialog.open) clearDetail() }
 
 search.oninput = side.onchange = status.onchange = showRows
 get('refresh').onclick = () => run(async () => {
-  await refresh()
-  notify('최근 응답을 불러왔어요.', true)
+  if (await refresh({ loadPlan: true })) notify(demo ? '이 탭의 응답을 새로고침했어요.' : '저장한 명단과 응답을 불러왔어요.', true)
 })
 get('reset').onclick = () => run(async () => {
+  if (snapshot?.revision && !window.confirm('불러온 명단을 닫고 예시로 돌아갈까요?')) return
   resetSamples()
+  snapshot = null
   search.value = side.value = status.value = ''
-  await refresh()
-  notify('예시 응답을 처음 상태로 되돌렸어요.', true)
+  await refresh({ loadPlan: true, reset: true })
+  switchPanel('plan-panel')
+  notify('예시 명단과 응답으로 돌아왔어요.', true)
 })
 login.onsubmit = event => {
   event.preventDefault()
@@ -211,7 +245,7 @@ login.onsubmit = event => {
     const request = signIn(email.value.trim(), password.value)
     password.value = ''
     await request
-    await refresh()
+    await refresh({ loadPlan: true, reset: true })
     login.reset()
   })
 }
@@ -219,5 +253,5 @@ get('logout').onclick = () => run(async () => {
   lock()
   await signOut()
 })
-if (demo) void run(refresh)
+if (demo) void run(async () => { await refresh({ loadPlan: true }) })
 else login.hidden = false
