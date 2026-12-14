@@ -1,18 +1,30 @@
 /* Keep the original opening previews independent of the default design. */
-#top[data-minimal] + .controls { box-shadow: 0 0 0 1px #50423412; background: #fffdf8ed; }
+#top[data-minimal] + .controls { padding: 0; box-shadow: none; background: transparent; }
+/* The visible disc is 32px inside a 44px tap target. */
+#top[data-minimal] + .controls #music {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+}
+#top[data-minimal] + .controls #music::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: -1;
+  border-radius: 50%;
+  background: #fffdf8e8;
+  box-shadow: inset 0 0 0 1px #50423414;
+}
+#top[data-minimal] + .controls #music:active::before { background: #f3ede5; }
 #top[data-minimal] #skip-story { font-size: 12px; color: #5d554d; }
-#top[data-minimal] ~ :is(.controls, #menu, main, footer) {
+#top[data-minimal] ~ :is(.controls, main, footer) {
   --paper: #fffdf8;
   --ink: #372f2b;
   --green: #59423d;
   --rule: #ded8cf;
   color: var(--ink);
 }
-#top[data-minimal] ~ #menu .heading svg:not(button svg),
-#top[data-minimal] ~ #menu nav a svg:first-child,
 main.minimal :is(.eyebrow, .heart, .sprig, .letter) { display: none; }
-#top[data-minimal] ~ #menu nav a { border-color: var(--rule); }
-#top[data-minimal] ~ #menu .share { border-radius: 5px; }
 main.minimal { background: var(--paper); }
 main.minimal [data-reveal] { animation: none; }
 main.minimal > .section {

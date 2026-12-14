@@ -125,10 +125,10 @@ function drift(k) {
 function resume() {
   cancelAnimationFrame(frame)
   previous = 0
-  if (!signal.aborted && !document.hidden && !menu.open) frame = requestAnimationFrame(tick)
+  if (!signal.aborted && !document.hidden && !menu?.open) frame = requestAnimationFrame(tick)
 }
 function tick() {
-  if (document.hidden || menu.open || signal.aborted) return
+  if (document.hidden || menu?.open || signal.aborted) return
   // Each scene has one reading interval followed by one forward transition.
   const now = performance.now()
   const delta = previous ? now - previous : 0
@@ -179,7 +179,7 @@ function enableStory() {
     if (fresh && e.deltaY > 0) advance()
   }, { passive: true, signal })
   window.addEventListener('keydown', e => {
-    if (menu.open || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.repeat) return
+    if (menu?.open || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.repeat) return
     if (e.key === ' ' && e.target.closest('a,button')) return
     if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) {
       e.preventDefault()
@@ -191,7 +191,7 @@ function enableStory() {
   }, { signal })
   document.addEventListener('visibilitychange', resume, { signal })
   window.addEventListener('pageshow', resume, { signal })
-  menu.addEventListener('close', resume, { signal })
+  menu?.addEventListener('close', resume, { signal })
   // Count the time spent loading the artwork towards the opening pause.
   elapsed = Math.min(leadIn, performance.now() - Number(root.dataset.album))
   draw()
@@ -208,7 +208,7 @@ async function init() {
     if (motion.matches) enterInvitation()
   }, { signal })
   get('#skip-story').addEventListener('click', enterInvitation, { signal })
-  document.addEventListener('click', e => {
+  if (menu) document.addEventListener('click', e => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
     if (e.target.closest('#album-gallery, #menu a')) enterInvitation()
   }, { signal })

@@ -32,7 +32,9 @@ for (const event of ['play', 'playing', 'pause']) {
   music.addEventListener(event, () => display(!music.paused))
 }
 music.addEventListener('error', () => display(false))
-button.addEventListener('click', () => {
+button.addEventListener('click', event => {
+  // Pointer clicks have a click count. Keep focus for keyboard activation.
+  if (event.detail > 0) button.blur()
   if (music.paused) void start()
   else stop()
 })

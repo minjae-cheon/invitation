@@ -39,17 +39,18 @@ const base = import.meta.env.BASE_URL
     </nav>
   </div>
 </header>
-<div class="controls" role="group" aria-label="청첩장 도구">
-  <a class="tool" id="album-gallery" href="#gallery" aria-label="웨딩 스냅 보기" title="웨딩 스냅">
+<div class="controls" role={minimal ? undefined : 'group'} aria-label={minimal ? undefined : '청첩장 도구'}>
+  {!minimal && <a class="tool" id="album-gallery" href="#gallery" aria-label="웨딩 스냅 보기" title="웨딩 스냅">
     <Images size={19} stroke-width={1.5} aria-hidden="true" />
-  </a>
+  </a>}
   <audio preload="metadata" loop src={base + 'audio/' + wedding.music.file}></audio>
   <button class="tool" type="button" id="music" title={wedding.music.title} aria-label="배경음악 듣기" aria-pressed="false" data-state="off" hidden>
-    <EighthNote size={19} stroke-width={1.6}/><AudioLines size={19} stroke-width={1.6}/>
+    <EighthNote size={minimal ? 16 : 19} stroke-width={1.6} aria-hidden="true" />
+    <AudioLines size={minimal ? 16 : 19} stroke-width={1.6} aria-hidden="true" />
   </button>
-  <button class="tool" type="button" id="open-menu" aria-label="메뉴 열기" aria-haspopup="dialog"><Menu size={20} stroke-width={1.5}/></button>
+  {!minimal && <button class="tool" type="button" id="open-menu" aria-label="메뉴 열기" aria-haspopup="dialog"><Menu size={20} stroke-width={1.5}/></button>}
 </div>
-<InvitationMenu snapUrl={snapUrl} />
+{!minimal && <InvitationMenu snapUrl={snapUrl} />}
 <script>
   import '../scripts/music'
   import '../scripts/album/index.js'

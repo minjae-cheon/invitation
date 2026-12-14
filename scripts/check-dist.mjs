@@ -79,10 +79,19 @@ assert.match(opening, /id="intro".*?data-variant="a".*?<img\b[^>]*wedding-look\.
 const captions = html => [...html.matchAll(/<figcaption\b[^>]*>(.*?)<\/figcaption>/gs)].map(m => m[1])
 assert.deepEqual(captions(legacyMinimal), wedding.story)
 const comparison = checkPage('intro/')
+const sections = ['invitation', 'calendar', 'location', 'gallery', 'rsvp', 'accounts', 'snap']
+const destinations = sections.map(id => id === 'snap' ? site.pathname + 'snap/' : '#' + id)
+const toolsOf = html => html.match(/<div\b[^>]*class="controls"[^>]*>(.*?)<\/div>/s)?.[1] ?? ''
 for (const { id } of openings) {
   const route = 'intro/' + id + '/'
   const preview = checkPage(route)
   assert.doesNotMatch(preview, /<header\b[^>]*data-minimal/)
+  const tools = toolsOf(preview)
+  assert.match(tools, /id="album-gallery".*?id="music".*?id="open-menu"/s, 'Missing original preview tools')
+  assert.match(tools, /<a\b(?=[^>]*id="album-gallery")(?=[^>]*href="#gallery")/, 'Missing direct link to gallery')
+  const menu = preview.match(/<dialog\b[^>]*id="menu"[^>]*>(.*?)<\/dialog>/s)?.[1] ?? ''
+  const links = [...menu.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)].map(m => m[1])
+  assert.deepEqual(links, destinations, 'Menu should follow the invitation sections')
   if (id === 'a') assert.match(preview, /class="birds".*?class="flourish"/s)
   assert(comparison.includes(`href="${site.pathname + route}"`), 'Missing preview link: ' + id)
   assert(preview.includes(`data-variant="${id}"`), 'Wrong opening: ' + id)
@@ -107,11 +116,14 @@ assert.match(opening, /id="prologue"/, 'Missing separate story screen')
 assert.match(opening, /<canvas\b[^>]*id="stage"/, 'Missing animated album')
 assert.match(opening, /<button\b[^>]*id="skip-story"/, 'Missing story shortcut')
 assert.doesNotMatch(home, /id="(?:back|next|story-playback|turns)"/, 'Obsolete playback controls')
-const tools = home.match(/<div\b[^>]*class="controls"[^>]*>(.*?)<\/div>/s)?.[1] ?? ''
 assert.doesNotMatch(opening, /id="(?:album-gallery|music|open-menu)"/, 'Tools must stay outside the scrolling cover')
-assert.match(tools, /id="album-gallery".*?id="music".*?id="open-menu"/s, 'Missing persistent invitation tools')
+for (const page of [home, legacyMinimal]) {
+  const tools = toolsOf(page)
+  assert.match(tools, /<button\b[^>]*id="music"/, 'Missing music toggle')
+  assert.equal(tools.match(/<(?:a|button)\b/g)?.length, 1, 'Only the music toggle should float over the invitation')
+  assert.doesNotMatch(page, /id="(?:album-gallery|open-menu|menu)"/, 'Unexpected navigation shortcuts')
+}
 assert.doesNotMatch(opening, /id="(?:again|pick|photos)"|<dialog\b|<input\b[^>]*type="file"/, 'Unexpected preview controls')
-assert.match(tools, /<a\b(?=[^>]*id="album-gallery")(?=[^>]*href="#gallery")/, 'Missing direct link to gallery')
 assert.match(opening, /<a\b(?=[^>]*id="details")(?=[^>]*href="#invitation")/, 'Missing link from the hall to the invitation')
 assert.match(home, /<\/header>.*?<main\b[^>]*>\s*<section\b[^>]*id="invitation"/s, 'Invitation should follow the album')
 const musicTitle = musicButton.match(/title="([^"]+)"/)?.[1]
@@ -130,14 +142,9 @@ for (const page of [snap, legacySnap]) {
   assert(page.includes('images/guest-snap.webp'), 'Missing guest snap illustration')
 }
 assert(!(home + snap + legacyMinimal + legacySnap).includes('images/hands.webp'), 'Old wedding band illustration still present')
-const sections = ['invitation', 'calendar', 'location', 'gallery', 'rsvp', 'accounts', 'snap']
 const main = home.match(/<main\b[^>]*>(.*?)<\/main>/s)?.[1] ?? ''
 const sectionIds = [...main.matchAll(/<section\b[^>]*\sid="([^"]+)"/g)].map(m => m[1])
 assert.deepEqual(sectionIds.filter(id => sections.includes(id)), sections, 'Missing or misplaced invitation section')
-const menu = home.match(/<dialog\b[^>]*id="menu"[^>]*>(.*?)<\/dialog>/s)?.[1] ?? ''
-const links = [...menu.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)].map(m => m[1])
-const destinations = sections.map(id => id === 'snap' ? site.pathname + 'snap/' : '#' + id)
-assert.deepEqual(links, destinations, 'Menu should follow the invitation sections')
 assert.match(home, /aria-label="우리, 결혼합니다"/, 'Missing handwritten opening')
 assert(home.includes('마음 전하실 곳'), 'Missing gift information')
 const accounts = main.match(/<section\b[^>]*id="accounts"[^>]*>(.*?)<\/section>/s)?.[1] ?? ''
