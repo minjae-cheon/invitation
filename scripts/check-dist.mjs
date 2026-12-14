@@ -45,9 +45,18 @@ assert.doesNotMatch(music, /\bmuted\b/)
 const musicButton = home.match(/<button\b[^>]*id="music"[^>]*>/)?.[0] ?? ''
 assert.match(musicButton, /aria-pressed="true"/)
 assert.match(musicButton, /data-state="pending"/)
-assert(home.includes('Kevin MacLeod') && home.includes('https://creativecommons.org/licenses/by/4.0/'), 'Missing music credit')
+const musicTitle = musicButton.match(/title="([^"]+)"/)?.[1]
+assert(musicTitle && home.includes(`배경음악 · ${musicTitle}</small>`), 'Music title missing or inconsistent')
+assert.doesNotMatch(home + snap, /guest[ -]?book|방명록|축하 글 남기기/i, 'Guestbook still present')
+assert(home.includes('id="rsvp-form"'), 'Missing RSVP form')
 assert(home.includes('href="/invitation/snap/"'), 'Missing guest snap link')
 assert(snap.includes('href="/invitation/"') && snap.includes('id="snap-files"'), 'Incomplete guest snap page')
+for (const id of ['story', 'invitation', 'gallery', 'calendar', 'location', 'rsvp', 'accounts']) {
+  assert(home.includes(`href="#${id}"`) && home.includes(`id="${id}"`), `Missing menu link or section: ${id}`)
+}
+assert.match(home, /aria-label="우리, 결혼합니다"/, 'Missing handwritten opening')
+assert.match(home, /<section[^>]*id="story"[^>]*>.*?<figure.*?<figcaption/s, 'Missing illustrated story')
+assert(home.includes('마음 전하실 곳'), 'Missing gift information')
 const gallery = home.match(/<section[^>]*id="gallery"[^>]*>(.*?)<\/section>/s)?.[1]
 assert.match(gallery ?? '', /<img\s[^>]*src="[^"]+"/, 'Empty gallery')
 

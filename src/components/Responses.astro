@@ -16,39 +16,13 @@ const groups = [
     <circle cx="43.5" cy="9.5" r="2.2" fill="#e6b15c" stroke="none" />
   </svg>
   <p class="eyebrow" lang="en">RSVP</p>
-  <h2 id="rsvp-title" class="section-title">참석 여부</h2>
+  <h2 data-reveal id="rsvp-title" class="section-title">참석 여부</h2>
   <p class="section-desc">
     한 분 한 분 정성껏 모실 수 있도록<br />
     참석 여부를 미리 알려주시면 감사하겠습니다.
   </p>
   <button type="button" class="primary" data-open="rsvp" aria-haspopup="dialog">참석 여부 전달하기</button>
 </section>
-
-<section id="guestbook" class="section" aria-labelledby="guestbook-title">
-  <p class="eyebrow" lang="en">Guest Book</p>
-  <h2 id="guestbook-title" class="section-title">방명록</h2>
-  <p class="section-desc">두 사람에게 따뜻한 축하의 말을 남겨주세요.</p>
-  <button type="button" class="secondary" data-open="guestbook" aria-haspopup="dialog">
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="m3 21 5-1L21 7q1-1 0-2l-2-2q-1-1-2 0L4 16zM15 5l4 4M12 21h9" />
-    </svg>
-    축하 글 남기기
-  </button>
-  <div class="notes">
-    <p id="guestbook-demo" class="notice" hidden>미리보기용 방명록이에요. 새 글은 이 화면에만 표시돼요.</p>
-    <p id="guestbook-status" class="notice" role="status"></p>
-    <button type="button" class="more" id="guestbook-retry" hidden>다시 불러오기</button>
-    <ul id="guestbook-list"></ul>
-    <button type="button" class="more" id="guestbook-more" hidden>더 보기</button>
-  </div>
-</section>
-
-<template id="guestbook-entry">
-  <li>
-    <div class="note-meta"><strong></strong><time></time></div>
-    <p class="note-body"></p>
-  </li>
-</template>
 
 <dialog id="response-dialog" aria-labelledby="response-heading">
   <div class="panel">
@@ -98,15 +72,6 @@ const groups = [
       <button type="submit" class="primary">참석 여부 전달하기</button>
     </form>
 
-    <form id="guestbook-form" hidden>
-      <label>이름<input name="name" type="text" maxlength="30" autocomplete="name" required pattern=".*\S.*" /></label>
-      <label>축하 메시지
-        <textarea name="message" rows="5" maxlength="500" placeholder="두 사람에게 전하고 싶은 이야기" required></textarea>
-        <span class="help">최대 500자 · 작성한 이름과 글은 방문자 모두에게 공개돼요.</span>
-      </label>
-      <button type="submit" class="primary">축하 글 남기기</button>
-    </form>
-
     <p id="response-error" role="alert"></p>
     <div id="response-done" hidden>
       <p id="response-result"></p>
@@ -122,18 +87,9 @@ const groups = [
 <style>
   #rsvp { background: #f2f4e9; }
   .letter { display: block; margin: 0 auto 1.35rem; color: #5a714c; }
-  .notes { margin: 2.25rem auto 0; max-width: 36rem; }
   .notice, .help { color: #6a7163; font: 400 .8rem/1.7 var(--sans); word-break: keep-all; }
   .notice { background: #f1f2e9; padding: .65rem .9rem; border-radius: .3rem; text-align: center; margin-bottom: 1rem; }
-  .notice:empty, #response-error:empty, [hidden] { display: none; }
-  .notes ul { list-style: none; padding: 0; margin: 0; text-align: left; }
-  .notes li { padding: 1.5rem .3rem; border-top: 1px solid #dadfd1; }
-  .notes li:last-child { border-bottom: 1px solid #dadfd1; }
-  .note-meta { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; }
-  .note-meta strong { font: 500 .94rem/1.5 var(--sans); color: #465d3c; overflow-wrap: anywhere; }
-  .note-meta time { font: 400 .8rem var(--sans); color: #72786b; white-space: nowrap; }
-  .note-body { margin: .65rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 1rem/1.9 var(--serif); }
-  .more { padding: .8rem; margin-top: 1rem; font: 500 .9rem var(--sans); color: #4c6541; text-decoration: underline; text-underline-offset: .4rem; }
+  #response-error:empty, [hidden] { display: none; }
 
   dialog {
     background: #fffdf7;
@@ -152,7 +108,7 @@ const groups = [
   form { display: grid; gap: 1.15rem; }
   fieldset { min-width: 0; border: none; margin: 0; padding: 0; }
   legend, label { display: block; font-weight: 500; }
-  input[type="text"], textarea, select, .choices span {
+  input[type="text"], select, .choices span {
     display: block;
     width: 100%;
     padding: .72rem .6rem;
@@ -164,15 +120,14 @@ const groups = [
     color: #303928;
     min-height: 46px;
   }
-  input[type="text"], textarea, select { font-size: 1rem; }
-  textarea { resize: vertical; }
+  input[type="text"], select { font-size: 1rem; }
   .choices, .attendance { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
   .attendance { grid-template-columns: minmax(0, 1.1fr) 1fr; column-gap: .9rem; }
   .choices label { position: relative; }
   .choices input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
   .choices span { text-align: center; padding-inline: .25rem; }
   .choices input:checked + span { color: #364f2c; background: #e6ecdd; border-color: #4c6541; font-weight: 500; }
-  .choices input:focus-visible + span, select:focus-visible, textarea:focus-visible, input[type="text"]:focus-visible { outline: 2px solid #4c6541; outline-offset: 2px; }
+  .choices input:focus-visible + span, select:focus-visible, input[type="text"]:focus-visible { outline: 2px solid #4c6541; outline-offset: 2px; }
   .consent { display: flex; gap: .5rem; align-items: center; font-size: .85rem; cursor: pointer; }
   input[type="checkbox"] { accent-color: #4c6541; width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
   .help { display: block; margin-top: .5rem; }

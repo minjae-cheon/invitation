@@ -51,3 +51,13 @@ svg { flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal].revealed {
+    animation: unfold .85s cubic-bezier(.18,.72,.3,1) backwards;
+  }
+  @keyframes unfold {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}

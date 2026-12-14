@@ -2,16 +2,18 @@
 import { ChevronDown, Menu, X, EighthNote, AudioLines, Share2, ArrowUpRight } from '@lucide/astro'
 import { wedding, koreanDate, koreanTime, start } from '../data/wedding'
 import { portraitUrl } from '../lib/portrait'
+import WeddingLettering from './WeddingLettering.astro'
 const base = import.meta.env.BASE_URL
 const mobileCover = portraitUrl('invitation-mobile.webp')
 const links = [
-  ['초대합니다', '#invitation'], ['예식 일시', '#calendar'], ['우리의 순간', '#gallery'],
-  ['오시는 길', '#location'], ['참석 여부', '#rsvp'], ['방명록', '#guestbook'], ['하객 스냅', base + 'snap/'],
+  ['우리 이야기', '#story'], ['초대합니다', '#invitation'], ['우리의 순간', '#gallery'],
+  ['예식 일시', '#calendar'], ['오시는 길', '#location'], ['참석 여부', '#rsvp'],
+  ['마음 전하실 곳', '#accounts'], ['하객 스냅', base + 'snap/'],
 ]
 ---
 <div class="controls">
-  <audio preload="auto" autoplay loop src={base + 'audio/heartwarming.mp3'}></audio>
-  <button class="round" type="button" id="music" title="Heartwarming · Kevin MacLeod" aria-label="배경음악 재생 대기 중, 자동 재생 끄기" aria-pressed="true" data-state="pending">
+  <audio preload="auto" autoplay loop src={base + 'audio/' + wedding.music.file}></audio>
+  <button class="round" type="button" id="music" title={wedding.music.title} aria-label="배경음악 재생 대기 중, 자동 재생 끄기" aria-pressed="true" data-state="pending">
     <EighthNote size={20} stroke-width={1.6}/><AudioLines size={20} stroke-width={1.6}/>
     <span aria-hidden="true">대기</span>
   </button>
@@ -34,21 +36,18 @@ const links = [
     <i style={`--x:${[14,76,5,86,22,67,96][i]}%;--delay:-${[9,6,3,13,1,14,7][i]}s;--speed:${14+i%3*3}s`}></i>)}
   </div>
   <div class="cover-text">
-    <p class="script" lang="en">Our Wedding</p>
+    <WeddingLettering />
     <h1>
       <span>{wedding.groom}</span>
-      <svg width="30" height="28" viewBox="0 0 32 30" role="img" aria-label="그리고">
-        <path fill="#ec8a77" d="M15 29C12 23 0 16 1 7 .9-.3 11-3 16 10 20-2 31-3 31 6 31 14 21 22 15 29Z" />
-        <path fill="#f6a28b" d="M15 26C5 18 0 10 3 5c4-7 10 0 13 7C22-1 30 1 29 9c-1 6-9 13-14 17" />
-        <path d="M4 10q-1-6 4-6" stroke="#ffdfbc" stroke-linecap="round" fill="none" />
-      </svg>
+      <i aria-hidden="true">&amp;</i>
       <span>{wedding.bride}</span>
     </h1>
-    <div class="ornament" aria-hidden="true"><img src={base + 'flower.svg'} alt="" width="17" height="17" /></div>
-    <time datetime={start.toISOString()}>{koreanDate} {koreanTime}</time>
-    <p class="place">{wedding.venue}{wedding.hall && ' ' + wedding.hall}</p>
+    <div class="when">
+      <time datetime={start.toISOString()}>{koreanDate} {koreanTime}</time>
+      <p class="place">{wedding.venue}{wedding.hall && ' ' + wedding.hall}</p>
+    </div>
   </div>
-  <a class="round down" href="#invitation" aria-label="초대의 글 보기"><ChevronDown size={21} stroke-width={1.5}/></a>
+  <a class="round down" href="#story" aria-label="우리 이야기 읽기"><ChevronDown size={21} stroke-width={1.5}/></a>
 </header>
 <script>
   const menu = document.querySelector<HTMLDialogElement>('#menu')!
@@ -113,16 +112,21 @@ const links = [
   picture, picture img, .petals { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
   picture img { object-fit: cover; object-position: 50% 27%; }
   .cover-text { height: 29%; padding-top: 1cqh; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--serif); color: #393a28; }
-  .script { font: 400 6.5cqh/1.2 var(--script); color: #52683d; transform: rotate(-4deg); margin-bottom: .5cqh; }
-  h1 { display:flex; align-items:center; gap: 2.65cqh; font-size: 4.9cqh; font-weight: 400; line-height: 1.4; letter-spacing: .095em; }
-  h1 span { text-indent:.095em }
-  h1 svg { width: 2.85cqh; height:auto; transform:rotate(-6deg) }
-  .ornament { display:flex; gap: 12px; align-items:center; margin-block: .75cqh; }
-  .ornament::before,.ornament::after { content:''; width: 6.8cqh; height: 1px; background: linear-gradient(to right, transparent, #939765ad); }
-  .ornament::after { transform:rotate(180deg); }
-  .ornament img { width:1.75cqh; height:1.75cqh; transform:rotate(18deg); }
-  time,.place { font-size: max(16px,2.25cqh); letter-spacing:.045em; line-height: 1.4; }
-  .place { font-size: max(15px,2.05cqh); }
+  h1 { display:flex; align-items:center; gap: 2.2cqh; font-size: 4.35cqh; font-weight: 400; line-height: 1.45; letter-spacing: .095em; }
+  h1 span { text-indent:.095em; }
+  h1 i { font: 500 .78em/1 var(--display); letter-spacing: 0; color: #986749; }
+  .when { margin-top: 1.4cqh; }
+  time,.place { font-size: max(16px,2.18cqh); letter-spacing:.045em; line-height: 1.45; }
+  .place { font-size: max(15px,2cqh); }
+  @media (prefers-reduced-motion: no-preference) {
+    picture { animation: develop 1.9s ease-out both; }
+    h1, .when, .down { animation: appear 1s cubic-bezier(.2,.7,.35,1) both; }
+    h1 { animation-delay: 1.45s; }
+    .when { animation-delay: 1.9s; }
+    .down { animation-delay: 2.6s; }
+    @keyframes develop { from { opacity: .35; } to { opacity: 1; } }
+    @keyframes appear { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  }
   .round { width: 46px; height: 46px; display:grid; place-items:center; border-radius:100%; color:#3e522d; background: #fffdf3eb; box-shadow: 0 2px 14px #62532a14; border: 1px solid #fffef3; transition: background .2s; }
   .round:hover { background:white; }
   .controls { position: fixed; top: calc(env(safe-area-inset-top) + clamp(16px,2.3vw,36px)); right:clamp(16px,2.7vw,44px); display:flex; gap:10px; z-index:10; }
@@ -134,11 +138,11 @@ const links = [
   #music[data-state="pending"] :global(svg) { width:15px; height:15px; }
   #music span { font-size:10px; line-height:1.15; }
   .down { position:absolute; left:calc(50% - 21px); bottom: 3.2%; width:42px; height:42px; }
-  #menu { background:var(--paper); width:min(360px,90vw); color:var(--green); padding: 60px 25px 44px; border-radius: 46% 46% 8px 8px / 22% 22% 8px 8px; max-height:90svh; }
-  #menu .close { box-shadow:none; margin: 0 auto 16px; background:none; border:0; width:38px; height:38px; }
+  #menu { background:var(--paper); width:min(360px,90vw); color:var(--green); padding: clamp(20px, 4svh, 36px) 25px 30px; border-radius: 46% 46% 8px 8px / 22% 22% 8px 8px; max-height:90svh; }
+  #menu .close { box-shadow:none; margin: 0 auto 6px; background:none; border:0; width:38px; height:38px; }
   #menu p { font: 39px/1.3 var(--script); }
-  nav { padding:22px 0 28px; }
-  nav a { font: 19px/2.45 var(--serif); display:flex; gap:5px; align-items:center; justify-content:center; }
+  nav { padding:14px 0 22px; }
+  nav a { font: 18px/2.5 var(--serif); display:flex; gap:5px; align-items:center; justify-content:center; }
   nav a:hover { color:#b65b45; }
   .petals { pointer-events: none; }
   .petals i { position:absolute; top:-3%; left:var(--x); width: 10px; height:16px; border-radius: 90% 10% 90% 10%; background:linear-gradient(70deg,#f1a083,#fdd2c1); animation: fall var(--speed) var(--delay) infinite linear; }
@@ -157,17 +161,14 @@ const links = [
     .cover { height:clamp(141vw,100svh,215vw); min-height: 555px; }
     picture img { object-position: 50% 45%; }
     .cover-text { height: 43%; padding-top:6.5cqh; }
-    .script { font-size:min(14cqw,7.5cqh); margin-bottom:1.8cqh; }
-    h1 { font-size:min(9cqw,4.9cqh); gap:4cqw; }
-    h1 svg { width:4.5cqw; }
-    time,.place { line-height:1.6; }
-    time { font-size:min(4.6cqw,2.3cqh); }
-    .place { font-size:min(4.25cqw,2.15cqh); }
-    .ornament { margin-block: 1.8cqh; }
+    h1 { font-size:min(7.7cqw,4.35cqh); gap:4cqw; }
+    .when { margin-top: 2.6cqh; }
+    time,.place { line-height:1.65; }
+    time { font-size:min(4.5cqw,2.35cqh); }
+    .place { font-size:min(4.1cqw,2.15cqh); }
   }
   @media (max-aspect-ratio: 9/10) and (max-height: 670px) {
     .cover-text { padding-top:9cqh; }
-    .script { font-size:6.7cqh; }
   }
   /* On tall phones, keep the stars at the edges without stretching the couple. */
   @media (max-aspect-ratio: 9/16) {

@@ -17,7 +17,7 @@ const params = new URLSearchParams({
 ---
 
 <section class="section" id="calendar" aria-labelledby="calendar-title">
-  <h2 id="calendar-title" lang="en">{monthName} {year}</h2>
+  <h2 data-reveal id="calendar-title" lang="en">{monthName} {year}</h2>
   <time datetime={start.toISOString()}>{koreanDate} {koreanTime}</time>
   <div class="month" aria-hidden="true">
     {Array.from('일월화수목금토', weekday => <span class="weekday">{weekday}</span>)}

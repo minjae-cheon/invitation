@@ -1,0 +1,51 @@
+---
+import { ChevronDown, Copy } from '@lucide/astro'
+import { wedding } from '../data/wedding'
+
+const accounts = wedding.accounts.filter(a => a.bank.trim() && a.holder.trim() && a.number.trim())
+const groups = Map.groupBy(accounts, a => a.label.trim() || '계좌 안내')
+---
+<section id="accounts" class="section" aria-labelledby="accounts-title">
+  <svg class="heart" data-reveal width="64" height="52" viewBox="0 0 64 52" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M32 43C23 35 8 28 12 16C15 6 27 9 32 17C39 3 55 9 53 21C51 31 40 36 32 43Z" fill="#f7cabc"/>
+    <path d="M33 44C25 38 8 31 10 18C11 7 25 7 31 19C36 7 51 3 53 16C55 28 40 36 31 45" stroke="#b75b46" stroke-width="1.45"/>
+    <path d="m19 16-3 4" stroke="white" stroke-width="2"/>
+    <path d="M3 27l4 1M6 37l4-4m46-22 3-5m-1 11 5-2" stroke="#b68e53" stroke-width="1.5"/>
+  </svg>
+  <h2 id="accounts-title" class="section-title" data-reveal>마음 전하실 곳</h2>
+  <p class="section-desc" data-reveal>저희의 시작을 축복해 주시는<br />따뜻한 마음에 감사드립니다.</p>
+  {groups.size ? (
+    <div class="accounts">
+      {Array.from(groups, ([label, entries]) => (
+        <details>
+          <summary>{label}<ChevronDown size={18} stroke-width={1.4} aria-hidden="true" /></summary>
+          {entries.map(({ bank, number, holder }) => (
+            <div class="account">
+              <p>{bank} · {holder}<span>{number}</span></p>
+              <button type="button" data-copy={number.trim()} aria-label={holder + ' 계좌번호 복사'}>
+                <Copy size={15} stroke-width={1.5} aria-hidden="true" />복사
+              </button>
+            </div>
+          ))}
+        </details>
+      ))}
+    </div>
+  ) : (
+    <p class="inquiry">계좌번호가 필요하신 분은<br />신랑 또는 신부에게 따로 연락 부탁드립니다.</p>
+  )}
+</section>
+<style>
+  .heart { margin: 0 auto 12px; }
+  .inquiry { position: relative; padding-top: 25px; color: #626656; font: 400 .92rem/1.85 var(--sans); }
+  .inquiry::before { content: ''; width: 42px; border-top: 1px solid #cfbea2; position: absolute; top: 0; left: calc(50% - 21px); }
+  .accounts { margin: auto; max-width: 440px; text-align: left; color: var(--ink); }
+  details { border-block-start: 1px solid var(--rule); }
+  details:last-child { border-block-end: 1px solid var(--rule); }
+  summary, .account { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 10px; }
+  summary { color: var(--green); font: 400 18px/1.5 var(--serif); list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  details[open] summary :global(svg) { transform: rotate(180deg); }
+  .account { padding-top: 4px; color: #626656; font-size: 14px; }
+  .account span { display: block; font-size: 16px; color: var(--ink); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .account button { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; padding: 10px 13px; min-height: 44px; border-radius: 6px; background: #edf0e6; color: var(--green); }
+</style>

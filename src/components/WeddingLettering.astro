@@ -1,0 +1,80 @@
+---
+// Each path follows one pen gesture. Durations in ms vary with the length of the stroke.
+const strokes: [string, number, number][] = [
+  // 우
+  ['M42 16C25 9 8 37 26 40C42 43 56 16 37 17', 155, 3.8],
+  ['M4 59C14 61 53 50 71 53', 92, 3.1],
+  ['M38 56Q37 66 33 85Q32 91 34 87', 78, 4.1],
+  // 리,
+  ['M80 27C90 28 105 22 109 24Q109 28 105 40L83 45Q81 53 81 65C90 67 115 56 122 51', 185, 3.7],
+  ['M139 10C142 17 133 68 135 80', 96, 4.1],
+  ['M153 67Q153 72 146 79', 47, 3.5],
+  // 결
+  ['M187 21C194 22 209 15 215 17Q212 33 188 48', 104, 3.7],
+  ['M221 25L240 21', 40, 3],
+  ['M215 40L239 35', 44, 3],
+  ['M243 7Q244 14 238 49', 74, 4],
+  ['M199 58L237 53L233 65L202 71Q199 78 202 85C216 86 242 76 248 78', 174, 3.6],
+  // 혼
+  ['M283 11Q288 13 291 17', 40, 3.8],
+  ['M261 27C271 27 302 19 310 22', 78, 3.3],
+  ['M288 29C276 26 265 45 278 46C293 47 304 30 285 30', 110, 3.5],
+  ['M284 49L282 58', 40, 4],
+  ['M250 63C269 62 300 53 319 56', 89, 3.2],
+  ['M265 70Q264 80 267 85C276 88 305 79 313 80', 99, 3.8],
+  // 합
+  ['M349 10L354 16', 38, 3.8],
+  ['M329 26C336 26 358 19 367 20', 62, 3],
+  ['M351 30C337 27 327 48 341 48C357 48 365 28 348 30', 119, 3.6],
+  ['M383 8C385 13 379 40 379 51', 78, 4],
+  ['M381 30Q395 26 400 27', 48, 3.1],
+  ['M341 59Q343 77 345 85L376 80', 87, 3.5],
+  ['M343 70L376 65', 58, 3],
+  ['M379 55Q379 64 375 83', 61, 4],
+  // 니
+  ['M408 30C409 37 403 58 407 63C417 65 442 51 448 48', 120, 3.8],
+  ['M459 11C460 20 451 71 453 81', 93, 4.1],
+  // 다
+  ['M504 24C498 23 481 29 475 28Q470 53 474 62C481 64 507 55 514 50', 147, 3.7],
+  ['M523 8C525 19 514 68 519 83', 105, 4.1],
+  ['M519 41Q538 34 547 36', 73, 3.3],
+  // A small heart at the end of the line.
+  ['M553 62C548 56 535 43 532 55C529 64 547 73 551 79C556 67 569 51 562 48C556 45 551 54 551 60', 196, 3.3],
+]
+let elapsed = 80
+const lines = strokes.map(([d, duration, width], index) => {
+  if (index === 6 || index === strokes.length - 1) elapsed += 95
+  const delay = elapsed
+  elapsed += duration
+  return { d, width, delay, duration }
+})
+---
+<svg class="lettering" viewBox="0 0 570 100" role="img" aria-label="우리, 결혼합니다" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+  {lines.map(({ d, width, delay, duration }) => (
+    <path d={d} stroke-width={width} pathLength="100" style={`--delay:${delay}ms;--duration:${duration}ms`} />
+  ))}
+</svg>
+
+<style>
+  .lettering {
+    color: #425537;
+    transform: rotate(-3deg);
+    width: min(44cqw, 40cqh);
+    margin: 0 auto 1.6cqh;
+    overflow: visible;
+  }
+  path:last-child { color: #cf6959; }
+  @media (max-aspect-ratio: 9/10) {
+    .lettering { width: min(76cqw, 46cqh); margin-bottom: 3.2cqh; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    path {
+      stroke-dasharray: 100 110;
+      animation: ink var(--duration) ease-in-out var(--delay) both;
+    }
+    @keyframes ink {
+      from { stroke-dashoffset: 105; }
+      to { stroke-dashoffset: 0; }
+    }
+  }
+</style>

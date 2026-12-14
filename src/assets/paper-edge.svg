@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 440" preserveAspectRatio="none">
+  <defs>
+    <filter id="wash" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".024" numOctaves="4" seed="19" result="grain"/>
+      <feDisplacementMap in="SourceGraphic" in2="grain" scale="69" xChannelSelector="R" yChannelSelector="G"/>
+      <feGaussianBlur stdDeviation="1.1"/>
+    </filter>
+    <path id="paper" d="M36 68Q54 43 115 37T232 26Q309 14 396 39T460 87Q479 121 469 185T468 271Q482 330 454 378Q409 419 331 410T172 411Q80 417 41 367Q17 324 31 254T24 160Q18 92 36 68Z"/>
+  </defs>
+  <g fill="white" filter="url(#wash)">
+    <use href="#paper" fill-opacity=".24" stroke="white" stroke-opacity=".12" stroke-width="18"/>
+    <use href="#paper" transform="translate(12 11) scale(.95)" fill-opacity=".6" stroke="white" stroke-opacity=".38" stroke-width="10"/>
+    <use href="#paper" transform="translate(25 22) scale(.9)"/>
+  </g>
+</svg>

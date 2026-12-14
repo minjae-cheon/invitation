@@ -3,7 +3,7 @@
 begin;
 
 create table if not exists public.invitation_windows (
-  kind text primary key check (kind in ('rsvp', 'guestbook', 'snap')),
+  kind text primary key check (kind in ('rsvp', 'snap')),
   opens_at timestamptz not null default now(),
   closes_at timestamptz not null,
   enabled boolean not null default true
@@ -11,9 +11,8 @@ create table if not exists public.invitation_windows (
 
 -- KST, inclusive opening and exclusive closing. Ceremony: 2027-06-12 11:00.
 insert into public.invitation_windows (kind, opens_at, closes_at) values
-  ('rsvp',      now(),                     '2027-06-13 00:00+09'),
-  ('guestbook', now(),                     '2027-07-13 00:00+09'),
-  ('snap',      '2027-06-05 00:00+09',     '2027-06-27 00:00+09')
+  ('rsvp', now(),                 '2027-06-13 00:00+09'),
+  ('snap', '2027-06-05 00:00+09', '2027-06-27 00:00+09')
 on conflict (kind) do nothing;
 
 create table if not exists public.rsvps (
@@ -28,21 +27,12 @@ create table if not exists public.rsvps (
       or (not attending and guests = 0 and not meal))
 );
 
-create table if not exists public.guestbook (
-  id uuid primary key default gen_random_uuid(),
-  created_at timestamptz not null default now(),
-  name text not null check (char_length(btrim(name)) between 1 and 30),
-  message text not null check (char_length(btrim(message)) between 1 and 500)
-);
-
 alter table public.invitation_windows enable row level security;
 alter table public.rsvps enable row level security;
-alter table public.guestbook enable row level security;
-revoke all on public.invitation_windows, public.rsvps, public.guestbook
+revoke all on public.invitation_windows, public.rsvps
   from public, anon, authenticated;
 grant select on public.invitation_windows to anon;
 grant insert (name, side, attending, guests, meal) on public.rsvps to anon;
-grant insert (name, message) on public.guestbook to anon;
 
 drop policy if exists invitation_dates on public.invitation_windows;
 create policy invitation_dates on public.invitation_windows for select to anon using (true);
@@ -52,23 +42,6 @@ create policy invitation_rsvp on public.rsvps for insert to anon with check (
   exists (select 1 from public.invitation_windows
           where kind = 'rsvp' and enabled and now() >= opens_at and now() < closes_at)
 );
-
-drop policy if exists invitation_guestbook on public.guestbook;
-create policy invitation_guestbook on public.guestbook for insert to anon with check (
-  exists (select 1 from public.invitation_windows
-          where kind = 'guestbook' and enabled and now() >= opens_at and now() < closes_at)
-);
-
--- Only this fixed projection of the latest 50 messages is publicly readable.
-create or replace function public.latest_guest_messages()
-returns table (id uuid, name text, message text, created_at timestamptz)
-language sql stable security definer set search_path = ''
-as $$
-  select g.id, g.name, g.message, g.created_at from public.guestbook g
-  order by g.created_at desc, g.id desc limit 50;
-$$;
-revoke all on function public.latest_guest_messages() from public, anon, authenticated;
-grant execute on function public.latest_guest_messages() to anon;
 
 -- Dashboard only. One meal selection covers the entire attending party.
 create or replace view public.rsvp_summary with (security_invoker = true) as

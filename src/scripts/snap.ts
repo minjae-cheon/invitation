@@ -1,4 +1,4 @@
-import { supabase, closedNotices } from '../lib/supabase'
+import { supabase, closedNotice } from '../lib/supabase'
 import { maxSnapMB, snapAccept, uploadSnap, validateSnap } from '../lib/upload'
 
 const maxFiles = 10
@@ -29,7 +29,7 @@ let current: AbortController | undefined
 let sessionId: string | undefined
 
 form.querySelector<HTMLElement>('#snap-demo')!.hidden = !demo
-void closedNotices().then(({ snap }) => {
+void closedNotice('snap').then(snap => {
   if (!snap || current || items.length) return
   const notice = document.getElementById('snap-closed')!
   notice.textContent = snap

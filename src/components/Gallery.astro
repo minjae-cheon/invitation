@@ -9,7 +9,7 @@ const previewCount = 10
 
 <section class="section" id="gallery" aria-labelledby="gallery-title">
   <p class="eyebrow" lang="en">Gallery</p>
-  <h2 class="section-title" id="gallery-title">우리의 순간</h2>
+  <h2 data-reveal class="section-title" id="gallery-title">우리의 순간</h2>
   <div class="moments" id="moments">
     {gallery.map(({ src, alt }, i) => (
       <button type="button" aria-label={alt + ' 크게 보기'} aria-haspopup="dialog" hidden={i >= previewCount}>
