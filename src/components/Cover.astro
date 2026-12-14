@@ -1,5 +1,5 @@
 ---
-import { AudioLines, ChevronDown, ChevronsRight, EighthNote, Menu, Pause, Play } from '@lucide/astro'
+import { AudioLines, ChevronDown, ChevronsRight, EighthNote, Images, Menu } from '@lucide/astro'
 import { wedding } from '../data/wedding'
 import WeddingLettering from './WeddingLettering.astro'
 import Story from './Story.astro'
@@ -12,7 +12,8 @@ const base = import.meta.env.BASE_URL
     (function () {
       const header = document.getElementById('top')
       header.dataset.album = String(performance.now())
-      header.dataset.view = location.hash || history.state?.invitation ? 'invitation' : 'story'
+      header.dataset.view = location.hash || history.state?.invitation || matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'invitation' : 'story'
       if (header.dataset.view === 'story') history.scrollRestoration = 'manual'
       setTimeout(function () {
         if (!header.hasAttribute('data-ready')) header.removeAttribute('data-album')
@@ -21,39 +22,21 @@ const base = import.meta.env.BASE_URL
   </script>
   <Story />
   <div id="prologue">
-    <div id="desk">
-      <div id="space">
-        <canvas id="stage" aria-hidden="true"></canvas>
-        <div id="intro" aria-hidden="true"><div id="ink"><WeddingLettering /></div></div>
-        <span class="sr-only" id="reading" aria-live="polite"></span>
-        <a id="album-gallery" class="tool" href="#gallery" aria-label="웨딩 스냅 보기">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-            <rect x="3.5" y="3.5" width="6.5" height="6.5" rx=".5"/><rect x="14" y="3.5" width="6.5" height="6.5" rx=".5"/>
-            <rect x="3.5" y="14" width="6.5" height="6.5" rx=".5"/><rect x="14" y="14" width="6.5" height="6.5" rx=".5"/>
-          </svg>
-        </a>
-        <button type="button" id="skip-story" aria-label="스토리 건너뛰고 예식 안내 보기">
-          건너뛰기 <ChevronsRight size={15} stroke-width={1.5}/>
-        </button>
-        <nav id="turns" aria-label="스토리 재생">
-          <button id="back" aria-label="이전 장면" disabled><svg viewBox="0 0 24 20"><path d="M21 10H4m6 7-7-7 7-7"/></svg></button>
-          <div class="playback">
-            <button id="story-playback" aria-label="스토리 일시정지">
-              <Pause size={15} fill="currentColor" stroke-width={1} />
-              <Play size={15} fill="currentColor" stroke-width={1} />
-            </button>
-            <div class="track" aria-hidden="true">{Array.from({length: 4}, () => <span><i></i></span>)}</div>
-          </div>
-          <button id="next" aria-label="다음 장면"><svg viewBox="0 0 24 20"><path d="M3 10h18m-7-7 7 7-7 7"/></svg></button>
-        </nav>
-        <nav id="ending" aria-label="청첩장 안내">
-          <a id="details" href="#invitation">예식 안내 <ChevronDown size={15} /></a>
-        </nav>
-      </div>
-    </div>
+    <canvas id="stage" aria-hidden="true"></canvas>
+    <div id="intro" aria-hidden="true"><div id="ink"><WeddingLettering /></div></div>
+    <span class="sr-only" id="reading" aria-live="polite"></span>
+    <button type="button" id="skip-story" aria-label="스토리 건너뛰고 예식 안내 보기">
+      건너뛰기 <ChevronsRight size={15} stroke-width={1.5}/>
+    </button>
+    <nav id="ending" aria-label="청첩장 안내">
+      <a id="details" href="#invitation">예식 안내 <ChevronDown size={15} /></a>
+    </nav>
   </div>
 </header>
-<div class="controls">
+<div class="controls" role="group" aria-label="청첩장 도구">
+  <a class="tool" id="album-gallery" href="#gallery" aria-label="웨딩 스냅 보기" title="웨딩 스냅">
+    <Images size={19} stroke-width={1.5} aria-hidden="true" />
+  </a>
   <audio preload="metadata" loop src={base + 'audio/' + wedding.music.file}></audio>
   <button class="tool" type="button" id="music" title={wedding.music.title} aria-label="배경음악 듣기" aria-pressed="false" data-state="off" hidden>
     <EighthNote size={19} stroke-width={1.6}/><AudioLines size={19} stroke-width={1.6}/>
@@ -66,88 +49,63 @@ const base = import.meta.env.BASE_URL
   import '../scripts/album/index.js'
 </script>
 <style>
-  #top {
-    --width: min(100vw,61svh);
-    --height: 100svh;
-    --buttons: #812e37;
-    position: relative;
-    background:#fcf9f0;
-    overflow-anchor:none;
-  }
-  /* A fixed-height first screen does not resize as Safari hides its toolbar. */
-  #top[data-album] { height:100svh; }
+  #top { position:relative; background:#fcf9f0; overflow-anchor:none; }
+  /* Keep the printed page stationary as the browser toolbar folds away. */
+  #top[data-album], #prologue { width:100%; height:100svh; }
+  #top:not([data-album]) #prologue { display:none; }
+  #prologue { position:relative; overflow:hidden; isolation:isolate; background:white; }
   #top[data-album][data-view="story"] ~ :global(main),
   #top[data-album][data-view="story"] ~ :global(footer),
   #top[data-view="story"] #ending,
-  #top[data-view="invitation"] :is(#intro, #turns, #skip-story) { display:none; }
-  #top[data-view="invitation"] #space { background:#101725; }
-  #top[data-night] :is(#album-gallery, #skip-story, #turns),
-  #top[data-night] + .controls.on-book { color:#fff9e6; }
+  #top[data-view="invitation"] :is(#intro, #skip-story) { display:none; }
   #top[data-view="story"] #prologue { touch-action:pinch-zoom; }
-  #top[data-view="invitation"] #prologue { pointer-events:none; }
-  #top[data-view="invitation"] :is(#album-gallery, #details) { pointer-events:auto; }
-  #top[data-album]:not([data-ready]) #turns { visibility:hidden; }
-  #top[data-view="story"][data-album]:not([data-started]) :is(#turns, #album-gallery, #skip-story),
+  #top[data-view="invitation"] #prologue { background:#101725; pointer-events:none; }
+  #top[data-view="story"][data-album]:not([data-started]) #skip-story,
   #top[data-view="story"][data-album]:not([data-started]) + .controls { opacity:0; visibility:hidden; }
-  #turns, #album-gallery, #skip-story, .controls { transition: opacity .45s, color .35s; }
-  #desk { display:none; }
-  #top[data-album] #desk {
-    display:grid; place-items:center; height:100svh; overflow:hidden;
-    background:linear-gradient(132deg,#655f4936,#fffef050 36%,#5e694118 75%),
-     repeating-linear-gradient(1deg,#4957390c 0 1px,#fff1 1px 2px),
-     repeating-linear-gradient(91deg,#3e412209 0 1px,#ffffed0a 1px 3px), #d6d6bd;
-  }
-  #space {
-    position:relative; width:var(--width); height:var(--height); background:white; overflow:hidden; isolation:isolate;
-    box-shadow:0 2px 2px #4e42212b,0 13px 32px #3f352233,0 30px 82px #43402230;
-  }
-  @media(min-aspect-ratio:4/5) and (min-width:651px) {
-    #top { --width:min(55svh,714px); --height:min(94svh,1220px); }
-    #space { outline:1px solid #6c674f22; }
-  }
   /* The canvas may be replaced on GPU context loss. */
-  #space :global(#stage) { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; user-select:none; }
+  #prologue :global(#stage) { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; user-select:none; }
   #intro {
     position:absolute; inset:0; pointer-events:none; background:white; --reveal:100%;
     -webkit-mask:linear-gradient(transparent 38%,#000 61%) 50% var(--reveal)/100% 270% no-repeat;
     mask:linear-gradient(transparent 38%,#000 61%) 50% var(--reveal)/100% 270% no-repeat;
   }
-  #ink { position:absolute; top:50%; left:50%; width:67%; transform:translate(-50%,-50%); color:#812e37; }
-  .tool:not([hidden]), #turns button, #details { display:grid; place-items:center; min-width:44px; min-height:44px; }
-  #turns, #ending {
-    position:absolute; left:3%; right:3%; bottom:max(1.4%,env(safe-area-inset-bottom));
-    display:flex; justify-content:space-between; align-items:center; color:var(--buttons); pointer-events:none;
-  }
-  #space nav button { pointer-events:auto; }
-  #turns button:disabled { visibility:hidden; }
-  .playback { display:flex; align-items:center; padding-right:12px; }
-  #story-playback[data-paused] :global(svg:first-child), #story-playback:not([data-paused]) :global(svg:last-child) { display:none; }
-  .track { display:flex; gap:4px; }
-  .track span { width:clamp(17px,5.5vw,27px); height:2px; background:color-mix(in srgb,currentColor 22%,transparent); border-radius:1px; }
-  .track i { display:block; height:100%; background:currentColor; transform-origin:left; transform:scaleX(0); }
+  #ink { position:absolute; top:50%; left:50%; width:min(67%,420px); transform:translate(-50%,-50%); color:#812e37; }
   #skip-story {
-    display:flex; align-items:center; gap:2px; position:absolute; left:calc(3% + 46px);
-    top:max(1.5%,env(safe-area-inset-top)); min-height:44px;
-    color:var(--buttons); font:400 13px/1 var(--sans); letter-spacing:.01em;
+    display:flex; align-items:center; gap:3px; position:absolute;
+    left:max(14px,env(safe-area-inset-left)); top:max(12px,env(safe-area-inset-top));
+    padding-inline:6px; min-height:44px;
+    color:#5d5746; font:450 13px/1 var(--sans); letter-spacing:.01em;
+    text-shadow:0 0 5px white, 0 0 10px #fffdfa;
+    transition:opacity .45s;
+  }
+  #ending {
+    position:absolute; inset-inline:0; bottom:max(1.6%,env(safe-area-inset-bottom));
+    display:flex; justify-content:center;
+  }
+  #details {
+    display:flex; align-items:center; justify-content:center; gap:5px; min-height:44px; padding-inline:18px;
+    font:400 15px/1.4 var(--serif); letter-spacing:.06em; color:#f9daa0; pointer-events:auto;
   }
 
-  #turns > button svg { width:25px; stroke:currentColor; fill:none; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.08; }
-  #ending { justify-content:center; font:400 15px/1.4 var(--serif); }
-  #details { display:flex; gap:3px; color:#f9daa0; }
-  #album-gallery { position:absolute; top:max(1.5%,env(safe-area-inset-top)); left:3%; color:var(--buttons); }
-  .controls { position:fixed; right:clamp(10px,2.7vw,44px); top:max(12px,env(safe-area-inset-top)); display:flex; z-index:10; gap:6px; color:var(--green); }
-  .controls .tool { background:#fffdf3eb; box-shadow:0 2px 14px #62532a14; border-radius:100%; }
-
-  .controls.on-book { right:var(--right); top:var(--top); gap:0; color:var(--tint,var(--ink)); }
-  @media(max-width:650px) {
-    .controls { right:max(3%,env(safe-area-inset-right)); top:max(1.5svh,env(safe-area-inset-top)); gap:0; }
+  /* One fixed surface with stable hit areas across the story, hall and body. */
+  .controls {
+    position:fixed; z-index:10; top:max(12px,env(safe-area-inset-top)); right:max(14px,env(safe-area-inset-right));
+    display:flex; align-items:center; padding:0 2px; border-radius:26px;
+    color:#40563a; background:#fffdf6f5; box-shadow:0 2px 12px #3e382115, inset 0 0 0 1px #726f4924;
+    transition:opacity .45s;
   }
-  .controls .tool { transition:background-color .25s, box-shadow .25s; }
-  .controls.on-book .tool { background:none; box-shadow:none; }
+  .tool { display:grid; place-items:center; width:44px; height:44px; border-radius:50%; }
+  .tool[hidden] { visibility:hidden; }
+  .tool:focus-visible { outline-offset:-4px; }
+  .tool:active, #music[data-state="playing"] { color:#883f3d; background:#a068480e; }
+  @media (hover:hover) {
+    .tool:hover { background:#52644312; }
+    #skip-story:hover, #details:hover { text-decoration:underline; text-underline-offset:5px; }
+  }
   #music:not([data-state="playing"]) :global(svg:nth-of-type(2)), #music[data-state="playing"] :global(svg:first-child) { display:none; }
   @media(max-height:490px) {
-    #ending { font-size:13px; bottom:0; }
-    #space nav button, #details { min-height:32px; }
-    #skip-story, #album-gallery, .controls.on-book { top:0; }
+    #ending { bottom:env(safe-area-inset-bottom); }
+    #details { font-size:13px; }
+    #skip-story, .controls { top:max(6px,env(safe-area-inset-top)); }
   }
 </style>

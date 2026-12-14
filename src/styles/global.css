@@ -35,6 +35,7 @@ svg { flex-shrink: 0; }
 :focus-visible { outline: 2px solid #698660; outline-offset: 4px; }
 ::selection { background-color: #fde1ce; }
 .section { padding: clamp(68px, 7.6vw, 108px) 22px; text-align: center; }
+main > .section[id] { scroll-margin-top: env(safe-area-inset-top); }
 .eyebrow { font: 500 13px/1.6 var(--display); letter-spacing: .23em; text-indent: .23em; text-transform: uppercase; color: #738264; }
 .section-title { font: 400 clamp(28px, 3vw, 36px)/1.55 var(--serif); letter-spacing: .04em; color: #374b32; margin: 9px auto 0; }
 .section-desc { font: 400 clamp(16px, 1.65vw, 18px)/2 var(--serif); margin: 20px auto 30px; }

@@ -65,11 +65,13 @@ assert.deepEqual(fallback.map(m => m[1]), prints.map(p => p.src), 'Static story 
 assert.match(opening, /id="story".*?id="hall".*?<img\b[^>]*\ssrc="[^"]+"/s, 'Missing hall after the story')
 assert.match(opening, /id="prologue"/, 'Missing separate story screen')
 assert.match(opening, /<canvas\b[^>]*id="stage"/, 'Missing animated album')
-for (const id of ['back', 'next', 'story-playback', 'skip-story']) {
-  assert(opening.includes(`id="${id}"`), `Missing album control: ${id}`)
-}
+assert.match(opening, /<button\b[^>]*id="skip-story"/, 'Missing story shortcut')
+assert.doesNotMatch(home, /id="(?:back|next|story-playback|turns)"/, 'Obsolete playback controls')
+const tools = home.match(/<div\b[^>]*class="controls"[^>]*>(.*?)<\/div>/s)?.[1] ?? ''
+assert.doesNotMatch(opening, /id="(?:album-gallery|music|open-menu)"/, 'Tools must stay outside the scrolling cover')
+assert.match(tools, /id="album-gallery".*?id="music".*?id="open-menu"/s, 'Missing persistent invitation tools')
 assert.doesNotMatch(opening, /id="(?:again|pick|photos)"|<dialog\b|<input\b[^>]*type="file"/, 'Unexpected preview controls')
-assert.match(opening, /<a\b(?=[^>]*id="album-gallery")(?=[^>]*href="#gallery")/, 'Missing direct link to gallery')
+assert.match(tools, /<a\b(?=[^>]*id="album-gallery")(?=[^>]*href="#gallery")/, 'Missing direct link to gallery')
 assert.match(opening, /<a\b(?=[^>]*id="details")(?=[^>]*href="#invitation")/, 'Missing link from the hall to the invitation')
 assert.match(home, /<\/header>.*?<main\b[^>]*>\s*<section\b[^>]*id="invitation"/s, 'Invitation should follow the album')
 const musicTitle = musicButton.match(/title="([^"]+)"/)?.[1]

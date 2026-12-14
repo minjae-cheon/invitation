@@ -18,22 +18,23 @@ const groups = [
   <p class="eyebrow" lang="en">RSVP</p>
   <h2 data-reveal id="rsvp-title" class="section-title">참석 여부와 축하 인사</h2>
   <p class="section-desc">
-    참석 여부를 미리 알려주시면 감사하겠습니다.<br />
-    오시기 어려운 분도 따뜻한 축하 인사를<br />
-    함께 남기실 수 있어요.
+    참석 여부를 미리 알려 주세요.<br />
+    오시기 어려워도 축하 인사를 남기실 수 있어요.
   </p>
   <button type="button" class="primary" data-open="rsvp" aria-haspopup="dialog">참석 여부 전하기</button>
 </section>
 
 <dialog id="response-dialog" aria-labelledby="response-heading">
-  <div class="panel">
+  <header>
+    <h2 id="response-heading" tabindex="-1" autofocus></h2>
     <button type="button" class="close" aria-label="닫기" data-dismiss>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
         <path d="m5 5 14 14M19 5 5 19" />
       </svg>
     </button>
-    <h2 id="response-heading" tabindex="-1" autofocus></h2>
-    <p id="response-demo" class="notice" hidden>미리보기 중이에요. 입력한 내용은 실제로 전송되지 않아요.</p>
+  </header>
+  <div class="panel">
+    <p id="response-demo" class="notice" hidden>미리보기에서는 입력한 내용이 전송되지 않아요.</p>
 
     <form id="rsvp-form" hidden>
       <label>성함<input name="name" type="text" maxlength="30" autocomplete="name" required pattern=".*\S.*" /></label>
@@ -98,23 +99,27 @@ const groups = [
   #rsvp { background: #f2f4e9; }
   .letter { display: block; margin: 0 auto 1.35rem; color: #5a714c; }
   .notice, .help { color: #6a7163; font: 400 .8rem/1.7 var(--sans); word-break: keep-all; }
-  .notice { background: #f1f2e9; padding: .65rem .9rem; border-radius: .3rem; text-align: center; margin-bottom: 1rem; }
+  .notice { background: #f1f2e9; padding: .55rem .65rem; border-radius: .3rem; text-align: center; text-wrap: balance; margin-bottom: .75rem; }
   #response-error:empty, [hidden] { display: none; }
 
   dialog {
-    background: #fffdf7;
+    background: var(--paper);
     width: min(28.5rem, 94vw);
+    max-width: calc(100vw - 24px);
     max-height: 90dvh;
     border: 0;
     border-radius: 1rem;
     padding: 0;
     font: 400 .91rem/1.5 var(--sans);
+    overflow-y: auto;
     overscroll-behavior: contain;
+    scroll-padding-block: 5rem 1rem;
     text-align: left;
   }
-  .panel { padding: 2.25rem clamp(1rem, 5vw, 2rem) 1.8rem; }
-  .close { position: absolute; top: .45rem; right: .45rem; display: grid; width: 44px; height: 44px; place-items: center; }
-  #response-heading { font: 500 clamp(1.05rem, 5.2vw, 1.4rem)/1.5 var(--serif); text-align: center; margin: 0 1rem 1.4rem; outline: none; }
+  header { position: sticky; top: 0; z-index: 1; display: grid; align-items: center; min-height: 5rem; padding: .5rem 3.25rem; background: var(--paper); }
+  .close { position: absolute; inset-block: 0; margin-block: auto; right: .45rem; display: grid; width: 44px; height: 44px; place-items: center; }
+  #response-heading { font: 500 clamp(1.05rem, 5.2vw, 1.4rem)/1.5 var(--serif); text-align: center; outline: none; }
+  .panel { padding: 0 clamp(1rem, 5vw, 2rem) 1.8rem; }
   form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   fieldset { min-width: 0; border: none; margin: 0; padding: 0; }
   legend, label { display: block; font-weight: 500; }
@@ -150,9 +155,9 @@ const groups = [
   #response-error { margin: .8rem 0 0; color: #9d443a; }
   #response-result { text-align: center; margin-bottom: 1.5rem; }
   @media (max-height: 900px) {
-    dialog { max-height: 92dvh; }
-    .panel { padding-block: 1.8rem 1.2rem; }
-    #response-heading { margin-bottom: .85rem; }
+    dialog { max-height: min(94dvh, 100dvh - 24px); scroll-padding-top: 4rem; }
+    header { min-height: 3.75rem; }
+    .panel { padding-bottom: 1.2rem; }
     form { gap: .75rem; }
     input[type="text"], textarea, select, .choices span { padding-block: .58rem; }
     .help { margin-top: .3rem; }

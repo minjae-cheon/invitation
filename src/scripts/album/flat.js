@@ -1,7 +1,7 @@
 import { ease, lerp, seed } from './math.js'
 
 // Canvas fallback. Reflect the paper about the moving crease and keep the
-// botanical design attached to its back, even when a swipe reverses direction.
+// botanical design attached to its back throughout the turn.
 export function flat(el) {
   const g = el.getContext('2d'),
     random = seed(9227)

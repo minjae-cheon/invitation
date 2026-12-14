@@ -52,7 +52,7 @@ const destination = encodeURIComponent(wedding.venue)
           <p>{wedding.address}</p>
           <button type="button" data-copy={wedding.address} aria-label="예식장 주소 복사"><Copy size={16}/></button>
         </div>
-        <div class="flex flex-wrap gap-2 justify-center mt-6">
+        <div class="map-links">
           <a class="secondary" href={'https://map.naver.com/p/search/' + destination} target="_blank" rel="noopener noreferrer">네이버지도 <ArrowUpRight size={16}/></a>
           <a class="secondary" href={'https://map.kakao.com/link/search/' + destination} target="_blank" rel="noopener noreferrer">카카오맵 <ArrowUpRight size={16}/></a>
         </div>
@@ -68,7 +68,7 @@ const destination = encodeURIComponent(wedding.venue)
       <div>
         <p class="eyebrow" lang="en">Guest Snap</p>
         <h2 class="section-title" data-reveal>하객 스냅</h2>
-        <p class="section-desc">여러분이 담아주신 그날의 순간들을<br />저희 두 사람에게 선물해 주세요.</p>
+        <p class="section-desc">예식 날 찍으신 사진과 영상을<br />저희에게 선물해 주세요.</p>
         <a class="primary" href={base + 'snap/'}><Camera size={19} stroke-width={1.5}/>사진과 영상 보내기</a>
       </div>
     </section>
@@ -114,18 +114,20 @@ const destination = encodeURIComponent(wedding.venue)
   })
 </script>
 <style>
-  .greeting { padding: clamp(64px,6vw,94px) 22px 0; }
+  .greeting { padding: clamp(64px,6vw,94px) 22px clamp(44px,6vw,72px); }
   .bouquet { margin:0 auto 20px; width:clamp(134px,15vw,178px); mix-blend-mode:multiply; mask-image:radial-gradient(ellipse,black 46%,#000a 63%,transparent 73%); }
   .sign { display:flex; justify-content:center; align-items:center; font:400 20px/1.8 var(--serif); gap:10px; margin-top:46px; letter-spacing:.04em; }
   .sign span { font-size:14px; color:#6d705d; }
   .sign img { margin:0 8px; }
   .contact { display:flex; gap:20px; align-items:center; justify-content:center; margin-top:20px; }
+  .location { padding-bottom:0; }
   .venue { margin:32px auto 0; }
   .venue > :global(svg) { color:var(--green); margin:0 auto 14px; }
   h3 { font:400 clamp(20px,2.8vw,25px)/1.6 var(--serif) }
   .address { display:flex; align-items:center; justify-content:center; font-size:15px; color:#626354; }
-  .address button, .contact a { padding:13px;color:var(--green); }
-  .venue .secondary { min-width:136px; padding-inline:18px; }
+  .address button, .contact a { padding:14px; color:var(--green); }
+  .map-links { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; max-width:280px; margin:24px auto 0; }
+  .map-links .secondary { min-width:0; padding-inline:8px; }
   .directions { max-width:460px; margin:25px auto 0; padding:22px 5px; border-block:1px solid var(--rule); }
   dd { margin: 14px 0; }
   .snap-link { background:#fcf8ee; display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:clamp(30px,6vw,100px); }

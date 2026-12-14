@@ -1,38 +1,34 @@
 import { ease, lerp, limit, smooth } from './math.js'
-import { inkedPage, branches, words, coverLine } from './pages.js'
+import { inkedPage, branches, words, composition } from './pages.js'
 import { createRenderer } from './dissolve.js'
 import { flat } from './flat.js'
 
 const get = (selector) => document.querySelector(selector)
-const root = get('#top'), desk = get('#desk'), space = get('#space')
-const controls = get('.controls'), intro = get('#intro'), ink = get('#ink')
-const playback = get('#story-playback'), back = get('#back'), menu = get('#menu')
-const bars = [...root.querySelectorAll('.track i')]
+const root = get('#top'), prologue = get('#prologue')
+const menu = get('#menu'), intro = get('#intro'), ink = get('#ink')
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 const inStory = () => root.dataset.view === 'story'
-const tones = ['#812e37', '#234963', '#812e37', '#425940', '#fff9e6']
 
 // Milliseconds. The first picture gets its full reading time after the ink settles.
 const blank = 1200, writing = 3300, revealEnd = 7200
 const holds = [revealEnd + 3900, 4100, 4900, 4300]
 const turns = [1500, 1500, 1500, 3000]
 let stage = get('#stage'), renderer, images, hall, leaves, prints = []
-let width, height, cw, ch
-let page = 0, held = 0, position = 0, turn = null
-let paused = motion.matches, clock = 0, previous = 0, frame = 0, lastDraw = -Infinity
+let width, height, cw, ch, sheet
+let page = 0, elapsed = 0
+let clock = 0, previous = 0, frame = 0, lastDraw = -Infinity
 const storyEvents = new AbortController()
 const { signal } = storyEvents
 
 function layout() {
-  width = space.clientWidth
-  height = space.clientHeight
-  cw = Math.round(Math.min(1040, width * Math.max(1.5, devicePixelRatio), Math.sqrt(1750000 * width / height)))
+  width = prologue.clientWidth
+  height = prologue.clientHeight
+  cw = Math.round(Math.min(2048, width * Math.max(1.5, devicePixelRatio), Math.sqrt(1750000 * width / height)))
   ch = Math.round(cw * height / width)
-  controls.style.setProperty('--right', (innerWidth - width) / 2 + width * 0.03 + 'px')
-  controls.style.setProperty('--top', 'max(env(safe-area-inset-top),' + ((desk.clientHeight - height) / 2 + height * 0.015) + 'px)')
+  sheet = composition(width, height, get('.controls').getBoundingClientRect().bottom)
 }
 function print(index) {
-  return inkedPage(index, height / width * 390, cw, ch, images, hall, ink.querySelector('svg'))
+  return inkedPage(index, sheet, cw, ch, images, hall, ink.querySelector('svg'))
 }
 function press() {
   stage.width = cw
@@ -51,8 +47,6 @@ function makeFlat() {
 function showPage(n) {
   if (root.dataset.page === String(n)) return
   root.dataset.page = n
-  root.style.setProperty('--buttons', tones[n])
-  controls.style.setProperty('--tint', tones[n])
   get('#reading').textContent = words[n]
 }
 
@@ -79,37 +73,29 @@ function enterInvitation() {
   if (hall) showHall()
 }
 function lettering() {
-  if (page || turn || held >= revealEnd) {
+  if (page || elapsed >= revealEnd) {
     intro.hidden = true
     return
   }
-  const lift = ease(held, 5050, 6100)
-  const reveal = ease(held, 5850, revealEnd)
-  const offset = height * (coverLine.y - 0.5) * lift
-  const scale = lerp(1, coverLine.width / (390 * 0.67), lift)
-  ink.style.setProperty('--written', limit((held - blank) / writing))
-  ink.style.transform = 'translate(-50%,-50%) translateY(' + offset + 'px) scale(' + scale + ')'
+  const lift = ease(elapsed, 5050, 6100)
+  const reveal = ease(elapsed, 5850, revealEnd)
+  const { title, w, h } = sheet
+  const dx = width * (title.x / w - 0.5) * lift
+  const dy = height * (title.y / h - 0.5) * lift
+  const scale = lerp(1, title.width / w * width / Math.min(420, width * .67), lift)
+  ink.style.setProperty('--written', limit((elapsed - blank) / writing))
+  ink.style.transform = `translate(-50%,-50%) translate(${dx}px,${dy}px) scale(${scale})`
   intro.style.setProperty('--reveal', (1 - reveal) * 100 + '%')
   intro.style.opacity = 1 - ease(reveal, 0.8, 1)
 }
 function draw(force = false) {
   if (!inStory()) return
   lettering()
-  if (intro.hidden && !root.hasAttribute('data-started')) root.dataset.started = ''
-  const base = Math.floor(position)
-  const phase = position - base
-  showPage(Math.min(3, Math.round(position)))
-  root.toggleAttribute('data-night', position > 3.57)
-  const dest = turn?.to ?? page
-  if (back.disabled !== (dest === 0)) back.disabled = dest === 0
-  // Leave the arrows and playback controls in place throughout a turn.
-  const progress = turn ? (turn.to > page ? 1 : 0) : limit(held / holds[page])
-  bars.forEach((bar, i) => {
-    const fill = i < page ? 1 : i === page ? progress : 0
-    bar.style.transform = 'scaleX(' + fill + ')'
-  })
-  if (force || turn || (intro.hidden && clock - lastDraw > 60)) {
-    renderer.render(base, phase, motion.matches ? 0 : clock / 1000)
+  const t = limit((elapsed - holds[page]) / turns[page])
+  const phase = page === 3 ? drift(t) : smooth(t)
+  showPage(Math.min(3, page + Math.round(phase)))
+  if (force || phase || (intro.hidden && clock - lastDraw > 60)) {
+    renderer.render(page, phase, clock / 1000)
     lastDraw = clock
   }
 }
@@ -121,70 +107,37 @@ function drift(k) {
   if (k > 1 - b) return 1 - 0.5 * (1 - k) * (1 - k) / (b * (1 - b))
   return (k - b * 0.5) / (1 - b)
 }
-function wake() {
-  if (!frame && !signal.aborted && !document.hidden && !menu.open && (!paused || turn?.manual))
-    frame = requestAnimationFrame(tick)
-}
-function syncPlayback() {
+function resume() {
   cancelAnimationFrame(frame)
-  frame = previous = 0
-  playback.toggleAttribute('data-paused', paused)
-  playback.setAttribute('aria-label', paused ? '스토리 재생' : '스토리 일시정지')
-  wake()
-}
-function advance(to, manual) {
-  if (!inStory()) return
-  to = Math.max(0, Math.min(4, to))
-  const distance = Math.abs(to - position)
-  const finale = to === 4 || position > 3
-  const duration = motion.matches ? 0 : (finale ? turns[3] : turns[Math.min(3, page)]) * Math.min(1, distance)
-  turn = { from: position, to, elapsed: 0, duration, finale, manual }
-  if (manual) {
-    previous = 0
-    wake()
-  }
-}
-function step(direction) {
-  advance((turn?.to ?? page) + direction, true)
+  previous = 0
+  if (!signal.aborted && !document.hidden && !menu.open) frame = requestAnimationFrame(tick)
 }
 function tick() {
-  frame = 0
   if (document.hidden || menu.open || signal.aborted) return
-  // Use elapsed viewing time, even when the device cannot render every frame.
-  // Manual pauses, hidden tabs and dialogs reset this clock on resume.
+  // Each scene has one reading interval followed by one forward transition.
   const now = performance.now()
   const delta = previous ? now - previous : 0
   previous = now
   clock += delta
-  if (!turn) {
-    held += delta
-    if (held >= holds[page]) {
-      advance(page + 1, false)
-      turn.elapsed = held - holds[page]
-    }
-  } else {
-    turn.elapsed += delta
-  }
-  if (turn) {
-    const t = turn.duration ? limit(turn.elapsed / turn.duration) : 1
-    position = lerp(turn.from, turn.to, turn.finale ? drift(t) : smooth(t))
-    if (t >= 1) {
-      page = turn.to
-      turn = null
-      if (page === 4) return enterInvitation()
-      held = page === 0 ? revealEnd : 0
-      lastDraw = -Infinity
-    }
+  elapsed += delta
+  if (elapsed >= holds[page] + turns[page]) {
+    page++
+    if (page === 4) return enterInvitation()
+    elapsed = 0
+    lastDraw = -Infinity
   }
   draw()
-  wake()
+  frame = requestAnimationFrame(tick)
+}
+
+function advance() {
+  if (elapsed < holds[page]) elapsed = holds[page]
 }
 
 function enableStory() {
   // A gesture requests a single turn, independent of scroll momentum. Nothing
   // in this controller handles input once the guest reaches the invitation.
   let gesture = null, lastWheel = -Infinity
-  const prologue = get('#prologue')
   prologue.addEventListener('pointerdown', e => {
     if (!e.isPrimary || e.target.closest('a,button')) return
     gesture = { x: e.clientX, y: e.clientY, id: e.pointerId }
@@ -196,49 +149,32 @@ function enableStory() {
     const dx = gesture.x - e.clientX, dy = gesture.y - e.clientY
     gesture = null
     const distance = Math.abs(dx) > Math.abs(dy) ? dx : dy
-    if (Math.abs(distance) > 38) step(Math.sign(distance))
+    if (distance > 38) advance()
   }, { signal })
   prologue.addEventListener('wheel', e => {
     if (e.ctrlKey || Math.abs(e.deltaY) < 2) return
     const fresh = e.timeStamp - lastWheel > 260
     lastWheel = e.timeStamp
-    if (fresh) step(Math.sign(e.deltaY))
+    if (fresh && e.deltaY > 0) advance()
   }, { passive: true, signal })
-  back.addEventListener('click', () => step(-1), { signal })
-  get('#next').addEventListener('click', () => step(1), { signal })
-  playback.addEventListener('click', () => {
-    paused = !paused
-    if (turn) turn.manual = false
-    syncPlayback()
-  }, { signal })
   window.addEventListener('keydown', e => {
-    if (menu.open || e.altKey || e.metaKey || e.ctrlKey || e.repeat) return
-    if (e.key === ' ' && !e.target.closest('a,button')) {
+    if (menu.open || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.repeat) return
+    if (e.key === ' ' && e.target.closest('a,button')) return
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) {
       e.preventDefault()
-      playback.click()
-    } else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key)) {
+      advance()
+    } else if (e.key === 'End') {
       e.preventDefault()
-      step(['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key) ? -1 : 1)
-    } else if (e.key === 'Home' || e.key === 'End') {
-      e.preventDefault()
-      if (e.key === 'End') enterInvitation()
-      else advance(0, true)
+      enterInvitation()
     }
   }, { signal })
-  document.addEventListener('visibilitychange', syncPlayback, { signal })
-  window.addEventListener('pageshow', syncPlayback, { signal })
-  menu.addEventListener('close', syncPlayback, { signal })
-  motion.addEventListener('change', () => {
-    if (motion.matches) {
-      paused = true
-      syncPlayback()
-      step(0)
-    }
-  }, { signal })
+  document.addEventListener('visibilitychange', resume, { signal })
+  window.addEventListener('pageshow', resume, { signal })
+  menu.addEventListener('close', resume, { signal })
   // Loading the artwork already accounts for part of the initial white pause.
-  held = motion.matches ? revealEnd : Math.min(blank, performance.now() - Number(root.dataset.album))
+  elapsed = Math.min(blank, performance.now() - Number(root.dataset.album))
   draw()
-  syncPlayback()
+  resume()
 }
 
 async function init() {
@@ -247,6 +183,9 @@ async function init() {
     // The skip action is available even when the artwork is still downloading.
     setTimeout(() => { root.dataset.started = '' }, Math.max(0, blank - (performance.now() - Number(root.dataset.album))))
   }
+  motion.addEventListener('change', () => {
+    if (motion.matches) enterInvitation()
+  }, { signal })
   get('#skip-story').addEventListener('click', enterInvitation, { signal })
   document.addEventListener('click', e => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
@@ -264,11 +203,6 @@ async function init() {
     requestAnimationFrame(() => document.documentElement.classList.remove('navigating'))
   })
 
-  layout()
-  controls.classList.toggle('on-book', scrollY <= 2)
-  new IntersectionObserver(([entry]) => {
-    controls.classList.toggle('on-book', entry.intersectionRatio >= 0.98)
-  }, { threshold: 0.98 }).observe(desk)
   const pictures = [...get('.prints').querySelectorAll('img')]
   const venue = pictures.pop()
   const fonts = Promise.allSettled([
@@ -300,18 +234,21 @@ async function init() {
   }
   root.dataset.ready = 'true'
   let resizeTimer
-  new ResizeObserver(() => {
-    if (width === space.clientWidth && height === space.clientHeight) return
+  function redraw() {
     clearTimeout(resizeTimer)
     resizeTimer = setTimeout(() => {
       layout()
       if (inStory()) press()
       else showHall()
     }, 180)
-  }).observe(space)
+  }
+  // The picture source can finish changing just after an orientation change.
+  venue.addEventListener('load', redraw)
+  new ResizeObserver(() => {
+    if (width !== prologue.clientWidth || height !== prologue.clientHeight) redraw()
+  }).observe(prologue)
 }
 init().catch(() => {
   storyEvents.abort()
   root.removeAttribute('data-album')
-  controls.classList.remove('on-book')
 })

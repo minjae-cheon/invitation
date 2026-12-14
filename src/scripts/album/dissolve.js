@@ -37,7 +37,7 @@ function clouds() {
 let washNoise
 function pigmentField(sheetData, index) {
   if (!washNoise) washNoise = clouds()
-  const { canvas, hits } = sheetData,
+  const { canvas, hits, width } = sheetData,
     aspect = canvas.height / canvas.width
   const map = new Uint8Array(mw * mh * 4)
   const regions = hits.map((m) => ({ ...m, c: Math.cos(m.roll), s: Math.sin(m.roll) }))
@@ -47,7 +47,7 @@ function pigmentField(sheetData, index) {
   const noiseOffset = ((index * 181) % mh) * mw
   for (let y = 0; y < mh; y++) {
     const v = (y + 0.5) / mh,
-      py = v * 390 * aspect
+      py = v * width * aspect
     for (let x = 0; x < mw; x++) {
       const u = (x + 0.5) / mw,
         addr = y * mw + x,
@@ -61,7 +61,7 @@ function pigmentField(sheetData, index) {
         dist = Math.min(1, Math.sqrt(0.59 * localX * localX + 0.64 * localY * localY))
       } else {
         for (const rect of regions) {
-          const dx = u * 390 - rect.x,
+          const dx = u * width - rect.x,
             dy = py - rect.y
           const a = (2 * (rect.c * dx + rect.s * dy)) / rect.w,
             b = (2 * (rect.c * dy - rect.s * dx)) / rect.h

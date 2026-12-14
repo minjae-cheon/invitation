@@ -23,9 +23,9 @@ export const wedding = {
     { src: 'road.webp', alt: '꽃이 핀 길을 손잡고 나란히 걷는 두 사람' },
   ],
   greeting: [
-    '햇살이 길어지고 잎이 짙어지는 6월,\n저희 두 사람이 부부가 됩니다.',
-    '함께 웃고, 서로에게 기대며\n평범한 하루하루를 소중히 가꾸겠습니다.',
-    '저희의 첫걸음에 함께해 주시면\n더없이 기쁘겠습니다.',
+    '초록이 짙어지는 6월,\n저희 두 사람이 부부가 됩니다.',
+    '마주 앉아 웃는 평범한 저녁을\n오래도록 소중히 여기며 살겠습니다.',
+    '그 첫날을 함께해 주시면\n더없이 기쁘겠습니다.',
   ],
   contacts: [] as { label: string; phone: string }[],
   accounts: [] as { label: string; bank: string; holder: string; number: string }[],
