@@ -16,12 +16,13 @@ const groups = [
     <circle cx="43.5" cy="9.5" r="2.2" fill="#e6b15c" stroke="none" />
   </svg>
   <p class="eyebrow" lang="en">RSVP</p>
-  <h2 data-reveal id="rsvp-title" class="section-title">참석 여부</h2>
+  <h2 data-reveal id="rsvp-title" class="section-title">참석 여부와 축하 인사</h2>
   <p class="section-desc">
-    한 분 한 분 정성껏 모실 수 있도록<br />
-    참석 여부를 미리 알려주시면 감사하겠습니다.
+    참석 여부를 미리 알려주시면 감사하겠습니다.<br />
+    오시기 어려운 분도 따뜻한 축하 인사를<br />
+    함께 남기실 수 있어요.
   </p>
-  <button type="button" class="primary" data-open="rsvp" aria-haspopup="dialog">참석 여부 전달하기</button>
+  <button type="button" class="primary" data-open="rsvp" aria-haspopup="dialog">참석 여부 전하기</button>
 </section>
 
 <dialog id="response-dialog" aria-labelledby="response-heading">
@@ -66,10 +67,19 @@ const groups = [
         </div>
       </fieldset>
       <div>
-        <label class="consent"><input name="consent" type="checkbox" required />개인정보 수집 및 이용에 동의합니다 (필수)</label>
-        <p class="help">예식 준비를 위해 성함, 신랑·신부 측, 참석 여부와 인원, 식사 여부를 수집하고 예식 30일 후 파기합니다. 동의하지 않으면 응답을 제출할 수 없습니다.</p>
+        <div class="message-heading">
+          <label for="rsvp-message">축하 인사 <span>(선택)</span></label>
+          <span aria-hidden="true"><span id="message-count">0</span> / 300</span>
+        </div>
+        <textarea id="rsvp-message" name="message" rows="2" maxlength="300" aria-describedby="message-help"
+          placeholder="두 사람에게 전하고 싶은 한마디"></textarea>
+        <p class="help" id="message-help">최대 300자 · 다른 하객에게는 보이지 않아요.</p>
       </div>
-      <button type="submit" class="primary">참석 여부 전달하기</button>
+      <div>
+        <label class="consent"><input name="consent" type="checkbox" required />개인정보 수집 및 이용에 동의합니다 (필수)</label>
+        <p class="help">예식 준비를 위해 성함, 신랑·신부 측, 참석 여부와 인원, 식사 여부, 축하 인사(선택)를 수집하고 예식 30일 후 파기합니다. 동의하지 않으면 제출할 수 없습니다.</p>
+      </div>
+      <button type="submit" class="primary">참석 여부 보내기</button>
     </form>
 
     <p id="response-error" role="alert"></p>
@@ -104,11 +114,11 @@ const groups = [
   }
   .panel { padding: 2.25rem clamp(1rem, 5vw, 2rem) 1.8rem; }
   .close { position: absolute; top: .45rem; right: .45rem; display: grid; width: 44px; height: 44px; place-items: center; }
-  #response-heading { font: 500 1.4rem/1.5 var(--serif); text-align: center; margin: 0 1rem 1.4rem; outline: none; }
-  form { display: grid; gap: 1.15rem; }
+  #response-heading { font: 500 clamp(1.05rem, 5.2vw, 1.4rem)/1.5 var(--serif); text-align: center; margin: 0 1rem 1.4rem; outline: none; }
+  form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   fieldset { min-width: 0; border: none; margin: 0; padding: 0; }
   legend, label { display: block; font-weight: 500; }
-  input[type="text"], select, .choices span {
+  input[type="text"], textarea, select, .choices span {
     display: block;
     width: 100%;
     padding: .72rem .6rem;
@@ -120,14 +130,18 @@ const groups = [
     color: #303928;
     min-height: 46px;
   }
-  input[type="text"], select { font-size: 1rem; }
+  input[type="text"], textarea, select { font-size: 1rem; }
+  .message-heading { display:flex; align-items:baseline; justify-content:space-between; }
+  .message-heading span { font-size:.8rem; font-weight:400; color:#636e5e; font-variant-numeric:tabular-nums; }
+  textarea { resize: vertical; line-height: 1.5; field-sizing: content; min-height: 4.6rem; max-height: 9rem; overflow-wrap: anywhere; }
+  textarea::placeholder { color:#76796d; font-size:.9rem; }
   .choices, .attendance { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
   .attendance { grid-template-columns: minmax(0, 1.1fr) 1fr; column-gap: .9rem; }
   .choices label { position: relative; }
   .choices input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
   .choices span { text-align: center; padding-inline: .25rem; }
   .choices input:checked + span { color: #364f2c; background: #e6ecdd; border-color: #4c6541; font-weight: 500; }
-  .choices input:focus-visible + span, select:focus-visible, input[type="text"]:focus-visible { outline: 2px solid #4c6541; outline-offset: 2px; }
+  .choices input:focus-visible + span, select:focus-visible, textarea:focus-visible, input[type="text"]:focus-visible { outline: 2px solid #4c6541; outline-offset: 2px; }
   .consent { display: flex; gap: .5rem; align-items: center; font-size: .85rem; cursor: pointer; }
   input[type="checkbox"] { accent-color: #4c6541; width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
   .help { display: block; margin-top: .5rem; }
@@ -135,8 +149,20 @@ const groups = [
   button:disabled { opacity: .7; cursor: wait; }
   #response-error { margin: .8rem 0 0; color: #9d443a; }
   #response-result { text-align: center; margin-bottom: 1.5rem; }
-  @media (max-width: 390px) {
+  @media (max-height: 900px) {
+    dialog { max-height: 92dvh; }
+    .panel { padding-block: 1.8rem 1.2rem; }
+    #response-heading { margin-bottom: .85rem; }
+    form { gap: .75rem; }
+    input[type="text"], textarea, select, .choices span { padding-block: .58rem; }
+    .help { margin-top: .3rem; }
+  }
+  @media (max-width: 360px) {
     .attendance { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 410px) {
+    #rsvp-title { font-size:clamp(23px, 6.7vw, 27px); }
+    .section-desc { font-size:clamp(14px, 4vw, 16px); }
     .choices span { font-size: .85rem; }
   }
 </style>

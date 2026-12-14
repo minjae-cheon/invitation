@@ -7,15 +7,15 @@ const base = import.meta.env.BASE_URL
 const mobileCover = portraitUrl('invitation-mobile.webp')
 const links = [
   ['우리 이야기', '#story'], ['초대합니다', '#invitation'], ['우리의 순간', '#gallery'],
-  ['예식 일시', '#calendar'], ['오시는 길', '#location'], ['참석 여부', '#rsvp'],
+  ['예식 일시', '#calendar'], ['오시는 길', '#location'], ['참석 여부 · 축하 인사', '#rsvp'],
   ['마음 전하실 곳', '#accounts'], ['하객 스냅', base + 'snap/'],
 ]
 ---
 <div class="controls">
-  <audio preload="auto" autoplay loop src={base + 'audio/' + wedding.music.file}></audio>
-  <button class="round" type="button" id="music" title={wedding.music.title} aria-label="배경음악 재생 대기 중, 자동 재생 끄기" aria-pressed="true" data-state="pending">
+  <audio preload="metadata" loop src={base + 'audio/' + wedding.music.file}></audio>
+  <button class="round" type="button" id="music" title={wedding.music.title} aria-label="배경음악 듣기" aria-pressed="false" data-state="pending">
     <EighthNote size={20} stroke-width={1.6}/><AudioLines size={20} stroke-width={1.6}/>
-    <span aria-hidden="true">대기</span>
+    <span aria-hidden="true">음악 듣기</span>
   </button>
   <button class="round" type="button" id="open-menu" aria-label="메뉴 열기" aria-haspopup="dialog"><Menu size={22} stroke-width={1.5}/></button>
 </div>
@@ -50,6 +50,8 @@ const links = [
   <a class="round down" href="#story" aria-label="우리 이야기 읽기"><ChevronDown size={21} stroke-width={1.5}/></a>
 </header>
 <script>
+  import '../scripts/music'
+
   const menu = document.querySelector<HTMLDialogElement>('#menu')!
   document.getElementById('open-menu')!.addEventListener('click', () => menu.showModal())
   menu.addEventListener('click', e => {
@@ -57,54 +59,6 @@ const links = [
     const bounds = menu.getBoundingClientRect()
     if (e.clientX < bounds.left || e.clientX > bounds.right || e.clientY < bounds.top || e.clientY > bounds.bottom) menu.close()
   })
-  const music = document.querySelector<HTMLAudioElement>('.controls audio')!
-  const play = document.querySelector<HTMLButtonElement>('#music')!
-  music.volume = .65
-  const gestures = new AbortController()
-  const labels = {
-    pending: '배경음악 재생 대기 중, 자동 재생 끄기',
-    playing: '배경음악 일시정지',
-    off: '배경음악 재생',
-  }
-  function setMusic(state: keyof typeof labels) {
-    if (state !== 'pending') gestures.abort()
-    play.dataset.state = state
-    play.setAttribute('aria-pressed', String(state !== 'off'))
-    play.setAttribute('aria-label', labels[state])
-  }
-  async function startMusic(automatic = false) {
-    setMusic('pending')
-    try {
-      await music.play()
-      if (!music.paused) setMusic('playing')
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return
-      if (automatic && error instanceof DOMException && error.name === 'NotAllowedError') return
-      setMusic('off')
-      window.dispatchEvent(new CustomEvent('notice', { detail: '배경음악을 재생할 수 없어요.' }))
-    }
-  }
-  // A browser can require a user gesture. The music button always controls the
-  // user's preference, so tapping it while waiting cancels the pending start.
-  function retryMusic(event: Event) {
-    if (!event.isTrusted || event.composedPath().includes(play) || !music.paused) return
-    if (event instanceof KeyboardEvent && (event.repeat || event.altKey || event.ctrlKey || event.metaKey ||
-        ['Escape', 'Shift', 'Control', 'Meta', 'Alt'].includes(event.key))) return
-    gestures.abort()
-    void startMusic()
-  }
-  for (const type of ['touchend', 'click', 'keydown']) {
-    document.addEventListener(type, retryMusic, { signal: gestures.signal, passive: true, capture: true })
-  }
-  play.addEventListener('click', () => {
-    if (play.dataset.state === 'off') { void startMusic(); return }
-    setMusic('off')
-    music.autoplay = false
-    music.pause()
-  })
-  music.addEventListener('pause', () => { if (music.paused) setMusic('off') })
-  music.addEventListener('error', () => setMusic('off'))
-  void startMusic(true)
 </script>
 
 <style>
@@ -134,9 +88,12 @@ const links = [
   #music[data-state="playing"] :global(svg:first-child),
   #music:not([data-state="pending"]) span { display: none; }
   #music[data-state="playing"] { background: var(--green); color: white; }
-  #music[data-state="pending"] { align-content:center; gap:1px; }
+  #music[data-state="pending"] {
+    width: auto; padding-inline: 12px 14px; display: flex; align-items: center; gap: 6px;
+    border-radius: 99px; background: #fffdf5f5; color: var(--green);
+  }
   #music[data-state="pending"] :global(svg) { width:15px; height:15px; }
-  #music span { font-size:10px; line-height:1.15; }
+  #music span { font-size:12px; font-weight:500; line-height:1.3; }
   .down { position:absolute; left:calc(50% - 21px); bottom: 3.2%; width:42px; height:42px; }
   #menu { background:var(--paper); width:min(360px,90vw); color:var(--green); padding: clamp(20px, 4svh, 36px) 25px 30px; border-radius: 46% 46% 8px 8px / 22% 22% 8px 8px; max-height:90svh; }
   #menu .close { box-shadow:none; margin: 0 auto 6px; background:none; border:0; width:38px; height:38px; }

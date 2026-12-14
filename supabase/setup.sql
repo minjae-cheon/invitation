@@ -27,12 +27,16 @@ create table if not exists public.rsvps (
       or (not attending and guests = 0 and not meal))
 );
 
+-- Also upgrades projects created before personal congratulations were added.
+alter table public.rsvps add column if not exists message text
+  check (char_length(message) <= 300 and message ~ '[^[:space:]]');
+
 alter table public.invitation_windows enable row level security;
 alter table public.rsvps enable row level security;
 revoke all on public.invitation_windows, public.rsvps
   from public, anon, authenticated;
 grant select on public.invitation_windows to anon;
-grant insert (name, side, attending, guests, meal) on public.rsvps to anon;
+grant insert (name, side, attending, guests, meal, message) on public.rsvps to anon;
 
 drop policy if exists invitation_dates on public.invitation_windows;
 create policy invitation_dates on public.invitation_windows for select to anon using (true);

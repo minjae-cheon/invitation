@@ -38,17 +38,21 @@ const home = checkPage('')
 const snap = checkPage('snap/')
 const music = home.match(/<audio\b[^>]*>/)?.[0] ?? ''
 assert.match(music, /src="\/invitation\/audio\/[^"]+\.mp3"/, 'Missing local background music')
-assert.match(music, /preload="auto"/)
+assert.match(music, /preload="metadata"/)
 assert.match(music, /\bloop\b/)
-assert.match(music, /\bautoplay\b/)
+assert.doesNotMatch(music, /\bautoplay\b/, "Check the listener’s preference before playback")
 assert.doesNotMatch(music, /\bmuted\b/)
 const musicButton = home.match(/<button\b[^>]*id="music"[^>]*>/)?.[0] ?? ''
-assert.match(musicButton, /aria-pressed="true"/)
+assert.match(musicButton, /aria-pressed="false"/)
+assert.match(musicButton, /aria-label="배경음악 듣기"/)
 assert.match(musicButton, /data-state="pending"/)
 const musicTitle = musicButton.match(/title="([^"]+)"/)?.[1]
 assert(musicTitle && home.includes(`배경음악 · ${musicTitle}</small>`), 'Music title missing or inconsistent')
 assert.doesNotMatch(home + snap, /guest[ -]?book|방명록|축하 글 남기기/i, 'Guestbook still present')
-assert(home.includes('id="rsvp-form"'), 'Missing RSVP form')
+const rsvpForm = home.match(/<form[^>]*id="rsvp-form"[^>]*>(.*?)<\/form>/s)?.[1] ?? ''
+const message = rsvpForm.match(/<textarea[^>]*name="message"[^>]*>/)?.[0] ?? ''
+assert.match(message, /maxlength="300"/, 'Missing RSVP message or length limit')
+assert.doesNotMatch(message, /\brequired\b/, 'RSVP message must be optional')
 assert(home.includes('href="/invitation/snap/"'), 'Missing guest snap link')
 assert(snap.includes('href="/invitation/"') && snap.includes('id="snap-files"'), 'Incomplete guest snap page')
 for (const id of ['story', 'invitation', 'gallery', 'calendar', 'location', 'rsvp', 'accounts']) {

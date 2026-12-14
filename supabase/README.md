@@ -16,6 +16,12 @@
    `PUBLIC_` 값은 브라우저에 공개됩니다. DB 비밀번호, Secret key, `service_role`, S3 키는 넣지 마세요.
 3. Dashboard → Storage → Settings에서 프로젝트 전체 파일 크기 제한을 확인합니다. Free는 파일당 최대 50MB이므로 `PUBLIC_SNAP_MAX_MB=50`으로 빌드합니다. Pro로 전환 후 프로젝트 한도와 환경 변수 둘 다 200MB로 맞춰야 큰 영상을 받을 수 있습니다. SQL에서 `wedding-snap` 버킷에 지정한 상한은 200MB입니다.
 
+## 기존 프로젝트에 축하 인사 추가하기
+
+이전 버전의 SQL을 실행했다면 Dashboard → SQL Editor에서 [add-rsvp-message.sql](./add-rsvp-message.sql)을 한 번 실행하세요. 기존 응답과 접수 기간은 유지됩니다. 새로 설치하는 경우에는 `setup.sql`에 이미 포함되어 있습니다.
+
+참석·불참 모두 축하 인사(최대 300자)를 함께 보낼 수 있습니다. Table Editor → `rsvps`의 `message` 열에서 확인합니다. 하객은 다른 사람의 응답이나 글을 읽을 수 없습니다.
+
 ## 이전 버전에서 방명록 닫기
 
 이전 설정으로 이미 방명록을 만든 프로젝트라면 Dashboard → SQL Editor에서 [disable-guestbook.sql](./disable-guestbook.sql)을 한 번 실행하세요. 기존 글을 보존하면서 공개 조회와 작성을 중지합니다. 참석 응답과 하객 스냅 설정은 유지됩니다. 새 프로젝트는 이 단계가 필요 없습니다.
@@ -40,7 +46,7 @@ set opens_at = now(), closes_at = now() + interval '30 minutes', enabled = true
 where kind = 'snap';
 ```
 
-비로그인 브라우저에서 참석과 불참을 한 건씩 제출하세요. 작은 사진과 6MB를 넘는 영상을 각각 보내서 Dashboard에서 원본과 보낸 사람을 확인합니다. 테스트 자료는 Dashboard에서 삭제하세요.
+비로그인 브라우저에서 참석과 불참을 한 건씩 제출하세요. 한 건에만 축하 인사를 적고, 두 건 모두 응답이 알맞게 저장되는지 확인하세요. 작은 사진과 6MB를 넘는 영상을 각각 보내서 Dashboard에서 원본과 보낸 사람을 확인합니다. 테스트 자료는 Dashboard에서 삭제하세요.
 
 ```sql
 -- 사진 접수를 기본 일정으로 복원
@@ -60,4 +66,4 @@ where kind = 'snap';
 
 DB 백업에는 사진·영상 원본이 포함되지 않습니다. 개별 파일은 Storage → Files에서, 전체 원본은 [공식 일괄 다운로드 안내](https://supabase.com/docs/guides/storage/management/download-objects)에 따라 관리자 PC의 Cyberduck이나 rclone으로 받습니다. 이름과 메시지도 보관하려면 `snap_uploads`를 CSV로 내보내세요. 파일 개수와 원본 재생을 확인한 뒤 Storage 화면에서 정리하고 Free로 전환할 경우 남은 용량을 1GB 이하로 맞춥니다.
 
-참석 정보는 자동 삭제되지 않습니다. 고지한 예식 후 30일(2027년 7월 12일)에 관리자가 `rsvps`의 응답과 별도로 내보낸 명단을 삭제하세요. `rsvp_summary`는 원본을 삭제하면 집계도 함께 사라집니다.
+참석 정보와 축하 인사는 자동 삭제되지 않습니다. 고지한 예식 후 30일(2027년 7월 12일)에 관리자가 `rsvps`의 응답과 별도로 내보낸 명단을 삭제하세요. `rsvp_summary`는 원본을 삭제하면 집계도 함께 사라집니다.
