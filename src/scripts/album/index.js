@@ -2,18 +2,21 @@ import { ease, limit, smooth } from './math.js'
 import { inkedPage, branches, words, composition } from './pages.js'
 import { createRenderer } from './dissolve.js'
 import { flat } from './flat.js'
+import { petalDrift } from './petals.js'
 
 const get = (selector) => document.querySelector(selector)
 const root = get('#top'), prologue = get('#prologue')
 const menu = get('#menu'), intro = get('#intro'), ink = get('#ink')
+const petals = get('#petals')
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 const inStory = () => root.dataset.view === 'story'
 
 // The handwritten introduction dissolves directly into the sea. The three
 // illustrated scenes keep their full reading time after each transition.
-const blank = 1200, writing = 3300
-const holds = [blank + writing + 650, 4100, 4900, 4300]
-const turns = [1750, 1500, 1500, 3000]
+const leadIn = 1200, writing = 3300
+const holds = [leadIn + writing + 650, 4100, 4900, 4300]
+const turns = [petals ? 2650 : 1750, 1500, 1500, 3000]
+let drawPetals
 let stage = get('#stage'), renderer, images, hall, leaves, prints = []
 let width, height, cw, ch, sheet
 let page = 0, elapsed = 0
@@ -63,10 +66,18 @@ function showHall() {
   prints = []
   renderer = images = leaves = null
 }
+function closeIntro() {
+  intro.hidden = true
+  drawPetals = null
+  if (petals && !petals.hidden) {
+    petals.hidden = true
+    petals.width = petals.height = 1
+  }
+}
 function enterInvitation() {
   cancelAnimationFrame(frame)
   storyEvents.abort()
-  intro.hidden = true
+  closeIntro()
   root.dataset.view = 'invitation'
   showPage(4)
   history.scrollRestoration = 'auto'
@@ -75,18 +86,26 @@ function enterInvitation() {
 }
 function lettering(t) {
   // A swipe during handwriting fades the existing strokes in place.
-  if (!t) intro.style.setProperty('--written', limit((elapsed - blank) / writing))
-  const fade = ease(t, 0, 0.48)
+  if (!t) intro.style.setProperty('--written', limit((elapsed - leadIn) / writing))
+  const fade = petals ? ease(t, 0.06, 0.37) : ease(t, 0, 0.48)
   ink.style.opacity = 1 - fade
   ink.style.transform = `translate(-50%,-50%) translateY(${-12 * fade}px)`
-  intro.style.setProperty('--reveal', (1 - smooth(t)) * 100 + '%')
+  const wash = petals ? ease(t, 0.04, 0.84) : smooth(t)
+  intro.style.setProperty('--reveal', (1 - wash) * 100 + '%')
+  if (petals && !drawPetals && (elapsed >= leadIn + writing || t)) {
+    drawPetals = petalDrift(petals)
+  }
+  if (drawPetals && t) {
+    if (!intro.classList.contains('washing')) intro.classList.add('washing')
+    drawPetals(t, cw, ch)
+  }
 }
 function draw(force = false) {
   if (!inStory()) return
   const t = limit((elapsed - holds[page]) / turns[page])
   const phase = page === 0 ? 0 : page === 3 ? drift(t) : smooth(t)
   if (page === 0) lettering(t)
-  else intro.hidden = true
+  else if (!intro.hidden) closeIntro()
   showPage(Math.min(3, page + Math.round(phase)))
   if (force || phase || ((page || t) && clock - lastDraw > 60)) {
     renderer.render(Math.max(1, page), phase, clock / 1000)
@@ -114,7 +133,7 @@ function tick() {
   previous = now
   clock += delta
   // A slow first paint on mobile must not consume the entire handwriting sequence.
-  elapsed += page === 0 && elapsed < holds[0] ? Math.min(delta, 180) : delta
+  elapsed += page === 0 ? Math.min(delta, 180) : delta
   if (elapsed >= holds[page] + turns[page]) {
     page++
     if (page === 4) return enterInvitation()
@@ -171,8 +190,8 @@ function enableStory() {
   document.addEventListener('visibilitychange', resume, { signal })
   window.addEventListener('pageshow', resume, { signal })
   menu.addEventListener('close', resume, { signal })
-  // Loading the artwork already accounts for part of the initial white pause.
-  elapsed = Math.min(blank, performance.now() - Number(root.dataset.album))
+  // Count the time spent loading the artwork towards the opening pause.
+  elapsed = Math.min(leadIn, performance.now() - Number(root.dataset.album))
   draw()
   resume()
 }
@@ -181,7 +200,7 @@ async function init() {
   // Activate shortcuts before waiting for artwork or GPU setup.
   if (inStory()) {
     // The skip action is available even when the artwork is still downloading.
-    setTimeout(() => { root.dataset.started = '' }, Math.max(0, blank - (performance.now() - Number(root.dataset.album))))
+    setTimeout(() => { root.dataset.started = '' }, Math.max(0, leadIn - (performance.now() - Number(root.dataset.album))))
   }
   motion.addEventListener('change', () => {
     if (motion.matches) enterInvitation()

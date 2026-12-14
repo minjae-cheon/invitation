@@ -60,6 +60,7 @@ const sparks = [[8,28],[14,17],[27,24],[76,23],[88,13],[84,30],[94,51],[12,55],[
   .portrait, .script, .birds, .garland { position:absolute; left:50%; transform:translate(-50%,-50%); }
   .portrait { aspect-ratio:1; }
   .portrait img { display:block; width:100%; height:100%; object-fit:cover; max-width:none; }
+  :global(#intro) .portrait img, :global(#intro) .script { will-change:opacity; }
   .script { z-index:1; width:min(73cqw,56cqh); }
   .flourish { position:absolute; top:141%; left:30%; width:40%; opacity:clamp(0,calc((var(--written,1) - .86)*7),1); }
   /* The wash is restricted to the edges of the sheet and the flowers under the ink. */

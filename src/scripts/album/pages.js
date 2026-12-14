@@ -5,8 +5,7 @@ const date = koreanDate + ' ' + koreanTime
 const place = wedding.venue + ' ' + wedding.hall
 export const words = [
   '우리, 결혼합니다',
-  // Use the captions from the static version for both renderers.
-  ...Array.from(document.querySelectorAll('#story figcaption'), el => el.textContent),
+  ...wedding.story,
   wedding.groom + '와 ' + wedding.bride + '의 결혼식\n' + date + '\n' + place,
 ]
 

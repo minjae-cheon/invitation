@@ -1,13 +1,12 @@
 ---
 import { AudioLines, ChevronDown, ChevronsRight, EighthNote, Images, Menu } from '@lucide/astro'
 import { wedding } from '../data/wedding'
-import WeddingLettering from './WeddingLettering.astro'
 import Story from './Story.astro'
 import PaintedIntro from './PaintedIntro.astro'
-import { draftStory, type Opening } from '../data/openings'
+import type { Opening } from '../data/openings'
 import InvitationMenu from './InvitationMenu.astro'
 interface Props { opening?: Opening }
-const { opening } = Astro.props
+const { opening = 'a' } = Astro.props
 const base = import.meta.env.BASE_URL
 ---
 <header id="top">
@@ -24,14 +23,13 @@ const base = import.meta.env.BASE_URL
       }, 12000)
     })()
   </script>
-  <Story lines={opening ? draftStory : wedding.story} />
+  <Story />
   <div id="prologue">
     <canvas id="stage" aria-hidden="true"></canvas>
-    <div id="intro" aria-hidden="true">
-      {opening
-        ? <PaintedIntro variant={opening} animated />
-        : <div id="ink"><WeddingLettering /></div>}
+    <div id="intro" class:list={[{ bloom: opening === 'a' }]} aria-hidden="true">
+      <PaintedIntro variant={opening} animated />
     </div>
+    {opening === 'a' && <canvas id="petals" width="1" height="1" aria-hidden="true" hidden></canvas>}
     <span class="sr-only" id="reading" aria-live="polite"></span>
     <button type="button" id="skip-story" aria-label="스토리 건너뛰고 예식 안내 보기">
       건너뛰기 <ChevronsRight size={15} stroke-width={1.5}/>
@@ -65,19 +63,33 @@ const base = import.meta.env.BASE_URL
   #top[data-album][data-view="story"] ~ :global(main),
   #top[data-album][data-view="story"] ~ :global(footer),
   #top[data-view="story"] #ending,
-  #top[data-view="invitation"] :is(#intro, #skip-story) { display:none; }
+  #top[data-view="invitation"] :is(#intro, #petals, #skip-story) { display:none; }
   #top[data-view="story"] #prologue { touch-action:pinch-zoom; }
   #top[data-view="invitation"] #prologue { background:#101725; pointer-events:none; }
   #top[data-view="story"][data-album]:not([data-started]) #skip-story,
   #top[data-view="story"][data-album]:not([data-started]) + .controls { opacity:0; visibility:hidden; }
   /* The canvas may be replaced on GPU context loss. */
-  #prologue :global(#stage) { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; user-select:none; }
+  #prologue :global(#stage), #petals { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; user-select:none; }
   #intro {
     position:absolute; inset:0; pointer-events:none; background:white; --reveal:100%; --written:0;
+  }
+  #intro:not(.bloom) {
     -webkit-mask:linear-gradient(transparent 38%,#000 61%) 50% var(--reveal)/100% 270% no-repeat;
     mask:linear-gradient(transparent 38%,#000 61%) 50% var(--reveal)/100% 270% no-repeat;
   }
-  #ink { position:absolute; top:50%; left:50%; width:min(67%,420px); transform:translate(-50%,-50%); color:#812e37; }
+  #intro.bloom.washing {
+    /* Move the gradient origin and keep both layers the size of the screen. */
+    --origin:calc(-2 * var(--reveal));
+    --curve:ellipse 480% 300% at var(--origin) var(--origin);
+    --wash:radial-gradient(var(--curve),transparent 46%,#000 67%);
+    -webkit-mask-image:var(--wash);
+    mask-image:var(--wash);
+  }
+  #intro.bloom.washing::after {
+    /* Bleach the portrait to paper just ahead of the incoming shoreline. */
+    content:""; position:absolute; inset:0;
+    background:radial-gradient(var(--curve),#fffcf6 61%,#fffcf6d9 65%,transparent 78%);
+  }
   #skip-story {
     display:flex; align-items:center; gap:3px; position:absolute;
     left:max(14px,env(safe-area-inset-left)); top:max(12px,env(safe-area-inset-top));

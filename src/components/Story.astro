@@ -3,8 +3,6 @@ import { wedding, koreanDate, koreanTime, start } from '../data/wedding'
 import { portraitUrl } from '../lib/portrait'
 import WeddingLettering from './WeddingLettering.astro'
 
-interface Props { lines?: readonly string[] }
-const { lines = wedding.story } = Astro.props
 const prints = wedding.album.map(({ src, alt }) => ({ src: portraitUrl(src), alt }))
 const spreads = [[0], [1, 2], [3]]
 ---
@@ -17,7 +15,7 @@ const spreads = [[0], [1, 2], [3]]
         <div class="photos">
           {ids.map(id => <img {...prints[id]} width="623" height="623" fetchpriority={id === 0 ? 'high' : 'auto'} />)}
         </div>
-        <figcaption>{lines[i]}</figcaption>
+        <figcaption>{wedding.story[i]}</figcaption>
       </figure>
     ))}
   </section>

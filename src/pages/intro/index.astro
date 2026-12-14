@@ -2,7 +2,8 @@
 import { ArrowUpRight, RotateCcw } from '@lucide/astro'
 import Layout from '../../layouts/Layout.astro'
 import PaintedIntro from '../../components/PaintedIntro.astro'
-import { openings, draftStory } from '../../data/openings'
+import { openings } from '../../data/openings'
+import { wedding } from '../../data/wedding'
 const base = import.meta.env.BASE_URL
 ---
 <Layout title="청첩장의 첫 장면">
@@ -31,7 +32,7 @@ const base = import.meta.env.BASE_URL
       ))}
     </section>
     <section class="verses" aria-label="이어지는 이야기">
-      {draftStory.map(line => <p>{line}</p>)}
+      {wedding.story.map(line => <p>{line}</p>)}
       <img src={base + 'flower.svg'} alt="" width="19" height="19" />
     </section>
   </main>

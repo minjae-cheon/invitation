@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync, statSync } from 'node:fs'
 import { wedding } from '../src/data/wedding.ts'
-import { openings, draftStory } from '../src/data/openings.ts'
+import { openings } from '../src/data/openings.ts'
 
 const site = new URL('https://minjae-cheon.github.io/invitation/')
 const dist = new URL('../dist/', import.meta.url)
@@ -55,7 +55,9 @@ const manifest = opening.match(/\sdata-prints="([^"]+)"/)?.[1]
 assert(manifest, 'Missing opening album')
 const prints = JSON.parse(manifest.replaceAll('&quot;', '"').replaceAll('&amp;', '&'))
 assert(Array.isArray(prints) && prints.length === 4, 'Three story scenes need four illustrations')
-assert.doesNotMatch(opening, /class="front"|wedding-look\.webp/, 'Redundant opening cover')
+assert.doesNotMatch(opening, /class="front"/, 'Redundant opening cover')
+assert.match(opening, /id="intro".*?data-variant="a".*?<img\b[^>]*wedding-look\.webp.*?id="ink".*?<canvas\b[^>]*id="petals"/s, 'Missing watercolor, lettering or petals')
+const captions = html => [...html.matchAll(/<figcaption\b[^>]*>(.*?)<\/figcaption>/gs)].map(m => m[1])
 const comparison = checkPage('intro/')
 for (const { id } of openings) {
   const route = 'intro/' + id + '/'
@@ -64,7 +66,8 @@ for (const { id } of openings) {
   assert(preview.includes(`data-variant="${id}"`), 'Wrong opening: ' + id)
   assert.match(preview, /id="intro".*?<img\b[^>]*wedding-look\.webp.*?id="ink"/s)
   assert.match(preview, /id="hall".*?<h1\b.*?<time\b/s)
-  assert.deepEqual([...preview.matchAll(/<figcaption\b[^>]*>(.*?)<\/figcaption>/gs)].map(m => m[1]), draftStory)
+  assert.equal(preview.includes('id="petals"'), id === 'a')
+  assert.deepEqual(captions(preview), wedding.story)
 }
 assert.match(opening, /id="hall".*?<h1\b.*?<time\b/s, 'The hall should introduce the names and date')
 for (const { src, alt } of prints) {
@@ -74,7 +77,7 @@ for (const { src, alt } of prints) {
 const story = opening.match(/<section\b[^>]*id="story"[^>]*>(.*?)<\/section>/s)?.[1] ?? ''
 assert.deepEqual([...story.matchAll(/<figure\b[^>]*>(.*?)<\/figure>/gs)].map(([, fig]) =>
   (fig.match(/<img\b/g) ?? []).length), [1, 2, 1], 'Expected the sea, cafe pair and flower path')
-assert.equal((story.match(/<figcaption\b/g) ?? []).length, 3, 'Expected three illustrated spreads')
+assert.deepEqual(captions(story), wedding.story, 'Story captions should match the animated album')
 const fallback = [...opening.split('id="hall"')[0].matchAll(/<img\b[^>]*\ssrc="([^"]+)"/g)]
 assert.deepEqual(fallback.map(m => m[1]), prints.map(p => p.src), 'Static story differs from the album')
 assert.match(opening, /id="story".*?id="hall".*?<img\b[^>]*\ssrc="[^"]+"/s, 'Missing hall after the story')

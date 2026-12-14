@@ -10,9 +10,9 @@ export const wedding = {
   venueLink: '',
   directions: [] as { label: string; note: string }[],
   story: [
-    '처음엔 함께 보고 싶은\n풍경이 참 많았습니다.',
-    '어느새 그 풍경보다\n옆에서 웃는 얼굴이 더 좋았습니다.',
-    '이제는 그 사람과 나란히\n한평생을 걷기로 했습니다.',
+    '처음엔 둘이 해 보고 싶은 일이\n참 많았습니다.',
+    '언제부턴가 별일 없는 하루도\n둘이어서 좋았습니다.',
+    '그래서 이 사람과 나란히\n평생을 걸으려 합니다.',
   ],
   // The bride is framed closer in the cafe watercolor.
   cafeBrideScale: 0.84,
