@@ -2,7 +2,16 @@
 import { ChevronDown, Copy } from '@lucide/astro'
 import { wedding } from '../data/wedding'
 
-const accounts = wedding.accounts.filter(a => a.bank.trim() && a.holder.trim() && a.number.trim())
+// Keep the sample rows out of the live account data and the copy handler.
+const preview = wedding.accounts.length === 0
+const samples = ['신랑', '신부'].flatMap((side, index) => [
+  { label: side + ' 측', holder: side, bank: '유월은행', number: '06XX-12-000' + (index + 1) },
+  { label: side + ' 측', holder: side + ' 아버지', bank: '나뭇잎은행', number: '11XX-20-000' + (index + 1) },
+  { label: side + ' 측', holder: side + ' 어머니', bank: '꽃길은행', number: '27XX-06-000' + (index + 1) },
+])
+const accounts = preview
+  ? samples
+  : wedding.accounts.filter(a => a.bank.trim() && a.holder.trim() && a.number.trim())
 const groups = Map.groupBy(accounts, a => a.label.trim() || '계좌 안내')
 ---
 <section id="accounts" class="section" aria-labelledby="accounts-title">
@@ -16,17 +25,35 @@ const groups = Map.groupBy(accounts, a => a.label.trim() || '계좌 안내')
   <p class="section-desc" data-reveal>저희의 시작을 축복해 주시는<br />따뜻한 마음에 감사드립니다.</p>
   {groups.size ? (
     <div class="accounts">
+      {preview && (
+        <p class="preview" id="accounts-preview">예시 계좌 · 복사와 송금은 할 수 없어요.</p>
+      )}
       {Array.from(groups, ([label, entries]) => (
         <details>
-          <summary>{label}<ChevronDown size={18} stroke-width={1.4} aria-hidden="true" /></summary>
-          {entries.map(({ bank, number, holder }) => (
-            <div class="account">
-              <p>{bank} · {holder}<span>{number}</span></p>
-              <button type="button" data-copy={number.trim()} aria-label={holder + ' 계좌번호 복사'}>
-                <Copy size={15} stroke-width={1.5} aria-hidden="true" />복사
-              </button>
-            </div>
-          ))}
+          <summary aria-describedby={preview ? 'accounts-preview' : undefined}>
+            <svg class="sprig" width="20" height="24" viewBox="0 0 20 24" aria-hidden="true">
+              <path d="M4 20Q10 15 13 6" fill="none" stroke="currentColor" stroke-linecap="round"/>
+              <path d="M7 17Q1 15 3 8Q8 10 7 17M9 14Q13 8 18 11Q15 16 9 14M11 10Q10 4 16 2Q17 8 11 10" fill="currentColor"/>
+            </svg>
+            {label}
+            <ChevronDown class="chevron" size={18} stroke-width={1.4} aria-hidden="true" />
+          </summary>
+          <ul>
+            {entries.map(({ bank, number, holder }) => (
+              <li class="account">
+                <p>{holder} <span class="bank">{bank}</span><span class="number">{number}</span></p>
+                <button
+                  type="button"
+                  disabled={preview}
+                  data-copy={preview ? undefined : number.trim()}
+                  aria-label={holder + ' 계좌번호 복사'}
+                  aria-describedby={preview ? 'accounts-preview' : undefined}
+                >
+                  <Copy size={15} stroke-width={1.5} aria-hidden="true" />복사
+                </button>
+              </li>
+            ))}
+          </ul>
         </details>
       ))}
     </div>
@@ -39,13 +66,23 @@ const groups = Map.groupBy(accounts, a => a.label.trim() || '계좌 안내')
   .inquiry { position: relative; padding-top: 25px; color: #626656; font: 400 .92rem/1.85 var(--sans); }
   .inquiry::before { content: ''; width: 42px; border-top: 1px solid #cfbea2; position: absolute; top: 0; left: calc(50% - 21px); }
   .accounts { margin: auto; max-width: 440px; text-align: left; color: var(--ink); }
+  .preview { margin: 0 auto 18px; text-align: center; font-size: 13px; color: #8b5140; }
   details { border-block-start: 1px solid var(--rule); }
   details:last-child { border-block-end: 1px solid var(--rule); }
-  summary, .account { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 10px; }
+  summary, .account { display: flex; align-items: center; gap: 10px; padding: 17px clamp(4px, 2.5vw, 15px); }
   summary { color: var(--green); font: 400 18px/1.5 var(--serif); list-style: none; }
   summary::-webkit-details-marker { display: none; }
-  details[open] summary :global(svg) { transform: rotate(180deg); }
-  .account { padding-top: 4px; color: #626656; font-size: 14px; }
-  .account span { display: block; font-size: 16px; color: var(--ink); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .sprig { color: #8f9c77; }
+  details:nth-of-type(even) .sprig { color: #c8866a; transform: scaleX(-1); }
+  summary :global(.chevron) { margin-left: auto; }
+  details[open] summary :global(.chevron) { transform: rotate(180deg); }
+  ul { padding-bottom: 8px; }
+  .account { justify-content: space-between; padding-block: 13px; font-size: 14px; }
+  .account:first-child { padding-top: 2px; }
+  .account + .account { border-top: 1px dashed var(--rule); }
+  .account p { min-width: 0; }
+  .bank { display: inline-block; margin-left: 5px; font-size: 13px; color: #666955; }
+  .number { display: block; font-size: 16px; font-variant-numeric: tabular-nums; letter-spacing: .025em; }
   .account button { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; padding: 10px 13px; min-height: 44px; border-radius: 6px; background: #edf0e6; color: var(--green); }
+  .account button:disabled { color: #736f63; background: #f4f1e9; }
 </style>

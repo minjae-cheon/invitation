@@ -14,18 +14,13 @@ export const wedding = {
     '어느새 그 풍경보다\n옆에서 웃는 얼굴이 더 좋았습니다.',
     '이제는 그 사람과 나란히\n한평생을 걷기로 했습니다.',
   ],
-  // The opening uses the first five prints. The rest are in its photo viewer.
+  // Watercolor artwork for the opening only.
   album: [
     { src: 'wedding-look.webp', alt: '꽃 사이에서 서로 마주 보고 웃는 민재와 민지' },
     { src: 'seaside.webp', alt: '바위 위에 나란히 앉아 바다를 바라보는 두 사람' },
     { src: 'cafe-groom.webp', alt: '카페에서 마주 본 민재' },
     { src: 'cafe-bride.webp', alt: '카페에서 마주 본 민지' },
     { src: 'road.webp', alt: '꽃이 핀 길을 손잡고 나란히 걷는 두 사람' },
-    { src: 'wedding.webp', alt: '푸른 바다 앞에서 머리를 맞댄 두 사람' },
-    { src: 'starlight.webp', alt: '별빛 아래의 두 사람' },
-    { src: 'together.webp', alt: '어깨를 나란히 하고 찍은 사진' },
-    { src: 'city-lights.webp', alt: '야경을 보던 밤' },
-    { src: 'candle.webp', alt: '둘이서 촛불을 켜고' },
   ],
   greeting: [
     '햇살이 길어지고 잎이 짙어지는 6월,\n저희 두 사람이 부부가 됩니다.',
@@ -34,17 +29,14 @@ export const wedding = {
   ],
   contacts: [] as { label: string; phone: string }[],
   accounts: [] as { label: string; bank: string; holder: string; number: string }[],
+  // Replace these samples independently of the illustrated story.
   gallery: [
-    { src: 'wedding.webp', alt: '푸른 바다 앞에서 머리를 맞대고 미소 짓는 신랑 민재와 신부 민지' },
-    { src: 'seaside.webp', alt: '바위 위에 나란히 앉아 푸른 바다를 바라보는 두 사람' },
-    { src: 'together.webp', alt: '줄무늬 티셔츠를 입은 민지와 머리를 맞댄 민재의 셀카' },
-    { src: 'cafe-bride.webp', alt: '카페에서 한 손으로 볼을 괴고 옆을 보며 미소 짓는 민지' },
-    { src: 'lanterns.webp', alt: '파란 물방울 조명 아래에서 웃는 두 사람' },
-    { src: 'pink-lights.webp', alt: '분홍빛 전시장에서 브이를 그리며 찍은 셀카' },
-    { src: 'window.webp', alt: '커피를 들고 크리스마스 장식이 놓인 쇼윈도를 구경하는 모습' },
-    { src: 'tree.webp', alt: '크리스마스트리 앞에서 동그란 안경을 쓰고 웃는 민지' },
-    { src: 'starlight.webp', alt: '도서관에 걸린 별 조명을 함께 올려다보는 두 사람' },
-    { src: 'wedding-look.webp', alt: '꽃 사이에서 서로를 바라보며 웃는 턱시도 차림의 민재와 드레스를 입은 민지' },
+    { src: 'snaps/sample-01.webp', alt: '햇살이 비치는 아치형 문 앞에 나란히 선 두 사람' },
+    { src: 'snaps/sample-02.webp', alt: '아이보리색 천 위에 놓인 하얀 부케' },
+    { src: 'snaps/sample-03.webp', alt: '긴 베일을 날리며 정원을 걷는 신부' },
+    { src: 'snaps/sample-04.webp', alt: '나무 그늘에서 서로 맞잡은 두 손과 부케' },
+    { src: 'snaps/sample-05.webp', alt: '창가에서 베일을 쓴 신부의 뒷모습을 담은 흑백 사진' },
+    { src: 'snaps/sample-06.webp', alt: '나뭇잎 사이로 해가 비치는 산책길을 함께 걷는 두 사람' },
   ],
 }
 

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync, statSync } from 'node:fs'
+import { wedding } from '../src/data/wedding.ts'
 
 const site = new URL('https://minjae-cheon.github.io/invitation/')
 const dist = new URL('../dist/', import.meta.url)
@@ -48,11 +49,11 @@ assert.match(musicButton, /aria-label="배경음악 듣기"/)
 assert.match(musicButton, /data-state="off"/)
 assert.doesNotMatch(home, /id="enter-(music|quiet)"|음악과 함께 열기|조용히 열기/, 'Unexpected music choice on the cover')
 const opening = home.match(/<header[^>]*id="top"[^>]*>(.*?)<\/header>/s)?.[1] ?? ''
-// The viewer also loads photos that have no <img> in the static story.
+// The canvas and the fallback must use exactly the same introductory illustrations.
 const manifest = opening.match(/\sdata-prints="([^"]+)"/)?.[1]
 assert(manifest, 'Missing opening album')
 const prints = JSON.parse(manifest.replaceAll('&quot;', '"').replaceAll('&amp;', '&'))
-assert(Array.isArray(prints) && prints.length >= 5, 'The cover and three spreads need five photos')
+assert(Array.isArray(prints) && prints.length === 5, 'The cover and three spreads need five illustrations')
 for (const { src, alt } of prints) {
   assert(src.startsWith(site.pathname + 'images/') && alt.trim(), 'Invalid album image or missing description')
   checkResource(src, site)
@@ -60,13 +61,15 @@ for (const { src, alt } of prints) {
 const story = opening.match(/<section\b[^>]*id="story"[^>]*>(.*?)<\/section>/s)?.[1] ?? ''
 assert.equal((story.match(/<figcaption\b/g) ?? []).length, 3, 'Expected three illustrated spreads')
 const fallback = [...opening.split('id="hall"')[0].matchAll(/<img\b[^>]*\ssrc="([^"]+)"/g)]
-assert.deepEqual(fallback.map(m => m[1]), prints.slice(0, 5).map(p => p.src), 'Static story differs from the album')
-assert.match(opening, /id="story".*?id="hall".*?images\/laonzena\.webp/s, 'Missing hall after the story')
+assert.deepEqual(fallback.map(m => m[1]), prints.map(p => p.src), 'Static story differs from the album')
+assert.match(opening, /id="story".*?id="hall".*?<img\b[^>]*\ssrc="[^"]+"/s, 'Missing hall after the story')
+assert.match(opening, /id="prologue"/, 'Missing separate story screen')
 assert.match(opening, /<canvas\b[^>]*id="stage"/, 'Missing animated album')
-for (const id of ['album-gallery', 'back', 'next', 'again', 'pick']) {
+for (const id of ['back', 'next']) {
   assert(opening.includes(`id="${id}"`), `Missing album control: ${id}`)
 }
-assert.match(opening, /<input\b(?=[^>]*id="photos")(?=[^>]*type="file")(?=[^>]*accept="image\/\*")/, 'Missing local album preview input')
+assert.doesNotMatch(opening, /id="(?:again|pick|photos)"|<dialog\b|<input\b[^>]*type="file"/, 'Unexpected preview controls')
+assert.match(opening, /<a\b(?=[^>]*id="album-gallery")(?=[^>]*href="#gallery")/, 'Missing direct link to gallery')
 assert.match(opening, /<a\b(?=[^>]*id="details")(?=[^>]*href="#invitation")/, 'Missing link from the hall to the invitation')
 assert.match(home, /<\/header>.*?<main\b[^>]*>\s*<section\b[^>]*id="invitation"/s, 'Invitation should follow the album')
 const musicTitle = musicButton.match(/title="([^"]+)"/)?.[1]
@@ -81,14 +84,40 @@ for (const page of [home, snap]) {
   assert(!page.includes('images/hands.webp'), 'Old wedding band illustration still present')
 }
 assert(home.includes('href="/invitation/snap/"'), 'Missing guest snap link')
-assert(snap.includes('href="/invitation/"') && snap.includes('id="snap-files"'), 'Incomplete guest snap page')
-for (const id of ['story', 'hall', 'invitation', 'gallery', 'calendar', 'location', 'rsvp', 'accounts']) {
-  assert(home.includes(`href="#${id}"`) && home.includes(`id="${id}"`), `Missing menu link or section: ${id}`)
-}
+assert(snap.includes('href="/invitation/#hall"') && snap.includes('id="snap-files"'), 'Incomplete guest snap page')
+const sections = ['invitation', 'calendar', 'location', 'gallery', 'rsvp', 'accounts', 'snap']
+const main = home.match(/<main\b[^>]*>(.*?)<\/main>/s)?.[1] ?? ''
+const sectionIds = [...main.matchAll(/<section\b[^>]*\sid="([^"]+)"/g)].map(m => m[1])
+assert.deepEqual(sectionIds.filter(id => sections.includes(id)), sections, 'Missing or misplaced invitation section')
+const menu = home.match(/<dialog\b[^>]*id="menu"[^>]*>(.*?)<\/dialog>/s)?.[1] ?? ''
+const links = [...menu.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)].map(m => m[1])
+const destinations = sections.map(id => id === 'snap' ? site.pathname + 'snap/' : '#' + id)
+assert.deepEqual(links, destinations, 'Menu should follow the invitation sections')
 assert.match(home, /aria-label="우리, 결혼합니다"/, 'Missing handwritten opening')
 assert(home.includes('마음 전하실 곳'), 'Missing gift information')
-const gallery = home.match(/<section[^>]*id="gallery"[^>]*>(.*?)<\/section>/s)?.[1]
-assert.match(gallery ?? '', /<img\s[^>]*src="[^"]+"/, 'Empty gallery')
+const accounts = main.match(/<section\b[^>]*id="accounts"[^>]*>(.*?)<\/section>/s)?.[1] ?? ''
+if (!wedding.accounts.length) {
+  assert.match(accounts, /id="accounts-preview"/, 'Sample accounts need a visible notice')
+  assert.doesNotMatch(accounts, /\sdata-copy\b/, 'Sample accounts must not be copied')
+  const buttons = accounts.match(/<button\b[^>]*>/g) ?? []
+  assert(buttons.length > 0 && buttons.every(button => /\sdisabled\b/.test(button)), 'Disable all sample account buttons')
+} else {
+  assert.doesNotMatch(accounts, /id="accounts-preview"/, 'Remove samples when real accounts are supplied')
+}
+
+// Validate the configured photos, so replacing samples does not require editing this test.
+const gallery = main.match(/<section\b[^>]*id="gallery"[^>]*>(.*?)<\/section>/s)?.[1] ?? ''
+const lightbox = gallery.match(/<dialog\b[^>]*id="lightbox"[^>]*>(.*?)<\/dialog>/s)?.[1]
+assert(lightbox, 'Missing gallery lightbox')
+const imageTags = fragment => [...fragment.matchAll(/<img\b[^>]*\ssrc="([^"]+)"[^>]*>/g)]
+const photos = imageTags(gallery.split('<dialog')[0])
+assert(photos.length > 0 && photos.every(([tag]) => /\salt="[^"]+"/.test(tag)), 'Missing photos or descriptions')
+const paths = wedding.gallery.map(p => new URL('images/' + p.src, site).pathname)
+assert.deepEqual(photos.map(m => new URL(m[1], site).pathname), paths, 'Gallery differs from the configured snapshots')
+assert.deepEqual(imageTags(lightbox).map(m => m[1]), photos.map(m => m[1]), 'Incorrect lightbox thumbnails')
+if (wedding.gallery.every(p => p.src.startsWith('snaps/sample-'))) {
+  assert.match(gallery, /예시/, 'Missing sample gallery notice')
+}
 
 assert(home.includes('href="/invitation/wedding.ics"'), 'Missing calendar link')
 const calendar = read('wedding.ics')
@@ -99,4 +128,4 @@ assert.match(calendar, /^BEGIN:VCALENDAR.*BEGIN:VEVENT.*END:VEVENT.*END:VCALENDA
 assert(calendar.includes('DTSTART:' + start), 'Calendar start differs from the invitation')
 assert.match(read('snap-qr.svg'), /<svg\b[^>]*viewBox=.*<path\b[^>]* d="[^"]+".*<\/svg>/s, 'Invalid QR SVG')
 
-console.log(`Verified both pages, ${prints.length} album photos, ${checked.size} local resources, music, calendar and QR SVG.`)
+console.log(`Verified both pages, ${prints.length} illustrations, ${photos.length} gallery photos, ${checked.size} local resources, music, calendar and QR SVG.`)

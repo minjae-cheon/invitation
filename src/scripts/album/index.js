@@ -5,6 +5,7 @@ import { flat } from './flat.js'
 
 const get = (selector) => document.querySelector(selector)
 const root = get('#top'),
+  prologue = get('#prologue'),
   desk = get('#desk'),
   space = get('#space')
 const controls = get('.controls'),
@@ -14,10 +15,9 @@ const gallery = get('#album-gallery'),
   intro = get('#intro'),
   ink = get('#ink')
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
-const defaults = JSON.parse(get('.prints').dataset.prints)
+const inStory = () => root.dataset.view === 'story'
 const tones = ['#812e37', '#234963', '#812e37', '#425940', '#fff9e6']
-let photos = defaults,
-  images,
+let images,
   leaves,
   hall,
   prints = [],
@@ -33,21 +33,30 @@ let progress = 0,
   prevTime,
   raf = 0,
   journey = null,
-  drag = null,
-  held = false
+  drag = null
 let resized,
   idle,
   lastMove = 0,
   skipped = false,
   ready = false
-const position = () => limit(scrollY / travel) * 4
-const onBook = () => scrollY < travel + desk.clientHeight
+function position() {
+  if (!inStory()) return 4
+  const page = limit(prologue.scrollTop / travel) * 4
+  // scrollTo rounds to device pixels, including on fractional viewport sizes.
+  return Math.abs(page - Math.round(page)) * travel <= 4 ? Math.round(page) : page
+}
+const onBook = () => inStory() || scrollY < desk.clientHeight
+const pinned = () => inStory() || scrollY <= 2
 const modalOpen = () => !!get('dialog[open]')
 
 function layout() {
   const w = space.clientWidth,
     h = space.clientHeight
-  travel = Math.max(1, root.offsetHeight - desk.offsetHeight)
+  if (inStory()) {
+    const previous = travel
+    travel = Math.max(1, prologue.scrollHeight - prologue.clientHeight)
+    if (ready && previous !== travel) moveTo(progress)
+  }
   controls.style.setProperty('--right', (innerWidth - w) * 0.5 + w * 0.03 + 'px')
   controls.style.setProperty(
     '--top',
@@ -110,10 +119,9 @@ function scene(now) {
     intro.style.setProperty('--reveal', (1 - reveal) * 100 + '%')
     intro.style.opacity = 1 - ease(reveal, 0.8, 1)
   }
-  const visible = (1 - ease(Math.sin(t * Math.PI), 0.05, 0.68)) * ease(ms, 3190, 3650)
-  const pinned = scrollY <= travel + 2
-  controls.classList.toggle('on-book', pinned)
-  opacity(controls, pinned ? visible : 1)
+  const visible = journey ? 0 : (1 - ease(Math.sin(t * Math.PI), 0.05, 0.68)) * ease(ms, 3190, 3650)
+  controls.classList.toggle('on-book', pinned())
+  opacity(controls, pinned() ? visible : 1)
   opacity(gallery, visible)
   opacity(turns, page === 4 ? 0 : visible)
   opacity(ending, page === 4 ? visible : 0)
@@ -138,195 +146,157 @@ function drift(k) {
 function wake() {
   if (ready && !raf && !document.hidden && !modalOpen()) raf = requestAnimationFrame(tick)
 }
+// Native scrolling and button turns share one position. Interruptions always
+// start at the visible page, even halfway through the long dissolve.
+function moveTo(page) {
+  prologue.scrollTo({ top: (page * travel) / 4, behavior: 'instant' })
+}
+// Reuse the final canvas as the first screen of the invitation. Removing the
+// prologue's scroll track never shifts the document or restarts the music.
+function enterInvitation() {
+  interrupt()
+  drag = null
+  skipped = true
+  root.dataset.view = 'invitation'
+  history.scrollRestoration = 'auto'
+  history.replaceState({ ...history.state, invitation: true }, '')
+  wake()
+}
 function tick(now) {
   raf = 0
   if (document.hidden || modalOpen()) return
-  const elapsed = now - prevTime
-  const target = held ? drag.target : position()
-  if (!onBook()) {
-    progress = 4
-    journey = null
-    controls.classList.remove('on-book')
-    opacity(controls, 1)
-    return
-  }
   if (journey) {
-    const { dest, from, start, duration, finale } = journey,
-      k = limit((now - start) / duration)
-    progress = lerp(from, dest, finale ? drift(k) : smooth(k))
+    const { dest, from, start, duration, finale } = journey
+    const k = limit((now - start) / duration)
+    moveTo(lerp(from, dest, finale ? drift(k) : smooth(k)))
     if (k >= 1) journey = null
-  } else {
-    const staticPage = target === progress && now - startTime > 3700
-    if (staticPage && !motion.matches && elapsed < 49 && now - lastMove < 12000) {
-      wake()
-      return
-    }
-    const step = Math.max(0, Math.min(elapsed, 120)),
-      delta = target - progress
-    const inFinale = delta >= 0 ? progress >= 3 : progress > 3
-    const speed = held
-      ? step / (inFinale ? 1450 : 355)
-      : (step / (inFinale ? 1580 : 715)) * Math.max(1, Math.abs(delta) * 1.5)
-    const distance = held ? Math.abs(delta) : Math.abs(delta) * (1 - Math.exp(-step / 92))
-    progress += motion.matches ? delta : Math.sign(delta) * Math.min(speed, distance)
-    if (Math.abs(target - progress) < 0.001) progress = target
   }
-  prevTime = now
-  scene(now)
-  if (journey || progress !== target || (!motion.matches && now - lastMove < 12000)) wake()
+  const target = position()
+  if (inStory() && target === 4 && !journey) enterInvitation()
+  const still = progress === target && intro.hidden
+  // Suspend the canvas while the guest is reading the rest of the invitation.
+  if (!onBook() && still && !controls.classList.contains('on-book')) return
+  const movedControls = controls.classList.contains('on-book') !== pinned()
+  if (!still || movedControls || now - prevTime >= 49 || motion.matches) {
+    progress = target
+    prevTime = now
+    scene(now)
+  }
+  if (journey || (onBook() && !motion.matches && now - lastMove < 12000)) wake()
 }
-function goTo(n) {
-  clearTimeout(idle)
-  const dest = Math.max(0, Math.min(4, n))
-  held = false
-  skipped = true
-  const finale = dest > 3 || progress > 3.002
-  const duration = Math.max(220, (finale ? 2200 : 1050) * Math.abs(dest - progress))
-  lastMove = performance.now()
-  journey = motion.matches ? null : { from: progress, dest, duration, finale, start: lastMove }
-  window.scrollTo({ top: (dest * travel) / 4, behavior: 'instant' })
-  wake()
-}
-function replay() {
+function interrupt() {
   clearTimeout(idle)
   journey = null
-  held = false
-  drag = null
-  window.scrollTo({ top: 0, behavior: 'instant' })
-  skipped = false
-  startTime = prevTime = lastMove = performance.now()
-  progress = 0
-  intro.hidden = false
-  // Restart the pen strokes even if replay is requested before the next paint.
-  for (const animation of ink.getAnimations({ subtree: true })) animation.currentTime = 0
-  scene(startTime)
+  touchOrigin = null
+}
+function goTo(n) {
+  if (!inStory()) return
+  interrupt()
+  const dest = Math.max(0, Math.min(4, n))
+  const from = position()
+  const distance = Math.abs(dest - from)
+  skipped = true
+  lastMove = performance.now()
+  if (motion.matches || distance < 0.003) {
+    moveTo(dest)
+  } else {
+    const finale = dest === 4 || from > 3
+    const duration = Math.max(180, (finale ? 2200 : 1050) * Math.min(distance, 1))
+    journey = { from, dest, duration, finale, start: lastMove }
+  }
   wake()
 }
+function step(direction) {
+  goTo((journey?.dest ?? Math.round(position())) + direction)
+}
 
-// The browser cancels pointer events as soon as a vertical drag becomes
-// native scrolling. A quiet interval between scroll events isn't a release.
+// Browsers cancel pointer events when they take over a vertical drag.
+// Wait for both the finger and scroll momentum before choosing a page.
 let touching = false
 let touchOrigin = null
 function settle() {
   clearTimeout(idle)
-  if (touching || held || journey || scrollY <= 0 || scrollY >= travel) return
+  if (touching || drag || journey || prologue.scrollTop <= 0 || prologue.scrollTop >= travel) return
   idle = setTimeout(() => {
-    if (touching || held || drag || modalOpen() || scrollY >= travel || scrollY <= 0) return
+    if (touching || drag || journey || modalOpen() || prologue.scrollTop >= travel || prologue.scrollTop <= 0) return
     const target = position()
     let nearest = Math.round(target)
     if (touchOrigin !== null && nearest === touchOrigin && Math.abs(target - touchOrigin) > 0.17)
       nearest += Math.sign(target - touchOrigin)
     touchOrigin = null
-    if (Math.abs(target - nearest) > 0.003) goTo(nearest)
+    if (target !== nearest) goTo(nearest)
   }, 180)
 }
 function trackTouch(event) {
+  if (!inStory()) return
   touching = event.touches.length > 0
   if (touching) {
-    clearTimeout(idle)
-    touchOrigin = scrollY <= travel && !modalOpen() ? Math.round(position()) : null
+    interrupt()
+    const start = position()
+    if (Number.isInteger(start) && !modalOpen()) touchOrigin = start
   } else {
     settle()
   }
 }
-
-// Only settle the four intervals inside the album. All invitation sections
-// below it keep native scrolling, including the browser's fragment navigation.
 function onScroll() {
-  if (scrollY > 1) skipped = true
+  if (!inStory()) return
+  if (prologue.scrollTop > 1) skipped = true
+  if (prologue.scrollTop <= 0 || prologue.scrollTop >= travel) touchOrigin = null
   lastMove = performance.now()
-  if (journey && Math.abs(position() - journey.dest) > 0.005) journey = null
   wake()
   settle()
 }
-function album(index) {
-  document.dispatchEvent(new CustomEvent('album:open', { detail: { index, images: photos } }))
-}
-function hit(e) {
-  if (!ready || !intro.hidden || Math.abs(progress - Math.round(progress)) > 0.09) return -1
-  const box = stage.getBoundingClientRect()
-  const x = ((e.clientX - box.left) / box.width) * 390,
-    y = ((e.clientY - box.top) / box.height) * paperHeight
-  const rects = prints[Math.round(progress)].hits
-  for (let j = rects.length - 1; j >= 0; j--) {
-    const m = rects[j],
-      c = Math.cos(m.roll),
-      s = Math.sin(m.roll),
-      dx = x - m.x,
-      dy = y - m.y
-    if (Math.abs(c * dx + s * dy) < m.w * 0.5 && Math.abs(-s * dx + c * dy) < m.h * 0.5) return m.id
-  }
-  return -1
-}
-let blockClick = false
 space.addEventListener('pointerdown', (e) => {
-  if (e.target !== stage || !ready || !e.isPrimary) return
-  clearTimeout(idle)
-  drag = {
-    x: e.clientX,
-    y: e.clientY,
-    from: progress,
-    target: progress,
-    was: Math.round(progress),
-    id: e.pointerId,
-  }
-  journey = null
-  blockClick = false
+  if (e.target !== stage || !ready || !e.isPrimary || !inStory()) return
+  interrupt()
+  drag = { x: e.clientX, y: e.clientY, from: position(), id: e.pointerId, held: false }
+  stage.setPointerCapture(e.pointerId)
 })
 space.addEventListener('pointermove', (e) => {
-  if (!drag || e.pointerId !== drag.id) {
-    if (e.pointerType === 'mouse') stage.style.cursor = hit(e) >= 0 ? 'zoom-in' : ''
-    return
-  }
-  const dx = drag.x - e.clientX,
-    dy = drag.y - e.clientY
-  if (!held && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-    held = true
-    stage.setPointerCapture(e.pointerId)
-    blockClick = true
+  if (!drag || e.pointerId !== drag.id) return
+  const dx = drag.x - e.clientX
+  const dy = drag.y - e.clientY
+  if (!drag.held && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+    drag.held = true
     skipped = true
   }
-  if (held) {
-    drag.target = Math.max(0, Math.min(4, drag.from + (dx / width) * 1.1))
-    lastMove = performance.now()
-    wake()
-  }
+  if (drag.held) moveTo(Math.max(0, Math.min(4, drag.from + (dx / width) * 1.1)))
 })
 space.addEventListener('pointerup', (e) => {
   if (!drag || drag.id !== e.pointerId) return
-  const dx = drag.x - e.clientX
-  if (held) goTo(drag.was + (Math.abs(dx) > 0.14 * width ? Math.sign(dx) : 0))
+  const { x, from, held } = drag
   drag = null
-  held = false
+  const dx = x - e.clientX
+  if (held && Math.abs(dx) > 0.14 * width) {
+    goTo(dx > 0 ? Math.floor(from) + 1 : Math.ceil(from) - 1)
+  } else {
+    settle()
+  }
 })
 space.addEventListener('pointercancel', () => {
-  if (held) goTo(Math.round(progress))
-  held = false
   drag = null
+  settle()
 })
 space.addEventListener('click', (e) => {
-  if (!ready || e.target !== stage || blockClick) return
-  if (!intro.hidden) {
-    skipped = true
-    wake()
-    return
-  }
-  const index = hit(e)
-  if (index >= 0) album(index)
+  if (!ready || e.target !== stage || intro.hidden) return
+  skipped = true
+  wake()
 })
-gallery.onclick = () => album(0)
-get('#next').onclick = () => goTo(Math.round(position()) + 1)
-get('#back').onclick = () => goTo(Math.round(position()) - 1)
-get('#again').onclick = replay
+get('#next').onclick = () => step(1)
+get('#back').onclick = () => step(-1)
 window.addEventListener('keydown', (e) => {
-  if (!ready || modalOpen() || scrollY > travel + 1 || e.altKey || e.metaKey || e.ctrlKey) return
+  if (!ready || modalOpen() || !inStory() || e.altKey || e.metaKey || e.ctrlKey) return
   if (e.key === 'Tab' || e.key === 'Escape') {
     skipped = true
     wake()
   }
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+  if (e.key === ' ' && e.target.closest('button, a')) return
+  if (['ArrowLeft', 'ArrowUp', 'PageUp', 'ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) {
     e.preventDefault()
-    goTo(Math.round(position()) + (e.key === 'ArrowRight' ? 1 : -1))
+    step(['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key) || (e.key === ' ' && e.shiftKey) ? -1 : 1)
+  } else if (e.key === 'Home' || e.key === 'End') {
+    e.preventDefault()
+    goTo(e.key === 'Home' ? 0 : 4)
   }
 })
 function loadImage(src) {
@@ -338,55 +308,6 @@ function loadImage(src) {
   })
 }
 
-// Photos selected for the album never leave this tab. Guest uploads are a
-// separate, explicit flow on the snap page.
-let originals
-const notify = (detail) => window.dispatchEvent(new CustomEvent('notice', { detail }))
-get('#pick').onclick = () => get('#photos').click()
-get('#photos').onchange = async (e) => {
-  const files = [...e.target.files].slice(0, defaults.length)
-  e.target.value = ''
-  if (!files.length) return
-  const selected = []
-  get('#pick').disabled = true
-  try {
-    for (const file of files) {
-      let url = URL.createObjectURL(file)
-      try {
-        let img = await loadImage(url)
-        const ratio = 1440 / Math.max(img.naturalWidth, img.naturalHeight)
-        if (ratio < 1) {
-          const c = document.createElement('canvas')
-          c.width = Math.round(img.naturalWidth * ratio)
-          c.height = Math.round(img.naturalHeight * ratio)
-          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
-          const blob = await new Promise((resolve) => c.toBlob(resolve, 'image/jpeg', 0.93))
-          URL.revokeObjectURL(url)
-          url = URL.createObjectURL(blob)
-          img = await loadImage(url)
-        }
-        selected.push(img)
-      } catch {
-        URL.revokeObjectURL(url)
-      }
-    }
-    if (!selected.length) {
-      notify('사진을 읽지 못했어요. JPG나 PNG로 골라 주세요.')
-      return
-    }
-    for (const { src } of photos) if (src.startsWith('blob:')) URL.revokeObjectURL(src)
-    photos = defaults.map((p, i) =>
-      selected[i] ? { src: selected[i].src, alt: '선택한 사진 ' + (i + 1) } : p,
-    )
-    images = originals.map((img, i) => selected[i] || img)
-    press()
-    replay()
-    notify('사진 ' + selected.length + '장을 이 화면에서만 바꿨어요.')
-  } finally {
-    get('#pick').disabled = false
-  }
-}
-
 async function init() {
   // Load the exact fonts used by the site, including the Korean subsets painted on canvas.
   const fonts = Promise.allSettled([
@@ -396,7 +317,7 @@ async function init() {
   const pictures = [...get('.prints').querySelectorAll('img')]
   const decoded = await Promise.all(pictures.map((img) => loadImage(img.src)))
   hall = decoded.pop()
-  originals = images = decoded
+  images = decoded
   await fonts
   if (!root.hasAttribute('data-album')) return
   layout()
@@ -420,30 +341,32 @@ async function init() {
     layout()
     wake()
   })
-  window.addEventListener('scroll', onScroll, { passive: true })
+  prologue.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('scroll', () => {
+    if (inStory()) return
+    lastMove = performance.now()
+    wake()
+  }, { passive: true })
   for (const event of ['touchstart', 'touchend', 'touchcancel'])
     window.addEventListener(event, trackTouch, { passive: true })
-  window.addEventListener('hashchange', () => {
-    clearTimeout(idle)
-    journey = null
-    touchOrigin = null
-    progress = position()
-    skipped = true
-    wake()
+  // Expose the destination before native anchor navigation measures it.
+  document.addEventListener('click', (e) => {
+    if (!inStory() || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+    if (e.target.closest('#album-gallery, #menu a')) enterInvitation()
   })
-  window.addEventListener(
-    'wheel',
-    () => {
-      journey = null
-    },
-    { passive: true },
-  )
+  window.addEventListener('hashchange', () => {
+    if (!inStory() || !location.hash) return
+    enterInvitation()
+    document.getElementById(location.hash.slice(1))?.scrollIntoView()
+  })
+  prologue.addEventListener('wheel', interrupt, { passive: true })
   document.addEventListener('visibilitychange', wake)
   document.addEventListener('close', wake, true)
   motion.addEventListener('change', wake)
   prevTime = lastMove = performance.now()
   startTime = Math.max(Number(root.dataset.album), prevTime - 1870)
-  skipped = !!location.hash || scrollY > 1
+  if (!inStory() || location.hash) enterInvitation()
+  else skipped = prologue.scrollTop > 1
   progress = position()
   scene(prevTime)
   ready = true

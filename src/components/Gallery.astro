@@ -1,37 +1,37 @@
 ---
-import { ChevronDown, ChevronLeft, ChevronRight, X } from '@lucide/astro'
+import { ChevronLeft, ChevronRight, X } from '@lucide/astro'
 import { wedding } from '../data/wedding'
 import { portraitUrl } from '../lib/portrait'
 
-const { gallery } = wedding
-const previewCount = 10
+const samples = wedding.gallery.length > 0 && wedding.gallery.every(({ src }) => src.startsWith('snaps/sample-'))
+const photos = wedding.gallery.map(({ src, alt }) => ({ src: portraitUrl(src), alt }))
 ---
 
 <section class="section" id="gallery" aria-labelledby="gallery-title">
-  <p class="eyebrow" lang="en">Gallery</p>
-  <h2 data-reveal class="section-title" id="gallery-title">우리의 순간</h2>
+  <p class="eyebrow" lang="en">Wedding Gallery</p>
+  <h2 data-reveal class="section-title" id="gallery-title">웨딩 스냅</h2>
   <div class="moments" id="moments">
-    {gallery.map(({ src, alt }, i) => (
-      <button type="button" aria-label={alt + ' 크게 보기'} aria-haspopup="dialog" hidden={i >= previewCount}>
-        <img src={portraitUrl(src)} alt={alt} width="623" height="623" loading="lazy" decoding="async" />
+    {photos.map(({ src, alt }) => (
+      <button type="button" aria-label={alt + ' 크게 보기'} aria-haspopup="dialog" aria-controls="lightbox">
+        <img src={src} alt={alt} loading="lazy" decoding="async" />
       </button>
     ))}
   </div>
-  {gallery.length > previewCount && (
-    <button type="button" class="secondary" id="gallery-toggle" aria-controls="moments" aria-expanded="false">
-      <span>{gallery.length - previewCount}장 더 보기</span>
-      <span>접기</span>
-      <ChevronDown size={17} aria-hidden="true" />
-    </button>
-  )}
-  <dialog id="lightbox" aria-label="우리의 순간 크게 보기">
+  {samples && <p class="sample-note">현재 보이는 사진은 예시입니다.</p>}
+  <dialog id="lightbox" aria-label="웨딩 스냅 크게 보기">
     <button type="button" class="close" aria-label="갤러리 닫기"><X size={26} stroke-width={1.4}/></button>
     <img class="full" alt="" draggable="false" />
-    <div id="strip" role="group" aria-label="사진 선택"></div>
+    <div id="strip" role="group" aria-label="사진 선택" hidden={photos.length < 2}>
+      {photos.map(({ src, alt }, i) => (
+        <button type="button" aria-label={`${i + 1}번째 사진 보기 · ${alt}`} aria-pressed="false">
+          <img src={src} alt="" loading="lazy" decoding="async" />
+        </button>
+      ))}
+    </div>
     <div class="pager">
-      <button type="button" class="prev" aria-label="이전 사진"><ChevronLeft size={25} stroke-width={1.4}/></button>
+      <button type="button" class="prev" aria-label="이전 사진" hidden={photos.length < 2}><ChevronLeft size={25} stroke-width={1.4}/></button>
       <span aria-live="polite" aria-atomic="true"></span>
-      <button type="button" class="next" aria-label="다음 사진"><ChevronRight size={25} stroke-width={1.4}/></button>
+      <button type="button" class="next" aria-label="다음 사진" hidden={photos.length < 2}><ChevronRight size={25} stroke-width={1.4}/></button>
     </div>
   </dialog>
 </section>
@@ -43,60 +43,30 @@ const previewCount = 10
   const previous = viewer.querySelector<HTMLButtonElement>('.prev')!
   const next = viewer.querySelector<HTMLButtonElement>('.next')!
   const thumbnails = document.querySelectorAll<HTMLButtonElement>('#gallery .moments button')
-  const toggle = document.querySelector<HTMLButtonElement>('#gallery-toggle')
-  const extra = document.querySelectorAll<HTMLButtonElement>('#moments button[hidden]')
-  toggle?.addEventListener('click', event => {
-    const expanded = toggle.getAttribute('aria-expanded') === 'true'
-    toggle.setAttribute('aria-expanded', String(!expanded))
-    extra.forEach(button => { button.hidden = expanded })
-    if (expanded) toggle.scrollIntoView({ block: 'nearest', behavior: 'instant' })
-    else if (event.detail === 0) extra[0]?.focus()
-  })
-  type Photo = { src: string; alt: string }
-  type Album = { index: number; images: Photo[] }
-  const moments = Array.from(thumbnails, button => button.querySelector('img')!)
-  let photos: Photo[] = moments
+  const buttons = strip.querySelectorAll('button')
+  const images = Array.from(thumbnails, button => button.querySelector('img')!)
   let current = 0
 
   function show(index: number) {
-    const count = photos.length
+    const count = images.length
     current = (index + count) % count
-    const image = photos[current]
+    const image = images[current]
     full.src = image.src
     full.alt = image.alt
     viewer.querySelector('span')!.textContent = `${current + 1} / ${count}`
-    const buttons = strip.querySelectorAll('button')
     buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(current === i)))
     const active = buttons[current]
-    // Keep scrolling within the strip, even when the dialog was opened from the cover.
+    // Scroll only the strip so closing the dialog preserves the gallery position.
     strip.scrollLeft = active.offsetLeft + (active.offsetWidth - strip.clientWidth) / 2
     if (strip.contains(document.activeElement)) active.focus({ preventScroll: true })
   }
 
-  function openAlbum({ index, images }: Album) {
-    if (!images.length) return
-    photos = images
-    previous.hidden = next.hidden = strip.hidden = photos.length < 2
-    strip.replaceChildren(...photos.map((photo, i) => {
-      const button = document.createElement('button')
-      button.type = 'button'
-      button.setAttribute('aria-label', `${i + 1}번째 사진 보기`)
-      const thumb = new Image()
-      thumb.alt = ''
-      thumb.src = photo.src
-      button.append(thumb)
-      button.onclick = () => show(i)
-      return button
-    }))
-    viewer.showModal()
-    show(index)
-  }
-
   thumbnails.forEach((button, index) => {
-    button.onclick = () => openAlbum({ index, images: moments })
-  })
-  document.addEventListener('album:open', event => {
-    openAlbum((event as CustomEvent<Album>).detail)
+    button.onclick = () => {
+      viewer.showModal()
+      show(index)
+    }
+    buttons[index].onclick = () => show(index)
   })
   previous.onclick = () => show(current - 1)
   next.onclick = () => show(current + 1)
@@ -123,22 +93,17 @@ const previewCount = 10
 </script>
 
 <style>
+  #gallery { padding-inline: clamp(14px, 4.5vw, 42px); }
   .moments {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    max-width: 1040px;
-    margin: 34px auto 0;
-    gap: clamp(9px, 1.3vw, 18px);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-width: 780px;
+    margin: clamp(22px, 4vw, 32px) auto 0;
+    gap: clamp(5px, 1.35vw, 12px);
   }
-  .moments button { cursor: zoom-in; overflow: hidden; border-radius: 3px; }
-  @media (width > 700px) {
-    .moments button:nth-child(4n + 1):nth-last-child(2) { grid-column-start: 2; }
-  }
-  .moments img { width: 100%; aspect-ratio: 1; object-fit: cover; transition: transform .5s; }
-  #gallery-toggle { margin-top: 28px; min-width: 154px; }
-  #gallery-toggle[aria-expanded="false"] span:last-of-type,
-  #gallery-toggle[aria-expanded="true"] span:first-of-type { display: none; }
-  #gallery-toggle[aria-expanded="true"] :global(svg) { transform: rotate(180deg); }
+  .moments button { cursor: zoom-in; aspect-ratio: 1; overflow: hidden; border-radius: 2px; background: #f1eee6; }
+  .moments img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s; }
+  .sample-note { color: #727265; font: 400 13px/1.8 var(--serif); margin-top: 15px; }
   @media (hover: hover) {
     .moments button:hover img { transform: scale(1.04); }
     dialog button:hover { background: #ffffff1a; }
@@ -155,7 +120,7 @@ const previewCount = 10
     max-width: min(96vw, 1050px); max-height: min(65dvh, 100%); min-height: 0;
     object-fit: contain; touch-action: pan-y pinch-zoom; box-shadow: 0 6px 32px #0c0c0952;
   }
-  dialog button:not([hidden]) {
+  .close, .pager button:not([hidden]) {
     display: grid; place-items: center;
     width: 48px; height: 48px; border-radius: 50%; outline-color: var(--paper);
   }
@@ -163,20 +128,18 @@ const previewCount = 10
   .pager { display: flex; gap: clamp(8px, 5vw, 28px); align-items: center; }
   .pager span { width: 72px; font: 500 18px/1 var(--display); white-space: nowrap; }
   #strip {
-    --gap: clamp(2px, .8vw, 6px);
-    position: relative; width: min(96vw, 595px); gap: var(--gap); padding: 4px;
+    --gap: clamp(4px, 1.2vw, 8px);
+    position: relative; width: min(94vw, 440px); gap: var(--gap); padding: 4px;
     margin: 2dvh auto; overflow-x: auto; scrollbar-width: none; overscroll-behavior: contain;
   }
   #strip:not([hidden]) { display: flex; justify-content: safe center; }
-  #strip :global(button) {
-    position: relative; flex: 0 0 calc((100% - 9 * var(--gap)) / 10);
+  #strip button {
+    position: relative; flex: 0 0 calc((100% - 5 * var(--gap)) / 6);
     aspect-ratio: 1; opacity: .62; outline-color: var(--paper);
   }
-  #strip :global(button[aria-pressed="true"]) { opacity: 1; outline: 1px solid #f5ebde; outline-offset: 1px; }
-  #strip :global(img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  @media (max-width: 700px) {
-    .moments { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 25px; }
-  }
+  #strip button[aria-pressed="true"] { opacity: 1; outline: 1px solid #f5ebde; outline-offset: 1px; }
+  #strip button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+  #strip img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   @media (max-height: 550px) {
     dialog { --bottom: max(1dvh, env(safe-area-inset-bottom)); }
     #strip:not([hidden]) { display: none; }

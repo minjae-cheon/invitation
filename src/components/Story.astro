@@ -42,8 +42,9 @@ const spreads = [[1], [2, 3], [4]]
   #hall img { width:min(90%,370px); margin-bottom:20px; }
   :global(#top[data-album]) .prints { position:absolute; inset:0; overflow:clip; pointer-events:none; clip-path:inset(50%); }
   :global(#top[data-album]) #story, :global(#top[data-album]) #hall {
-    position:absolute; top:var(--step); min-height:0; height:1px; padding:0; overflow:hidden;
+    position:absolute; top:0; min-height:0; height:1px; padding:0; overflow:hidden;
   }
-  :global(#top[data-album]) #hall { top:calc(4 * var(--step)); }
+  :global(#top[data-view="invitation"]) #story,
+  :global(#top[data-view="invitation"]) .front { display:none; }
   :global(#top[data-album]) figure { min-height:0; padding:0; }
 </style>

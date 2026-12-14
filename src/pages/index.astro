@@ -13,6 +13,14 @@ const base = import.meta.env.BASE_URL
 const destination = encodeURIComponent(wedding.venue)
 ---
 <Layout>
+  <script slot="head" is:inline>
+    // A new visit via a section link opens the invitation directly.
+    // A reload always starts a new reading, even after a menu jump.
+    if (performance.getEntriesByType('navigation')[0]?.type === 'reload') {
+      history.scrollRestoration = 'manual'
+      history.replaceState(null, '', location.pathname + location.search)
+    }
+  </script>
   <Cover />
   <main>
     <section class="section greeting" id="invitation">
@@ -33,7 +41,6 @@ const destination = encodeURIComponent(wedding.venue)
         </div>
       ))}
     </section>
-    <Gallery />
     <Calendar />
     <section class="section location" id="location">
       <p class="eyebrow" lang="en">Location</p>
@@ -53,6 +60,7 @@ const destination = encodeURIComponent(wedding.venue)
       </div>
       {wedding.directions.map(dir => <dl class="directions"><dt>{dir.label}</dt><dd>{dir.note}</dd></dl>)}
     </section>
+    <Gallery />
     <Responses />
     <Accounts />
     <section class="section snap-link" id="snap">
@@ -66,7 +74,7 @@ const destination = encodeURIComponent(wedding.venue)
     </section>
   </main>
   <footer>
-    <a href="#top" class="go-top" aria-label="맨 위로"><ChevronUp size={24}/></a>
+    <a href="#hall" class="go-top" aria-label="예식 안내 맨 위로"><ChevronUp size={24}/></a>
     <p lang="en">With love</p>
     <span>{names}</span>
     <div class="flex flex-wrap justify-center gap-5 mt-8">
