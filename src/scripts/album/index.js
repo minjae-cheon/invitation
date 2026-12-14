@@ -143,6 +143,11 @@ function enableStory() {
     gesture = { x: e.clientX, y: e.clientY, id: e.pointerId }
     prologue.setPointerCapture(e.pointerId)
   }, { signal })
+  // On a fast swipe Chromium can consume the next tap to stop a fling.
+  // Only claim single-finger turns here. The invitation keeps native scrolling.
+  prologue.addEventListener('touchmove', e => {
+    if (gesture && e.touches.length === 1 && e.cancelable) e.preventDefault()
+  }, { passive: false, signal })
   prologue.addEventListener('pointercancel', () => { gesture = null }, { signal })
   prologue.addEventListener('pointerup', e => {
     if (gesture?.id !== e.pointerId) return
