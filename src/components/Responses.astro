@@ -34,9 +34,15 @@ const groups = [
     </button>
   </header>
   <div class="panel">
-    <p id="response-demo" class="notice" hidden>미리보기에서는 입력한 내용이 전송되지 않아요.</p>
+    <p id="response-demo" class="notice" hidden>미리보기 · 이 탭에만 임시 저장되며 신랑·신부에게 전송되지 않아요.</p>
+    <p id="response-loading" role="status" hidden>응답을 확인하고 있어요.</p>
+    <div id="response-list" hidden>
+      <p class="lead">이 브라우저에서 보낸 응답을 선택하면 수정할 수 있어요.</p>
+      <div id="response-items"></div>
+      <button type="button" class="secondary" data-new>다른 분의 응답 추가하기</button>
+    </div>
 
-    <form id="rsvp-form" hidden>
+    <form id="rsvp-form" method="post" hidden>
       <label>성함<input name="name" type="text" maxlength="30" autocomplete="name" required pattern=".*\S.*" /></label>
       {groups.map(({ name, label, options }) => (
         <fieldset>
@@ -66,6 +72,7 @@ const groups = [
             </div>
           </fieldset>
         </div>
+        <p class="help">이미 다른 분의 참석 인원에 포함됐다면 따로 응답하지 않으셔도 돼요.</p>
       </fieldset>
       <div>
         <div class="message-heading">
@@ -74,18 +81,17 @@ const groups = [
         </div>
         <textarea id="rsvp-message" name="message" rows="2" maxlength="300" aria-describedby="message-help"
           placeholder="두 사람에게 전하고 싶은 한마디"></textarea>
-        <p class="help" id="message-help">최대 300자 · 다른 하객에게는 보이지 않아요.</p>
+        <p class="help" id="message-help">이 브라우저에서 응답과 축하 인사를 다시 볼 수 있어요.</p>
       </div>
-      <div>
-        <label class="consent"><input name="consent" type="checkbox" required />개인정보 수집 및 이용에 동의합니다 (필수)</label>
-        <p class="help">예식 준비를 위해 성함, 신랑·신부 측, 참석 여부와 인원, 식사 여부, 축하 인사(선택)를 수집하고 예식 30일 후 파기합니다. 동의하지 않으면 제출할 수 없습니다.</p>
-      </div>
+      <p class="privacy" id="response-privacy">보내주신 내용은 두 사람이 예식 준비와 축하 인사 확인에만 사용하고 예식 30일 후 삭제할게요.</p>
       <button type="submit" class="primary">참석 여부 보내기</button>
     </form>
 
     <p id="response-error" role="alert"></p>
+    <button type="button" class="back" id="response-back" hidden>응답 목록으로</button>
     <div id="response-done" hidden>
       <p id="response-result"></p>
+      <p class="help" id="response-help"></p>
       <button type="button" class="primary" data-dismiss>확인</button>
     </div>
   </div>
@@ -98,11 +104,14 @@ const groups = [
 <style>
   #rsvp { background: #f2f4e9; }
   .letter { display: block; margin: 0 auto 1.35rem; color: #5a714c; }
-  .notice, .help { color: #6a7163; font: 400 .8rem/1.7 var(--sans); word-break: keep-all; }
-  .notice { background: #f1f2e9; padding: .55rem .65rem; border-radius: .3rem; text-align: center; text-wrap: balance; margin-bottom: .75rem; }
+  .notice, .help, .privacy { color: #6e6259; font: 400 .81rem/1.55 var(--sans); word-break: keep-all; }
+  .notice { background: #f5f1ea; padding: .55rem .65rem; border-radius: .3rem; text-align: center; text-wrap: balance; margin-bottom: .9rem; }
   #response-error:empty, [hidden] { display: none; }
 
   dialog {
+    --paper:#fffdf8;
+    --ink:#372f2b;
+    --green:#59423d;
     background: var(--paper);
     width: min(28.5rem, 94vw);
     max-width: calc(100vw - 24px);
@@ -120,6 +129,16 @@ const groups = [
   .close { position: absolute; inset-block: 0; margin-block: auto; right: .45rem; display: grid; width: 44px; height: 44px; place-items: center; }
   #response-heading { font: 500 clamp(1.05rem, 5.2vw, 1.4rem)/1.5 var(--serif); text-align: center; outline: none; }
   .panel { padding: 0 clamp(1rem, 5vw, 2rem) 1.8rem; }
+  .lead { margin-bottom: 1rem; color:#665a53; text-wrap:pretty; }
+  #response-items { display:grid; gap:.6rem; margin-bottom:1.2rem; }
+  #response-items :global(button) {
+    display:flex; align-items:center; justify-content:space-between; text-align:left;
+    gap:.65rem; padding:.85rem; border:1px solid #d6cac0; border-radius:6px;
+  }
+  #response-items :global(button::after) { content:"수정"; font-size:.85rem; color:#834e48; flex-shrink:0; }
+  #response-items :global(small) { display:block; font-size:.825rem; color:#75685f; }
+  .back { display:block; margin:.55rem auto 0; min-height:44px; text-decoration:underline; text-underline-offset:4px; }
+  .privacy { border-top:1px solid #e9e2da; padding-top:.7rem; }
   form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   fieldset { min-width: 0; border: none; margin: 0; padding: 0; }
   legend, label { display: block; font-weight: 500; }
@@ -129,10 +148,10 @@ const groups = [
     padding: .72rem .6rem;
     margin-top: .38rem;
     background: #fffefa;
-    border: 1px solid #ccd2c3;
+    border: 1px solid #d6cac0;
     border-radius: .45rem;
     font-weight: 400;
-    color: #303928;
+    color: var(--ink);
     min-height: 46px;
   }
   input[type="text"], textarea, select { font-size: 1rem; }
@@ -145,15 +164,15 @@ const groups = [
   .choices label { position: relative; }
   .choices input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
   .choices span { text-align: center; padding-inline: .25rem; }
-  .choices input:checked + span { color: #364f2c; background: #e6ecdd; border-color: #4c6541; font-weight: 500; }
+  .choices input:checked + span { color: #65332e; background: #f6ede6; border-color: #875e55; font-weight: 500; }
   .choices input:focus-visible + span, select:focus-visible, textarea:focus-visible, input[type="text"]:focus-visible { outline: 2px solid #4c6541; outline-offset: 2px; }
-  .consent { display: flex; gap: .5rem; align-items: center; font-size: .85rem; cursor: pointer; }
-  input[type="checkbox"] { accent-color: #4c6541; width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
   .help { display: block; margin-top: .5rem; }
-  dialog .primary { width: 100%; }
+  dialog :is(.primary,.secondary) { width: 100%; border-radius:5px; }
+  dialog .secondary { border-color:#baa99b; }
   button:disabled { opacity: .7; cursor: wait; }
   #response-error { margin: .8rem 0 0; color: #9d443a; }
-  #response-result { text-align: center; margin-bottom: 1.5rem; }
+  #response-done { text-align:center; }
+  #response-help { margin-bottom:1.5rem; }
   @media (max-height: 900px) {
     dialog { max-height: min(94dvh, 100dvh - 24px); scroll-padding-top: 4rem; }
     header { min-height: 3.75rem; }

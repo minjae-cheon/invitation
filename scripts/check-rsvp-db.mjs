@@ -1,0 +1,211 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { PGlite } from '@electric-sql/pglite'
+
+// Everything runs in memory. Supply only the Supabase objects used by setup.sql.
+const setup = readFileSync(new URL('../supabase/setup.sql', import.meta.url), 'utf8')
+const bootstrap = `
+  create role anon;
+  create role authenticated;
+  create schema auth;
+  create table auth.users(id uuid primary key);
+  create function auth.uid() returns uuid language sql stable as $$
+    select nullif(current_setting('request.jwt.claim.sub',true), '')::uuid
+  $$;
+  create schema storage;
+  create table storage.buckets(id text primary key, name text, public boolean,
+    file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects(created_at timestamptz, name text, bucket_id text,
+    user_metadata jsonb, metadata jsonb);
+  grant usage on schema public to anon, authenticated;
+  alter default privileges in schema public grant all on tables to anon, authenticated;
+  alter default privileges in schema public grant execute on functions to anon, authenticated;
+`
+const legacy = `
+  create table public.invitation_windows(kind text primary key, opens_at timestamptz,
+    closes_at timestamptz, enabled boolean);
+  insert into public.invitation_windows values ('snap', now(), now()+interval '1 week', false);
+  insert into storage.buckets values ('wedding-snap','wedding-snap',false,9876543,'{image/png}');
+  create table public.rsvps(id uuid primary key default gen_random_uuid(),
+    created_at timestamptz not null default now(),
+    name text not null check(char_length(btrim(name)) between 1 and 30),
+    side text not null check(side in ('groom','bride')),
+    attending boolean not null, guests integer not null, meal boolean not null,
+    message text check(char_length(message)<=300 and message ~ '[^[:space:]]'),
+    check((attending and guests between 1 and 20) or (not attending and guests=0 and not meal)));
+  revoke all on public.rsvps from anon, authenticated;
+  grant insert (name,side,attending,guests,meal,message) on public.rsvps to anon;
+  create policy invitation_rsvp on public.rsvps for insert to anon with check (true);
+  insert into public.rsvps(name,side,attending,guests,meal,message)
+    values ('기존 하객','bride',false,0,false,'축하합니다');
+  create view public.rsvp_summary as select side, count(*) as responses,
+    count(*) filter (where not attending) as declines, sum(guests) as headcount,
+    sum(guests) filter (where meal) as meals from public.rsvps group by rollup(side);
+`
+
+async function check(upgrade) {
+  const db = new PGlite()
+  const rows = async (sql, args = []) => (await db.query(sql, args)).rows
+  const rpc = async (role, fn, args = []) => {
+    await db.exec('set role ' + role)
+    try {
+      const placeholders = args.map((_, i) => '$' + (i + 1)).join(',')
+      return (await rows(`select public.${fn}(${placeholders}) as result`, args))[0].result
+    } finally {
+      await db.exec('reset role')
+    }
+  }
+  const key = 'a'.repeat(64),
+    other = 'b'.repeat(64),
+    third = 'c'.repeat(64)
+  const reply = { name: '김민수 Kim', side: 'groom', attending: true, guests: 2, meal: true, message: '축하해요' }
+  const save = (token, version, fields = {}) => {
+    const { name, side, attending, guests, meal, message } = { ...reply, ...fields }
+    return rpc('anon', 'save_rsvp', [token, name, side, attending, guests, meal, message, version])
+  }
+  const read = (token) => rpc('anon', 'read_rsvp', [token])
+  const list = () => rpc('authenticated', 'list_rsvps')
+  const review = (row, status) => rpc('authenticated', 'review_rsvp', [row.id, status, row.updated_at])
+  const setWindow = (clause) => db.exec(`update public.invitation_windows set ${clause} where kind='rsvp'`)
+  const open = () => setWindow("enabled=true, opens_at=now()-interval '1 day', closes_at=now()+interval '1 day'")
+  const total = async () => (await rows("select * from public.rsvp_summary where side='total'"))[0]
+  const prior = upgrade ? 1 : 0
+  try {
+    await db.exec(bootstrap)
+    if (upgrade) await db.exec(legacy)
+    const bucket = await rows('select * from storage.buckets')
+    await db.exec(setup)
+    if (upgrade) {
+      assert.deepEqual(await rows('select * from storage.buckets'), bucket)
+      assert.deepEqual(await rows("select enabled from public.invitation_windows where kind='snap'"), [
+        { enabled: false },
+      ])
+      assert.deepEqual(await rows('select name,message from public.rsvps'), [
+        { name: '기존 하객', message: '축하합니다' },
+      ])
+    }
+    for (const role of ['anon', 'authenticated']) {
+      for (const relation of ['rsvps', 'rsvp_admins', 'rsvp_summary', 'rsvp_review']) {
+        const [access] = await rows(
+          `
+          select has_any_column_privilege($1::name,$2::text,'SELECT,INSERT,UPDATE')
+              or has_table_privilege($1::name,$2::text,'DELETE,TRUNCATE') as granted`,
+          [role, 'public.' + relation]
+        )
+        assert.equal(access.granted, false, `${role} has direct access to ${relation}`)
+      }
+    }
+
+    await open()
+    for (const bad of ['', 'a'.repeat(63), 'z'.repeat(64), null]) {
+      await assert.rejects(save(bad, 0), /rsvp_conflict/)
+      assert.equal(await read(bad), null)
+    }
+    await assert.rejects(save(key, 1), /rsvp_conflict/)
+    await assert.rejects(save(key, 0, { name: ' \u00a0  ' }))
+    await assert.rejects(save(key, 0, { message: '글'.repeat(301) }))
+    await assert.rejects(save(key, 0, { attending: false }))
+    assert.equal(await save(key, 0), 1)
+    assert.equal(await save(key, 0), 1)
+    assert.deepEqual(
+      await rows(
+        "select edit_hash = sha256(convert_to($1,'UTF8')) as hashed from public.rsvps where edit_hash is not null",
+        [key]
+      ),
+      [{ hashed: true }]
+    )
+    assert.equal(await read(other), null)
+    assert.deepEqual(await read(key), { ...reply, version: 1 })
+    await assert.rejects(save(key, 0, { guests: 3 }), /rsvp_conflict/)
+    assert.equal(await save(key, 1, { guests: 1 }), 2)
+    assert.equal(await save(key, 1, { guests: 1 }), 2)
+    await assert.rejects(save(key, 1, { guests: 4 }), /rsvp_conflict/)
+    assert.equal((await total()).responses, prior + 1)
+
+    for (const change of [
+      'enabled=false',
+      "enabled=true, opens_at=now()+interval '1 hour'",
+      "opens_at=now()-interval '1 day', closes_at=now()",
+    ]) {
+      await setWindow(change)
+      await assert.rejects(read(key), /rsvp_closed/)
+      await assert.rejects(save(key, 2), /rsvp_closed/)
+      await assert.rejects(save(other, 0), /rsvp_closed/)
+    }
+    await open()
+    await save(other, 0, { name: '김 민수\u00a0kIM'.normalize('NFD'), meal: false, message: null })
+    await save(third, 0, { side: 'bride', attending: false, guests: 0, meal: false })
+    assert.deepEqual(await total(), {
+      side: 'total',
+      responses: prior + 3,
+      declines: prior + 1,
+      headcount: 3,
+      meals: 1,
+      suspected: 2,
+    })
+
+    await assert.rejects(rpc('anon', 'list_rsvps'), { code: '42501' })
+    await assert.rejects(rpc('authenticated', 'read_rsvp', [key]), { code: '42501' })
+    const [{ id }] = await rows('insert into auth.users values (gen_random_uuid()) returning id')
+    await rows("select set_config('request.jwt.claim.sub',$1,false)", [id])
+    await assert.rejects(list(), /rsvp_forbidden/)
+    const [target] = await rows('select id, updated_at::text from public.rsvps limit 1')
+    await assert.rejects(review(target, 'excluded'), /rsvp_forbidden/)
+    await rows('insert into public.rsvp_admins(user_id) values ($1)', [id])
+    const all = await list()
+    assert.equal(all.length, prior + 3)
+    assert.equal(all.filter((r) => r.suspected && r.side === 'groom').length, 2)
+    const first = all.find((r) => r.side === 'groom' && r.meal)
+    assert.deepEqual(Object.keys(first).sort(), [
+      'attending',
+      'created_at',
+      'guests',
+      'id',
+      'meal',
+      'message',
+      'name',
+      'review',
+      'side',
+      'suspected',
+      'updated_at',
+    ])
+    await review(first, 'excluded')
+    await assert.rejects(review(first, 'pending'), /rsvp_conflict/)
+    await assert.rejects(save(key, 2), /rsvp_excluded/)
+    await assert.rejects(read(key), /rsvp_excluded/)
+    assert.deepEqual(await total(), {
+      side: 'total',
+      responses: prior + 2,
+      declines: prior + 1,
+      headcount: 2,
+      meals: 0,
+      suspected: 0,
+    })
+    const current = async () => (await list()).find((r) => r.id === first.id)
+    await review(await current(), 'pending')
+    assert.equal((await total()).suspected, 2)
+    await review(await current(), 'distinct')
+    assert.equal((await total()).suspected, 1)
+    await save(key, (await read(key)).version, { side: 'bride' })
+    assert.equal((await current()).review, 'pending')
+    assert.equal((await total()).suspected, 2)
+    await review(await current(), 'distinct')
+    await save(key, (await read(key)).version, { name: '다른 이름' })
+    assert.equal((await current()).review, 'pending')
+    assert.equal((await total()).suspected, 0)
+
+    const snapshot = await list()
+    const windows = await rows('select * from public.invitation_windows order by kind')
+    await db.exec(setup)
+    assert.deepEqual(await list(), snapshot)
+    assert.deepEqual(await rows('select * from public.invitation_windows order by kind'), windows)
+    await rows('delete from auth.users where id=$1', [id])
+    await assert.rejects(list(), /rsvp_forbidden/)
+    console.log('RSVP checks passed for', upgrade ? 'upgrade' : 'fresh install')
+  } finally {
+    await db.close()
+  }
+}
+
+await check(false)
+await check(true)

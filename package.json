@@ -10,8 +10,9 @@
     "dev": "astro dev",
     "check": "astro check",
     "build": "astro build",
-    "test:dist": "node scripts/check-dist.mjs",
-    "preview": "astro preview"
+    "test:dist": "node scripts/check-dist.mjs && npm run test:rsvp",
+    "preview": "astro preview",
+    "test:rsvp": "node scripts/check-rsvp-db.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",
@@ -28,5 +29,8 @@
     "tailwindcss": "^4.3.5",
     "tus-js-client": "^4.3.1",
     "typescript": "~5.9.3"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3"
   }
 }

@@ -16,7 +16,7 @@ export type RSVP = {
   attending: boolean
   guests: number
   meal: boolean
-  message?: string
+  message: string | null
 }
 
 // This is for display. Database policies enforce the actual cutoff using server time.
@@ -36,14 +36,4 @@ export async function closedNotice(kind: 'rsvp' | 'snap'): Promise<string | unde
     })
     return dateFormat.format(opens) + '부터 접수할 수 있어요.'
   }
-}
-
-export async function submitRSVP({ name, side, attending, guests, meal, message }: RSVP): Promise<void> {
-  if (!supabase) throw new Error('아직 초대장에 저장소가 연결되지 않았어요.')
-  const note = message?.trim()
-  const { error } = await supabase.from('rsvps').insert({
-    name: name.trim(), side, attending, guests: attending ? guests : 0, meal: attending && meal,
-    ...(note && { message: note }),
-  })
-  if (error) throw new Error('응답을 보내지 못했어요. 접수 기간과 입력 내용을 확인해 주세요.')
 }

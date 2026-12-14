@@ -38,6 +38,13 @@ function checkPage(route) {
 
 const home = checkPage('')
 const snap = checkPage('snap/')
+const admin = checkPage('admin/')
+assert.match(admin, /<form\b[^>]*id="login"[^>]*hidden/)
+assert.match(admin, /<section\b[^>]*id="dashboard"[^>]*hidden/)
+for (const id of ['responses', 'headcount', 'meals', 'suspected', 'exclude', 'distinct', 'undo']) {
+  assert(admin.includes(`id="${id}"`), 'Missing admin control: ' + id)
+}
+assert(!home.includes('href="/invitation/admin/"'), 'Keep admin separate from the invitation')
 const legacyMinimal = checkPage('minimal/')
 const legacySnap = checkPage('minimal/snap/')
 const editions = checkPage('compare/')
@@ -111,6 +118,10 @@ const musicTitle = musicButton.match(/title="([^"]+)"/)?.[1]
 assert(musicTitle && home.includes(`배경음악 · ${musicTitle}</small>`), 'Music title missing or inconsistent')
 assert.doesNotMatch(home + snap, /guest[ -]?book|방명록|축하 글 남기기/i, 'Guestbook still present')
 const rsvpForm = home.match(/<form[^>]*id="rsvp-form"[^>]*>(.*?)<\/form>/s)?.[1] ?? ''
+assert.doesNotMatch(rsvpForm, /type="(?:tel|checkbox)"|name="(?:phone|consent)"/)
+assert.match(rsvpForm, /일행에 포함|참석 인원에 포함/)
+assert.match(rsvpForm, /id="response-privacy"/)
+assert.match(home, /id="response-items".*?data-new/s)
 const message = rsvpForm.match(/<textarea[^>]*name="message"[^>]*>/)?.[0] ?? ''
 assert.match(message, /maxlength="300"/, 'Missing RSVP message or length limit')
 assert.doesNotMatch(message, /\brequired\b/, 'RSVP message must be optional')

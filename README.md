@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-개발 서버의 `/`는 청첩장이고 `/snap/`은 하객 스냅입니다. 서버에서 출력한 주소를 사용하세요. 환경 변수가 없으면 **데모**입니다. 참석 여부와 축하 인사는 저장하지 않습니다. 사진과 영상은 기기에서만 미리 보고 전송 과정만 재현합니다.
+개발 서버의 `/`는 청첩장이고 `/snap/`은 하객 스냅입니다. 서버에서 출력한 주소를 사용하세요. 환경 변수가 없으면 **데모**입니다. 연습 응답은 현재 브라우저 탭에만 남습니다. 같은 탭에서 `/admin/`을 열면 예시 명단과 함께 살펴볼 수 있습니다. 사진과 영상은 기기에서만 미리 보고 전송 과정만 재현합니다.
 
 ```sh
 npm run check
@@ -27,6 +27,7 @@ npm run preview
 | 경로 | 용도 |
 | --- | --- |
 | `/invitation/` | 수채화 도입부, 초대 글, 예식 일시, 오시는 길, 갤러리, 참석 여부와 축하 인사, 마음 전하실 곳, 하객 스냅 |
+| `/invitation/admin/` | 두 사람의 참석 응답 관리, 집계, 중복 확인 및 복구 |
 | `/invitation/intro/a/` | 기존 책장 전환 버전 |
 | `/invitation/minimal/` | 기존에 공유한 미니멀 주소로도 기본 청첩장 열기 |
 | `/invitation/compare/` | 첫 화면, 바다, 카페, 꽃길을 두 버전으로 나란히 비교하고 전체 재생 |
@@ -57,7 +58,7 @@ npm run preview
 - `contacts`는 입력할 때만 보입니다. ‘마음 전하실 곳’은 메뉴와 본문에 항상 표시됩니다. `wedding.accounts`가 비어 있으면 신랑·신부 측의 예시 계좌가 표시되고 복사 버튼이 비활성화됩니다. 실제 계좌마다 `label`(신랑 측 또는 신부 측), `bank`(은행), `holder`(예금주), `number`(계좌번호)를 문자열로 입력하면 예시가 사라지고 같은 이름의 그룹에 모여 계좌별로 복사할 수 있습니다. 계좌와 연락처는 배포한 페이지에서 누구나 볼 수 있습니다.
 - 배경음악 [〈유월의 빛〉](public/audio/june-light.mp3)은 이 청첩장을 위해 만든 피아노 독주곡입니다. Simon Dalzell(Ivy Audio)이 녹음한 Versilian Studios의 [VSCO 2 CE Upright Piano](https://github.com/sgossner/VSCO-2-CE/tree/master/Keys/Upright%20Piano) 음원 샘플을 사용했습니다. 샘플의 라이선스는 [CC0 1.0](https://github.com/sgossner/VSCO-2-CE/blob/master/LICENSE)입니다.
 - 곡을 바꿀 때는 `public/audio/`에 MP3를 넣고 [예식 정보](src/data/wedding.ts)의 `music`에서 파일명과 제목을 수정하세요. 새 곡의 출처 표기 조건도 확인하세요.
-- 하객은 참석 여부를 알릴 때 축하 인사를 300자까지 덧붙일 수 있습니다. 불참해도 작성할 수 있고, 다른 하객에게 공개되지 않습니다. 이전 버전을 설치했다면 [축하 인사 추가 안내](supabase/README.md#기존-프로젝트에-축하-인사-추가하기)를 확인하세요.
+- 하객은 불참해도 축하 인사를 300자까지 덧붙일 수 있습니다. 같은 브라우저에서 응답을 수정하거나 다른 분의 응답을 추가할 수 있습니다. [참석 응답 관리 설정](supabase/README.md#참석-응답-관리-설정)을 확인하세요.
 - 예식일이 변경되면 [접수 기간](supabase/README.md)도 조정하세요. 배포 경로를 옮기면 [Astro 설정](astro.config.mjs)과 [스냅 QR](src/pages/snap-qr.svg.ts)을 함께 수정합니다.
 
 ## 실제 접수와 배포

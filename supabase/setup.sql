@@ -1,5 +1,5 @@
--- Run once in the SQL Editor of a dedicated Supabase project.
--- Re-running keeps submissions, files, and any adjusted collection dates.
+-- Run in the SQL Editor of the dedicated invitation project, also for upgrades.
+-- Re-running keeps submissions, collection dates, files and bucket settings.
 begin;
 
 create table if not exists public.invitation_windows (
@@ -27,25 +27,122 @@ create table if not exists public.rsvps (
       or (not attending and guests = 0 and not meal))
 );
 
--- Also upgrades projects created before personal congratulations were added.
+-- Older submissions have no edit key. Keep them in the totals and admin list.
 alter table public.rsvps add column if not exists message text
-  check (char_length(message) <= 300 and message ~ '[^[:space:]]');
+  check (char_length(message) <= 300 and message ~ '[^[:space:]]'),
+  add column if not exists edit_hash bytea,
+  add column if not exists version integer not null default 1 check (version > 0),
+  add column if not exists updated_at timestamptz,
+  add column if not exists review text not null default 'pending'
+    check (review in ('pending', 'distinct', 'excluded'));
+update public.rsvps set updated_at = created_at where updated_at is null;
+alter table public.rsvps alter column updated_at set default now(),
+  alter column updated_at set not null;
+create unique index if not exists rsvps_edit_hash_unique on public.rsvps(edit_hash);
+
+-- Add the couple's Auth user IDs here via the Dashboard, never via the public app.
+create table if not exists public.rsvp_admins (
+  user_id uuid primary key references auth.users(id) on delete cascade
+);
 
 alter table public.invitation_windows enable row level security;
 alter table public.rsvps enable row level security;
-revoke all on public.invitation_windows, public.rsvps
+alter table public.rsvp_admins enable row level security;
+revoke all on public.invitation_windows, public.rsvps, public.rsvp_admins
+  from public, anon, authenticated;
+revoke insert (name, side, attending, guests, meal, message) on public.rsvps
   from public, anon, authenticated;
 grant select on public.invitation_windows to anon;
-grant insert (name, side, attending, guests, meal, message) on public.rsvps to anon;
 
 drop policy if exists invitation_dates on public.invitation_windows;
 create policy invitation_dates on public.invitation_windows for select to anon using (true);
 
 drop policy if exists invitation_rsvp on public.rsvps;
-create policy invitation_rsvp on public.rsvps for insert to anon with check (
-  exists (select 1 from public.invitation_windows
-          where kind = 'rsvp' and enabled and now() >= opens_at and now() < closes_at)
-);
+
+-- The browser generates a fresh random key for each new reply before sending.
+-- Reuse that key on retries and edits. Only the digest is retained in Postgres.
+create or replace function public.save_rsvp(
+  p_key text, p_name text, p_side text, p_attending boolean,
+  p_guests integer, p_meal boolean, p_message text, p_version integer
+) returns integer
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  digest bytea;
+  prior public.rsvps%rowtype;
+begin
+  if not exists (select 1 from public.invitation_windows where kind = 'rsvp'
+                 and enabled and now() >= opens_at and now() < closes_at) then
+    raise exception 'rsvp_closed';
+  end if;
+  if p_key is null or p_key !~ '^[0-9a-f]{64}$' or p_version is null or p_version < 0 then
+    raise exception 'rsvp_conflict';
+  end if;
+  digest := sha256(convert_to(p_key, 'UTF8'));
+  -- Account for nonbreaking spaces pasted from mobile contact lists.
+  p_name := regexp_replace(p_name, U&'^[[:space:]\00A0\2007\202F\FEFF]+|[[:space:]\00A0\2007\202F\FEFF]+$', '', 'g');
+  p_message := nullif(btrim(p_message), '');
+  if p_version = 0 then
+    insert into public.rsvps (edit_hash, name, side, attending, guests, meal, message)
+    values (digest, p_name, p_side, p_attending, p_guests, p_meal, p_message)
+    on conflict (edit_hash) do nothing;
+    if found then return 1; end if;
+  end if;
+
+  -- Serialize concurrent updates and accept an identical retry after a lost reply.
+  select * into prior from public.rsvps where edit_hash = digest for update;
+  if not found then raise exception 'rsvp_conflict'; end if;
+  if prior.review = 'excluded' then raise exception 'rsvp_excluded'; end if;
+  if p_version in (prior.version, prior.version - 1)
+     and (p_name, p_side, p_attending, p_guests, p_meal, p_message) is not distinct from
+         (prior.name, prior.side, prior.attending, prior.guests, prior.meal, prior.message) then
+    return prior.version;
+  end if;
+  if p_version <> prior.version then raise exception 'rsvp_conflict'; end if;
+  update public.rsvps
+  set name = p_name, side = p_side, attending = p_attending, guests = p_guests,
+      meal = p_meal, message = p_message, version = prior.version + 1,
+      updated_at = greatest(clock_timestamp(), prior.updated_at + interval '1 microsecond'),
+      review = case when name <> p_name or side <> p_side then 'pending' else review end
+  where id = prior.id;
+  return prior.version + 1;
+end;
+$$;
+
+create or replace function public.read_rsvp(p_key text) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  reply public.rsvps%rowtype;
+begin
+  if not exists (select 1 from public.invitation_windows where kind = 'rsvp'
+                 and enabled and now() >= opens_at and now() < closes_at) then
+    raise exception 'rsvp_closed';
+  end if;
+  if p_key is null or p_key !~ '^[0-9a-f]{64}$' then return null; end if;
+  select * into reply from public.rsvps where edit_hash = sha256(convert_to(p_key, 'UTF8'));
+  if not found then return null; end if;
+  if reply.review = 'excluded' then raise exception 'rsvp_excluded'; end if;
+  return jsonb_build_object('name', reply.name, 'side', reply.side,
+    'attending', reply.attending, 'guests', reply.guests, 'meal', reply.meal,
+    'message', reply.message, 'version', reply.version);
+end;
+$$;
+
+revoke all on function public.save_rsvp(text,text,text,boolean,integer,boolean,text,integer),
+  public.read_rsvp(text) from public, anon, authenticated;
+grant execute on function public.save_rsvp(text,text,text,boolean,integer,boolean,text,integer),
+  public.read_rsvp(text) to anon;
+
+-- Only flag possible duplicates. Distinct people and unreviewed matches still count.
+create or replace view public.rsvp_review with (security_invoker = true) as
+  select id, name, side, attending, guests, meal, message, created_at, updated_at, review,
+         review = 'pending' and count(*) filter (where review <> 'excluded')
+           over (partition by side, lower(regexp_replace(normalize(name, NFC),
+                 U&'[[:space:]\00A0\2007\202F\FEFF]+', '', 'g'))) > 1
+         as suspected
+  from public.rsvps;
+revoke all on public.rsvp_review from public, anon, authenticated;
 
 -- Dashboard only. One meal selection covers the entire attending party.
 create or replace view public.rsvp_summary with (security_invoker = true) as
@@ -53,26 +150,66 @@ create or replace view public.rsvp_summary with (security_invoker = true) as
          count(*) as responses,
          count(*) filter (where not attending) as declines,
          coalesce(sum(guests), 0) as headcount,
-         coalesce(sum(guests) filter (where meal), 0) as meals
-  from public.rsvps group by rollup (side);
+         coalesce(sum(guests) filter (where meal), 0) as meals,
+         count(*) filter (where suspected) as suspected
+  from public.rsvp_review where review <> 'excluded' group by rollup (side);
 revoke all on public.rsvp_summary from public, anon, authenticated;
+
+create or replace function public.list_rsvps() returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not exists (select 1 from public.rsvp_admins where user_id = auth.uid()) then
+    raise exception 'rsvp_forbidden' using errcode = '42501';
+  end if;
+  return (select coalesce(jsonb_agg(r order by r.created_at desc, r.id), '[]'::jsonb)
+          from public.rsvp_review r);
+end;
+$$;
+
+-- Exclusion is reversible. A newer edit or review requires reloading the row.
+create or replace function public.review_rsvp(
+  p_id uuid, p_review text, p_updated_at timestamptz
+) returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if not exists (select 1 from public.rsvp_admins where user_id = auth.uid()) then
+    raise exception 'rsvp_forbidden' using errcode = '42501';
+  end if;
+  update public.rsvps
+  set review = p_review, updated_at = greatest(clock_timestamp(), updated_at + interval '1 microsecond')
+  where id = p_id and updated_at = p_updated_at;
+  if not found then raise exception 'rsvp_conflict'; end if;
+end;
+$$;
+
+revoke all on function public.list_rsvps(), public.review_rsvp(uuid,text,timestamptz)
+  from public, anon, authenticated;
+grant execute on function public.list_rsvps(), public.review_rsvp(uuid,text,timestamptz)
+  to authenticated;
 
 -- The project's global file size limit also applies.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('wedding-snap', 'wedding-snap', false, 209715200,
   array['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif',
         'video/mp4', 'video/quicktime', 'video/webm', 'video/x-m4v'])
-on conflict (id) do update set public = false,
-  file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+on conflict (id) do nothing;
 
 -- Random folder per submission, random filename per original. No read or overwrite policy.
-drop policy if exists invitation_upload on storage.objects;
-create policy invitation_upload on storage.objects for insert to anon with check (
-  bucket_id = 'wedding-snap'
-  and name ~ '^[a-f0-9-]{36}/[a-f0-9-]{36}[.](jpg|png|webp|heic|heif|mp4|mov|webm|m4v)$'
-  and exists (select 1 from public.invitation_windows
-              where kind = 'snap' and enabled and now() >= opens_at and now() < closes_at)
-);
+do $$
+begin
+  if not exists (select 1 from pg_policies where schemaname = 'storage'
+                 and tablename = 'objects' and policyname = 'invitation_upload') then
+    create policy invitation_upload on storage.objects for insert to anon with check (
+      bucket_id = 'wedding-snap'
+      and name ~ '^[a-f0-9-]{36}/[a-f0-9-]{36}[.](jpg|png|webp|heic|heif|mp4|mov|webm|m4v)$'
+      and exists (select 1 from public.invitation_windows
+                  where kind = 'snap' and enabled and now() >= opens_at and now() < closes_at)
+    );
+  end if;
+end;
+$$;
 
 -- Storage keeps per-file custom metadata with the original.
 create or replace view public.snap_uploads with (security_invoker = true) as
@@ -81,4 +218,5 @@ create or replace view public.snap_uploads with (security_invoker = true) as
          user_metadata ->> 'originalName' as original_name, metadata ->> 'size' as bytes
   from storage.objects where bucket_id = 'wedding-snap';
 revoke all on public.snap_uploads from public, anon, authenticated;
+notify pgrst, 'reload schema';
 commit;
