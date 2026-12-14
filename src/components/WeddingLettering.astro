@@ -41,12 +41,13 @@ const strokes: [string, number, number][] = [
   // A small heart at the end of the line.
   ['M553 62C548 56 535 43 532 55C529 64 547 73 551 79C556 67 569 51 562 48C556 45 551 54 551 60', 196, 3.3],
 ]
-let elapsed = 80
+let elapsed = 160
 const lines = strokes.map(([d, duration, width], index) => {
   if (index === 6 || index === strokes.length - 1) elapsed += 95
   const delay = elapsed
-  elapsed += duration
-  return { d, width, delay, duration }
+  const inkTime = Math.round(duration * .78)
+  elapsed += inkTime
+  return { d, width, delay, duration: inkTime }
 })
 ---
 <svg class="lettering" viewBox="0 0 570 100" role="img" aria-label="우리, 결혼합니다" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
@@ -57,6 +58,7 @@ const lines = strokes.map(([d, duration, width], index) => {
 
 <style>
   .lettering {
+    --rise: 44cqh;
     color: #425537;
     transform: rotate(-3deg);
     width: min(44cqw, 40cqh);
@@ -65,10 +67,17 @@ const lines = strokes.map(([d, duration, width], index) => {
   }
   path:last-child { color: #cf6959; }
   @media (max-aspect-ratio: 9/10) {
-    .lettering { width: min(76cqw, 46cqh); margin-bottom: 3.2cqh; }
+    .lettering { --rise: 34cqh; width: min(76cqw, 46cqh); margin-bottom: 3.2cqh; }
   }
   @media (prefers-reduced-motion: no-preference) {
-    path {
+    :global(.cover:not(.complete)) .lettering {
+      animation: rise 1s cubic-bezier(.64, 0, .21, 1) 2.56s both;
+    }
+    @keyframes rise {
+      from { translate: 0 var(--rise); }
+      to { translate: 0 0; }
+    }
+    :global(.cover:not(.complete)) path {
       stroke-dasharray: 100 110;
       animation: ink var(--duration) ease-in-out var(--delay) both;
     }

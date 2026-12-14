@@ -40,12 +40,14 @@ const music = home.match(/<audio\b[^>]*>/)?.[0] ?? ''
 assert.match(music, /src="\/invitation\/audio\/[^"]+\.mp3"/, 'Missing local background music')
 assert.match(music, /preload="metadata"/)
 assert.match(music, /\bloop\b/)
-assert.doesNotMatch(music, /\bautoplay\b/, "Check the listener’s preference before playback")
+assert.doesNotMatch(music, /\bautoplay\b/, 'Keep the invitation silent until the guest chooses music')
 assert.doesNotMatch(music, /\bmuted\b/)
 const musicButton = home.match(/<button\b[^>]*id="music"[^>]*>/)?.[0] ?? ''
 assert.match(musicButton, /aria-pressed="false"/)
 assert.match(musicButton, /aria-label="배경음악 듣기"/)
-assert.match(musicButton, /data-state="pending"/)
+assert.match(musicButton, /data-state="off"/)
+assert.match(home, /<a [^>]*id="enter-music"[^>]*href="#story"[^>]*>.*?음악과 함께 열기<\/a>/s)
+assert.match(home, /<a [^>]*id="enter-quiet"[^>]*href="#story"[^>]*>.*?조용히 열기<\/a>/s)
 const musicTitle = musicButton.match(/title="([^"]+)"/)?.[1]
 assert(musicTitle && home.includes(`배경음악 · ${musicTitle}</small>`), 'Music title missing or inconsistent')
 assert.doesNotMatch(home + snap, /guest[ -]?book|방명록|축하 글 남기기/i, 'Guestbook still present')
@@ -53,6 +55,10 @@ const rsvpForm = home.match(/<form[^>]*id="rsvp-form"[^>]*>(.*?)<\/form>/s)?.[1]
 const message = rsvpForm.match(/<textarea[^>]*name="message"[^>]*>/)?.[0] ?? ''
 assert.match(message, /maxlength="300"/, 'Missing RSVP message or length limit')
 assert.doesNotMatch(message, /\brequired\b/, 'RSVP message must be optional')
+for (const page of [home, snap]) {
+  assert(page.includes('images/guest-snap.webp'), 'Missing guest snap illustration')
+  assert(!page.includes('images/hands.webp'), 'Old wedding band illustration still present')
+}
 assert(home.includes('href="/invitation/snap/"'), 'Missing guest snap link')
 assert(snap.includes('href="/invitation/"') && snap.includes('id="snap-files"'), 'Incomplete guest snap page')
 for (const id of ['story', 'invitation', 'gallery', 'calendar', 'location', 'rsvp', 'accounts']) {

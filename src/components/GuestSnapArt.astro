@@ -1,0 +1,20 @@
+---
+import { portraitUrl } from '../lib/portrait'
+interface Props { compact?: boolean }
+const { compact = false } = Astro.props
+---
+<img class:list={['snap-art', { compact }]} src={portraitUrl('guest-snap.webp')} alt=""
+  width="1254" height="1254" loading={compact ? 'eager' : 'lazy'} decoding="async"/>
+<style>
+  .snap-art {
+    width: min(100%, 300px);
+    height: auto;
+    mix-blend-mode: multiply;
+    mask-image: radial-gradient(ellipse, black 53%, transparent 71%);
+  }
+  .compact { max-width: 270px; margin: 0 auto; }
+  @media (max-width: 780px) {
+    .snap-art { width: min(68vw, 230px); }
+    .compact { max-width: 176px; }
+  }
+</style>

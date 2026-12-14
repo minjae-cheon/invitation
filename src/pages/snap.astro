@@ -1,4 +1,5 @@
 ---
+import GuestSnapArt from '../components/GuestSnapArt.astro';
 import Layout from '../layouts/Layout.astro';
 import { wedding } from '../data/wedding';
 
@@ -19,7 +20,7 @@ const home = import.meta.env.BASE_URL;
 
     <main>
       <section class="intro">
-        <img src={`${home}images/detail.webp`} alt="" width="623" height="623" />
+        <GuestSnapArt compact />
         <h1 lang="en">Guest Snap</h1>
         <p>여러분의 눈에 담긴 오늘을<br />저희에게도 선물해 주세요.</p>
         <div class="signature">
@@ -139,7 +140,6 @@ const home = import.meta.env.BASE_URL;
     margin: clamp(34px, 9vh, 124px) auto;
   }
   .intro, .success { text-align: center; color: var(--green); }
-  .intro img { width: 100%; max-width: 270px; height: auto; margin: 0 auto; display: block; mix-blend-mode: multiply; mask-image:radial-gradient(ellipse,black 47%,#000a 62%,transparent 72%); }
   h1 { font: 400 clamp(66px, 7.25vw, 99px)/1.16 var(--script); margin: 0; }
   .intro p { margin: 18px auto; font: 17px/1.95 var(--serif); color: #423d36; }
   .signature { gap: 12px; justify-content: center; font: 15px/1.6 var(--serif); letter-spacing: .11em; }
@@ -201,7 +201,6 @@ const home = import.meta.env.BASE_URL;
     .top { height: 60px; }
     time { font-size: 16px; }
     main { grid-template-columns: minmax(0, 1fr); gap: 24px; max-width: 460px; margin: 0 auto; }
-    .intro img { width: 170px; }
     h1 { font-size: 60px; }
     .intro p { font-size: 15px; line-height: 1.85; margin: 8px auto 0; }
     .signature { display: none; }
