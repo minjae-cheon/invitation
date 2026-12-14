@@ -1,0 +1,9 @@
+---
+import Invitation from '../index.astro'
+import { openings } from '../../data/openings'
+
+export function getStaticPaths() {
+  return openings.map(({ id }) => ({ params: { opening: id }, props: { opening: id } }))
+}
+---
+<Invitation opening={Astro.props.opening} />

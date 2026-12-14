@@ -54,7 +54,7 @@ const lines = strokes.map(([d, duration, width], index) => {
 </svg>
 <style>
   .lettering { width:100%; overflow: visible; }
-  :global(#intro) path {
+  :global(#intro) .lettering path, :global([data-draw]) .lettering path {
     stroke-dasharray:100 101;
     stroke-dashoffset:clamp(0, calc(101 * (1 - (var(--written, 0) - var(--from)) / var(--length))), 101);
   }

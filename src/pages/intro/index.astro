@@ -1,0 +1,118 @@
+---
+import { ArrowUpRight, RotateCcw } from '@lucide/astro'
+import Layout from '../../layouts/Layout.astro'
+import PaintedIntro from '../../components/PaintedIntro.astro'
+import { openings, draftStory } from '../../data/openings'
+const base = import.meta.env.BASE_URL
+---
+<Layout title="청첩장의 첫 장면">
+  <main>
+    <header>
+      <h1><img src={base + 'flower.svg'} alt="" width="20" height="20" />청첩장의 첫 장면</h1>
+      <button id="replay" type="button" hidden><RotateCcw size={15} />손글씨 다시 보기</button>
+    </header>
+    <div id="choices" role="group" aria-label="첫 장면 선택" hidden>
+      {openings.map(({ id, name }, i) => (
+        <button type="button" data-option={id} aria-pressed={i === 0}>
+          <span>{id.toUpperCase()}</span> {name}
+        </button>
+      ))}
+    </div>
+    <section class="options" aria-label="시안별 청첩장 보기">
+      {openings.map(({ id, name, note }, i) => (
+        <a href={base + 'intro/' + id + '/'} data-option={id} class:list={[{ selected: i === 0 }]} aria-label={name + ' 시안으로 청첩장 전체 보기'}>
+          <div class="frame"><PaintedIntro variant={id} /></div>
+          <div class="caption">
+            <h2><span>{id.toUpperCase()}</span>{name}</h2>
+            <p>{note}</p>
+            <strong>전체 보기 <ArrowUpRight size={16} stroke-width={1.65} /></strong>
+          </div>
+        </a>
+      ))}
+    </section>
+    <section class="verses" aria-label="이어지는 이야기">
+      {draftStory.map(line => <p>{line}</p>)}
+      <img src={base + 'flower.svg'} alt="" width="19" height="19" />
+    </section>
+  </main>
+</Layout>
+<script>
+  const main = document.querySelector('main')!
+  const choices = document.querySelector<HTMLDivElement>('#choices')!
+  const replay = document.querySelector<HTMLButtonElement>('#replay')!
+  const motion = matchMedia('(prefers-reduced-motion: reduce)')
+  let frame = 0
+  function play(delay = 0) {
+    cancelAnimationFrame(frame)
+    const start = performance.now() + delay
+    function draw(now: number) {
+      const progress = Math.min(1, Math.max(0, (now - start) / 3300))
+      main.style.setProperty('--written', String(progress))
+      if (progress < 1) frame = requestAnimationFrame(draw)
+    }
+    draw(start)
+  }
+  choices.hidden = replay.hidden = false
+  main.setAttribute('data-draw', '')
+  if (motion.matches) main.style.setProperty('--written', '1')
+  else play(500)
+  replay.addEventListener('click', () => play())
+  const buttons = choices.querySelectorAll('button')
+  buttons.forEach(button => button.addEventListener('click', () => {
+    buttons.forEach(other => other.setAttribute('aria-pressed', String(button === other)))
+    main.querySelectorAll<HTMLAnchorElement>('a[data-option]').forEach(option => {
+      option.classList.toggle('selected', option.dataset.option === button.dataset.option)
+    })
+    if (!motion.matches) play(150)
+  }))
+</script>
+<style>
+  main {
+    min-height:100svh; padding:clamp(20px,5svh,52px) 24px 64px;
+    background:linear-gradient(#f4f1e9, #f8f6f0 62%,var(--paper));
+    --width:min(942px, 100%, 95svh);
+  }
+  header, .options { max-width:var(--width); margin:auto; }
+  header, h1, #replay:not([hidden]), h2, strong { display:flex; align-items:center; gap:8px; }
+  header { justify-content:space-between; margin-bottom:clamp(16px,3svh,32px); }
+  h1 { font:400 26px/1.5 var(--serif); color:#374b32; gap:12px; }
+  #replay { font-size:13px; color:#475b3e; min-height:44px; }
+  #choices { display:none; }
+  .options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(15px,2.2vw,32px); }
+  .frame {
+    aspect-ratio:390/844; overflow:hidden; border-radius:4px;
+    box-shadow:0 11px 24px -10px #533b241f, 0 0 0 1px #8e744520;
+  }
+  .caption { margin-top:18px; text-align:left; display:grid; grid-template-columns:1fr auto; align-items:center; gap:4px; }
+  h2 { font:400 20px/1.55 var(--serif); }
+  span { font:500 1.25em/1 var(--display); color:#935045; }
+  .caption p { font-size:13px; color:#625f56; grid-column:1/-1; }
+  strong { grid-area:1/2; color:var(--green); font:450 13px var(--sans); gap:4px; }
+  a:is(:hover,:focus-visible) strong { text-decoration:underline; text-underline-offset:4px; }
+  .verses { margin:clamp(44px,8svh,90px) auto 0; font:400 18px/1.95 var(--serif); color:#573d3a; }
+  .verses::before { content:""; display:block; width:1px; height:40px; background:#c5a487; margin:auto; }
+  .verses p { white-space:pre-line; margin:28px auto; }
+  .verses img { margin:auto; }
+  @media (max-width:760px), (max-height:590px) {
+    main { padding:calc(10px + env(safe-area-inset-top)) 16px 48px; --width:min(100%, 420px); }
+    header { margin-bottom:6px; }
+    h1 { font-size:clamp(17px,5.2vw,22px); gap:6px; }
+    h1 img { width:16px; }
+    #replay { font-size:12px; gap:5px; }
+    #choices:not([hidden]) {
+      display:grid; grid-template-columns:repeat(3,1fr); max-width:var(--width); margin:0 auto 16px;
+      padding:3px; border:1px solid #deded2; border-radius:99px;
+    }
+    #choices button { font:400 14px/1 var(--serif); min-height:40px; border-radius:99px; }
+    #choices button[aria-pressed="true"] { background:#455a40; color:#fffdf8; }
+    #choices button[aria-pressed="true"] span { color:#fff0ca; }
+    #choices span { margin-right:3px; }
+    .options { grid-template-columns:1fr; gap:36px; }
+    main[data-draw] a:not(.selected), main[data-draw] h2 { display:none; }
+    .frame { width:min(100%,max(165px,calc((100svh - 213px - env(safe-area-inset-top)) * .462))); margin:auto; }
+    .caption { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px 14px; margin-top:14px; }
+    .caption p { font-size:clamp(11px,3.3vw,14px); }
+    strong { padding:10px 15px; border:1px solid #bac0ae; border-radius:30px; font-size:12px; }
+    .verses { font-size:clamp(15px,4.3vw,18px); }
+  }
+</style>

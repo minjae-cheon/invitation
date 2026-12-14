@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync, statSync } from 'node:fs'
 import { wedding } from '../src/data/wedding.ts'
+import { openings, draftStory } from '../src/data/openings.ts'
 
 const site = new URL('https://minjae-cheon.github.io/invitation/')
 const dist = new URL('../dist/', import.meta.url)
@@ -55,6 +56,16 @@ assert(manifest, 'Missing opening album')
 const prints = JSON.parse(manifest.replaceAll('&quot;', '"').replaceAll('&amp;', '&'))
 assert(Array.isArray(prints) && prints.length === 4, 'Three story scenes need four illustrations')
 assert.doesNotMatch(opening, /class="front"|wedding-look\.webp/, 'Redundant opening cover')
+const comparison = checkPage('intro/')
+for (const { id } of openings) {
+  const route = 'intro/' + id + '/'
+  const preview = checkPage(route)
+  assert(comparison.includes(`href="${site.pathname + route}"`), 'Missing preview link: ' + id)
+  assert(preview.includes(`data-variant="${id}"`), 'Wrong opening: ' + id)
+  assert.match(preview, /id="intro".*?<img\b[^>]*wedding-look\.webp.*?id="ink"/s)
+  assert.match(preview, /id="hall".*?<h1\b.*?<time\b/s)
+  assert.deepEqual([...preview.matchAll(/<figcaption\b[^>]*>(.*?)<\/figcaption>/gs)].map(m => m[1]), draftStory)
+}
 assert.match(opening, /id="hall".*?<h1\b.*?<time\b/s, 'The hall should introduce the names and date')
 for (const { src, alt } of prints) {
   assert(src.startsWith(site.pathname + 'images/') && alt.trim(), 'Invalid album image or missing description')
@@ -135,4 +146,4 @@ assert.match(calendar, /^BEGIN:VCALENDAR.*BEGIN:VEVENT.*END:VEVENT.*END:VCALENDA
 assert(calendar.includes('DTSTART:' + start), 'Calendar start differs from the invitation')
 assert.match(read('snap-qr.svg'), /<svg\b[^>]*viewBox=.*<path\b[^>]* d="[^"]+".*<\/svg>/s, 'Invalid QR SVG')
 
-console.log(`Verified both pages, ${prints.length} illustrations, ${photos.length} gallery photos, ${checked.size} local resources, music, calendar and QR SVG.`)
+console.log(`Verified invitation, snap, comparison, ${openings.length} openings, ${prints.length} illustrations, ${photos.length} gallery photos, ${checked.size} local resources, music, calendar and QR SVG.`)

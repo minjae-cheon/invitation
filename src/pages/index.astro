@@ -9,6 +9,7 @@ import Responses from '../components/Responses.astro'
 import { wedding, names } from '../data/wedding'
 import { Phone, MessageCircle, MapPin, Copy, Share2, LinkHorizontal, Camera, ChevronUp, ArrowUpRight } from '@lucide/astro'
 
+interface Props { opening?: import('../data/openings').Opening }
 const base = import.meta.env.BASE_URL
 const destination = encodeURIComponent(wedding.venue)
 ---
@@ -21,7 +22,7 @@ const destination = encodeURIComponent(wedding.venue)
       history.replaceState(null, '', location.pathname + location.search)
     }
   </script>
-  <Cover />
+  <Cover opening={Astro.props.opening} />
   <main>
     <section class="section greeting" id="invitation">
       <img class="bouquet" data-reveal src={base + 'images/detail.webp'} width="178" height="178" loading="lazy" alt="" />

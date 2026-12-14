@@ -1,0 +1,123 @@
+---
+import { portraitUrl } from '../lib/portrait'
+import type { Opening } from '../data/openings'
+import WeddingLettering from './WeddingLettering.astro'
+
+interface Props { variant: Opening; animated?: boolean }
+const { variant, animated = false } = Astro.props
+const sparks = [[8,28],[14,17],[27,24],[76,23],[88,13],[84,30],[94,51],[12,55],[24,74],[79,79],[61,81],[34,86],[12,65],[89,61],[74,84],[53,89]]
+---
+<div class="painting" data-variant={variant}>
+  <div class="portrait">
+    <img src={portraitUrl('wedding-look.webp')} width="623" height="623" alt="꽃 사이에서 마주 보고 웃는 두 사람" fetchpriority={animated ? 'high' : 'auto'} />
+  </div>
+  {variant === 'a' && (
+    <svg class="birds" viewBox="0 0 108 42" fill="currentColor" aria-hidden="true">
+      <path d="M49 20q-4-5-11-4C29 6 23 5 9 5c10 3 11 5 16 10l-8-1 8 6-5-1q8 6 15 4L9 37l16-5-3 5q16-5 20-15l9 1 4-1Z"/>
+      <path d="M61 20q3-4 9-4C76 8 84 5 95 4Q84 8 82 13l6-1-7 6 5-1q-7 5-14 5l24 11-15-3 3 5q-13-4-20-14l-7 2-3-1Z"/>
+      <path d="M54 12C41 2 51-2 54 4c5-7 12 0 0 8Z" fill="#b76659"/>
+    </svg>
+  )}
+  {variant === 'b' && (
+    <div class="sparks" aria-hidden="true">
+      {sparks.map(([x,y],i) => <i style={`left:${x}%;top:${y}%;--n:${i % 4}`}></i>)}
+    </div>
+  )}
+  {variant === 'c' && (
+    <svg class="garland" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+      {['translate(9 72) rotate(-38)', 'translate(91 72) scale(-1 1) rotate(-38)'].map(transform => (
+        <g transform={transform} stroke="#7c895e" stroke-linecap="round" stroke-width=".32">
+          <path d="M3 21C-3 10 4-3 0-23M1-13Q-1-16-6-19M1-4Q6-8 7-13M0 5Q-5 1-6-5M1 13Q7 10 8 5" />
+          {[[.5,-19,-12],[-3,-17,-57],[1,-10,-45],[6,-10,24],[-4,0,-32],[1,2,44],[6,9,23],[1,12,-69],[2,17,59]].map(([x,y,r]) => (
+            <path d="M0 0Q-3-4 0-8Q3-3 0 0Z" transform={`translate(${x} ${y}) rotate(${r})`} fill="#98a575" opacity=".75"/>
+          ))}
+          {[[0,-10,.65],[-5,-4,.46],[0,5,1],[5,1,.55],[-5,10,.76]].map(([x,y,k]) => (
+            <g transform={`translate(${x} ${y}) scale(${k})`} stroke="#c79674" stroke-width=".23">
+              {Array.from({length:6},(_,n) => <ellipse rx="1.6" ry="2.6" cy="-2.5" transform={`rotate(${n*60})`} fill="#fff8ed" />)}
+              <circle r="1.5" fill="#e8a157" />
+            </g>
+          ))}
+        </g>
+      ))}
+    </svg>
+  )}
+  <div class="script" id={animated ? 'ink' : undefined}>
+    <WeddingLettering />
+    <svg class="flourish" viewBox="0 0 164 22" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true">
+      <path d="M1 11C29 9 55 12 70 11M94 11C116 10 142 12 163 10" stroke-width=".8"/>
+      {variant === 'b'
+        ? <path d="M82 2Q82 11 90 11Q82 11 82 21Q82 11 74 11Q82 11 82 2Z" fill="currentColor"/>
+        : <path d="M82 16C68 8 78 3 82 9C87 1 95 8 82 16Z" stroke-width="1.2"/>}
+    </svg>
+  </div>
+</div>
+<style>
+  .painting {
+    position:relative; width:100%; height:100%; overflow:hidden; isolation:isolate; container-type:size;
+    background:#fcfaf2;
+  }
+  .painting::after { content:""; position:absolute; inset:0; background:url("../assets/paper-grain.svg?no-inline"); mix-blend-mode:multiply; opacity:.35; pointer-events:none; }
+  .portrait, .script, .birds, .garland { position:absolute; left:50%; transform:translate(-50%,-50%); }
+  .portrait { aspect-ratio:1; }
+  .portrait img { display:block; width:100%; height:100%; object-fit:cover; max-width:none; }
+  .script { z-index:1; width:min(73cqw,56cqh); }
+  .flourish { position:absolute; top:141%; left:30%; width:40%; opacity:clamp(0,calc((var(--written,1) - .86)*7),1); }
+  /* The wash is restricted to the edges of the sheet and the flowers under the ink. */
+  [data-variant="a"] {
+    --size:min(121cqw, 88cqh);
+    background:radial-gradient(ellipse at 55% 23%,#f1f6f8,transparent 47%),radial-gradient(ellipse at 58% 77%,#fff1e7,transparent 45%),#fffdf7;
+  }
+  [data-variant="a"] .portrait {
+    top:48%; width:var(--size);
+    mask-image:radial-gradient(ellipse 64% 51% at 49% 49%,#000 48%,#000e 65%,#0006 88%,transparent 100%);
+  }
+  [data-variant="a"] img {
+    opacity:calc(.81 + .17 * var(--written,1));
+    mask-image:linear-gradient(transparent 1%,#0009 12%,#000 24% 54%,#000c 63%,#0003 78%,#0002 87%,transparent 99%);
+  }
+  [data-variant="a"] .script { top:calc(48% + var(--size)*.289); color:#842f3b; }
+  [data-variant="a"] .flourish { color:#a86a50; }
+  .birds { top:calc(48% - var(--size)*.47); color:#566f76; width:min(17cqw,10cqh); }
+  /* Full-width portrait, warm pin-lights and white ink. */
+  [data-variant="b"] {
+    --size:min(143cqw, 122cqh);
+    background:linear-gradient(#bedaf6,#dae9f6 26%,#b2aea5 48%,#584941 65%,#322b30 84%,#241f28);
+  }
+  [data-variant="b"] .portrait { top:45%; width:var(--size); opacity:calc(.87 + .13 * var(--written,1)); }
+  [data-variant="b"] img {
+    mask-image:linear-gradient(transparent,#000 13% 72%,#0008 85%,transparent 99%);
+  }
+  [data-variant="b"] .portrait::after {
+    content:""; position:absolute; inset:0;
+    background:linear-gradient(transparent 44%,#3b282b35 55%,#3e2927bb 71%,#32262cdb 84%,transparent 100%);
+  }
+  [data-variant="b"] .script { top:calc(45% + var(--size)*.268); color:#fffdf4; text-shadow:0 1px 8px #382119; filter:drop-shadow(0 1px 5px #361a23b0); }
+  [data-variant="b"] .flourish { color:#ffe4a8; }
+  .sparks i {
+    position:absolute; width:calc(1px + var(--n)*.64px); aspect-ratio:1; border-radius:50%; background:#fff3c8;
+    opacity:calc(.62 + var(--n)*.08); box-shadow:0 0 9px 2px #ffdd8dcc;
+  }
+  /* A painted window with a pair of botanical sprays and a gilt edge. */
+  [data-variant="c"] {
+    --size:min(77cqw, 49cqh);
+    background:radial-gradient(ellipse at 50% 50%,#fffdf4 0 37%,#efefdc 96%);
+  }
+  [data-variant="c"] .portrait {
+    top:58%; width:var(--size); border-radius:50% 50% 4px 4px;
+    border:3px solid #fff8ec; outline:1px solid #b09050; box-shadow:0 0 0 7px #fffcf2,0 0 0 8px #b79c60,0 14px 26px #57472114;
+  }
+  [data-variant="c"] img { border-radius:inherit; opacity:calc(.84 + .14 * var(--written,1)); }
+  [data-variant="c"] .garland { top:58%; width:calc(var(--size) * 1.23); overflow:visible; }
+  [data-variant="c"] .script { top:calc(58% - var(--size)*.703); width:min(69cqw,45cqh); color:#354f3e; }
+  [data-variant="c"] .flourish { color:#a37b40; top:127%; }
+  @container (min-aspect-ratio: 4/5) {
+    [data-variant="a"] .portrait { width:95cqh; top:46%; }
+    [data-variant="a"] .script { top:74%; }
+    .birds { top:9%; }
+    [data-variant="b"] .portrait { width:min(126cqw,116cqh); top:50%; mask-image:linear-gradient(90deg,transparent,#000 23% 77%,transparent); }
+    [data-variant="b"] .script { top:80%; }
+    [data-variant="c"] .portrait { width:53cqh; top:59%; }
+    [data-variant="c"] .garland { width:65cqh; top:59%; }
+    [data-variant="c"] .script { top:23%; }
+  }
+</style>

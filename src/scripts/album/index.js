@@ -75,7 +75,7 @@ function enterInvitation() {
 }
 function lettering(t) {
   // A swipe during handwriting fades the existing strokes in place.
-  if (!t) ink.style.setProperty('--written', limit((elapsed - blank) / writing))
+  if (!t) intro.style.setProperty('--written', limit((elapsed - blank) / writing))
   const fade = ease(t, 0, 0.48)
   ink.style.opacity = 1 - fade
   ink.style.transform = `translate(-50%,-50%) translateY(${-12 * fade}px)`
@@ -113,7 +113,8 @@ function tick() {
   const delta = previous ? now - previous : 0
   previous = now
   clock += delta
-  elapsed += delta
+  // A slow first paint on mobile must not consume the entire handwriting sequence.
+  elapsed += page === 0 && elapsed < holds[0] ? Math.min(delta, 180) : delta
   if (elapsed >= holds[page] + turns[page]) {
     page++
     if (page === 4) return enterInvitation()
@@ -202,6 +203,7 @@ async function init() {
     requestAnimationFrame(() => document.documentElement.classList.remove('navigating'))
   })
 
+  const illustration = intro.querySelector('img')
   const pictures = [...get('.prints').querySelectorAll('img')]
   const venue = pictures.pop()
   const fonts = Promise.allSettled([
@@ -210,7 +212,11 @@ async function init() {
   ])
   await Promise.all([fonts, venue.decode()])
   if (!root.hasAttribute('data-album')) return
-  if (inStory()) await Promise.all(pictures.map(img => img.decode()))
+  if (inStory()) {
+    const ready = pictures.map(img => img.decode())
+    if (illustration) ready.push(illustration.decode().catch(() => illustration.hidden = true))
+    await Promise.all(ready)
+  }
   if (!root.hasAttribute('data-album')) return
   hall = venue
   layout()
