@@ -41,11 +41,11 @@ const strokes: [string, number, number][] = [
   // A small heart at the end of the line.
   ['M553 62C548 56 535 43 532 55C529 64 547 73 551 79C556 67 569 51 562 48C556 45 551 54 551 60', 196, 3.3],
 ]
-let elapsed = 160
+let elapsed = 110
 const lines = strokes.map(([d, duration, width], index) => {
-  if (index === 6 || index === strokes.length - 1) elapsed += 95
+  if (index === 6 || index === strokes.length - 1) elapsed += 45
   const delay = elapsed
-  const inkTime = Math.round(duration * .78)
+  const inkTime = Math.round(duration * .545)
   elapsed += inkTime
   return { d, width, delay, duration: inkTime }
 })
@@ -58,28 +58,28 @@ const lines = strokes.map(([d, duration, width], index) => {
 
 <style>
   .lettering {
-    --rise: 44cqh;
-    color: #425537;
-    transform: rotate(-3deg);
-    width: min(44cqw, 40cqh);
-    margin: 0 auto 1.6cqh;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(72cqw, 47cqh, 520px);
+    transform: translate(-50%, -50%) rotate(-3deg);
+    color: #725c32;
+    pointer-events: none;
     overflow: visible;
+    opacity: 0;
   }
-  path:last-child { color: #cf6959; }
-  @media (max-aspect-ratio: 9/10) {
-    .lettering { --rise: 34cqh; width: min(76cqw, 46cqh); margin-bottom: 3.2cqh; }
-  }
+  path:last-child { color: #c85f4d; }
   @media (prefers-reduced-motion: no-preference) {
     :global(.cover:not(.complete)) .lettering {
-      animation: rise 1s cubic-bezier(.64, 0, .21, 1) 2.56s both;
-    }
-    @keyframes rise {
-      from { translate: 0 var(--rise); }
-      to { translate: 0 0; }
+      animation: settle .58s ease-in-out 1.94s both;
     }
     :global(.cover:not(.complete)) path {
       stroke-dasharray: 100 110;
       animation: ink var(--duration) ease-in-out var(--delay) both;
+    }
+    @keyframes settle {
+      from { opacity: 1; }
+      to { opacity: 0; transform: translate(-50%, calc(-50% - 8cqh)) rotate(-3deg) scale(.9); }
     }
     @keyframes ink {
       from { stroke-dashoffset: 105; }

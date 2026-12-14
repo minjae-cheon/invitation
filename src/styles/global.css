@@ -20,11 +20,11 @@
   text-align: center;
   word-break: keep-all;
   overflow-wrap: anywhere;
-  scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
 }
 
+html.navigating { scroll-behavior: smooth; }
 html:has(dialog[open]) { overflow: hidden; }
 dialog { margin: auto; color: var(--ink); }
 dialog::backdrop { background: #252b20ad; }

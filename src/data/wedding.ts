@@ -6,6 +6,7 @@ export const wedding = {
   music: { file: 'june-light.mp3', title: '유월의 빛' },
   venue: '웨딩여율리',
   hall: '라온제나홀',
+  hallEnglish: 'Laonzena Hall',
   address: '서울 영등포구 국제금융로6길 26 한국노총빌딩',
   venueLink: '',
   directions: [] as { label: string; note: string }[],

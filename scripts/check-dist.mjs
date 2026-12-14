@@ -46,8 +46,13 @@ const musicButton = home.match(/<button\b[^>]*id="music"[^>]*>/)?.[0] ?? ''
 assert.match(musicButton, /aria-pressed="false"/)
 assert.match(musicButton, /aria-label="배경음악 듣기"/)
 assert.match(musicButton, /data-state="off"/)
-assert.match(home, /<a [^>]*id="enter-music"[^>]*href="#story"[^>]*>.*?음악과 함께 열기<\/a>/s)
-assert.match(home, /<a [^>]*id="enter-quiet"[^>]*href="#story"[^>]*>.*?조용히 열기<\/a>/s)
+assert.doesNotMatch(home, /id="enter-(music|quiet)"|음악과 함께 열기|조용히 열기/, 'Unexpected music choice on the cover')
+const opening = home.match(/<header[^>]*id="top"[^>]*>(.*?)<\/header>/s)?.[1] ?? ''
+for (const image of ['june-paper.webp', 'wedding-look.webp', 'laonzena.webp', 'laonzena-wide.webp']) {
+  assert(opening.includes('images/' + image), 'Missing cover asset ' + image)
+}
+assert.match(opening, /href="#hall".*?id="hall".*?href="#story"/s, 'Missing transition from the portrait to the hall and story')
+assert.match(opening, /OUR WEDDING/)
 const musicTitle = musicButton.match(/title="([^"]+)"/)?.[1]
 assert(musicTitle && home.includes(`배경음악 · ${musicTitle}</small>`), 'Music title missing or inconsistent')
 assert.doesNotMatch(home + snap, /guest[ -]?book|방명록|축하 글 남기기/i, 'Guestbook still present')

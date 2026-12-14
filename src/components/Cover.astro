@@ -1,10 +1,10 @@
 ---
-import { VolumeX, Menu, X, EighthNote, AudioLines, Share2, ArrowUpRight } from '@lucide/astro'
+import { ChevronDown, Menu, X, EighthNote, AudioLines, Share2, ArrowUpRight } from '@lucide/astro'
 import { wedding, koreanDate, koreanTime, start } from '../data/wedding'
 import { portraitUrl } from '../lib/portrait'
 import WeddingLettering from './WeddingLettering.astro'
 const base = import.meta.env.BASE_URL
-const mobileCover = portraitUrl('invitation-mobile.webp')
+const paper = portraitUrl('june-paper.webp')
 const links = [
   ['우리 이야기', '#story'], ['초대합니다', '#invitation'], ['우리의 순간', '#gallery'],
   ['예식 일시', '#calendar'], ['오시는 길', '#location'], ['참석 여부 · 축하 인사', '#rsvp'],
@@ -26,36 +26,59 @@ const links = [
   </nav>
   <button class="secondary" type="button" data-share><Share2 size={16} />청첩장 공유하기</button>
 </dialog>
-<header class="cover" id="top">
-  <picture style={{ '--mobile-cover': `url(${mobileCover})` }}>
-    <source media="(max-aspect-ratio: 9/10)" srcset={mobileCover} />
-    <img alt="" src={portraitUrl('invitation.webp')} fetchpriority="high" width="1536" height="1024" />
-  </picture>
-  <div class="petals" aria-hidden="true">{Array.from({length: 7}, (_, i) =>
-    <i style={`--x:${[14,76,5,86,22,67,96][i]}%;--delay:-${[9,6,3,13,1,14,7][i]}s;--speed:${14+i%3*3}s`}></i>)}
-  </div>
-  <div class="cover-text">
+<header id="top">
+  <div class="cover">
+    <div class="paper" style={{ '--paper-art': 'url(' + paper + ')' }}>
+      <img src={paper} width="940" height="1672" alt="" fetchpriority="high" />
+    </div>
     <WeddingLettering />
-    <h1>
-      <span>{wedding.groom}</span>
-      <i aria-hidden="true">&amp;</i>
-      <span>{wedding.bride}</span>
-    </h1>
+    <div class="arch">
+      <svg class="arc" viewBox="0 0 300 300" aria-hidden="true">
+        <defs><path id="bow" d="M14 155A136 136 0 0 1 286 155"/></defs>
+        <text><textPath href="#bow" startOffset="50%" text-anchor="middle">OUR WEDDING</textPath></text>
+      </svg>
+      <img src={portraitUrl('wedding-look.webp')} width="623" height="623" alt="꽃 사이에서 서로 마주 보고 웃는 두 사람" fetchpriority="high" />
+      <svg class="star" viewBox="0 0 60 30" aria-hidden="true">
+        <path d="M2 15h17m22 0h17" stroke="currentColor" stroke-width=".7"/>
+        <path d="M30 0Q31 14 39 15Q31 16 30 30Q29 16 21 15Q29 14 30 0" fill="currentColor"/>
+      </svg>
+    </div>
+    <h1>{wedding.groom}<i aria-hidden="true">&amp;</i>{wedding.bride}</h1>
     <div class="when">
       <time datetime={start.toISOString()}>{koreanDate} {koreanTime}</time>
       <p class="place">{wedding.venue}{wedding.hall && ' ' + wedding.hall}</p>
     </div>
+    <p class="signature" lang="en">{wedding.hallEnglish}</p>
+    <a href="#hall" class="down" aria-label={wedding.hall + ' 장면으로 이동'}>
+      <ChevronDown size={26} stroke-width={1.25} aria-hidden="true"/>
+    </a>
   </div>
-  <div class="entry">
-    <a id="enter-music" href="#story" hidden><EighthNote size={17} stroke-width={1.7} aria-hidden="true"/>음악과 함께 열기</a>
-    <a id="enter-quiet" href="#story"><VolumeX size={17} stroke-width={1.6} aria-hidden="true"/>조용히 열기</a>
-  </div>
+  <section id="hall" aria-label={wedding.hall} tabindex="-1">
+    <div class="track">
+      <div class="aisle">
+        <picture>
+          <source media="(min-aspect-ratio: 1/1)" srcset={portraitUrl('laonzena-wide.webp')} />
+          <img src={portraitUrl('laonzena.webp')} alt="하얀 꽃과 은하수 조명 사이로 두 사람이 함께 걷는 모습" width="941" height="1672" fetchpriority="low" />
+        </picture>
+        <canvas aria-hidden="true"></canvas>
+        <div class="welcome">
+          <h2 lang="en">{wedding.hallEnglish}</h2>
+          <p>저희의 첫걸음에<br />함께해 주세요.</p>
+        </div>
+        <a href="#story" class="down">우리 이야기<ChevronDown size={21} stroke-width={1.35} aria-hidden="true"/></a>
+      </div>
+    </div>
+  </section>
 </header>
 <script>
   import '../scripts/music'
+  import '../scripts/arrival'
 
-  // Guests can skip the opening without choosing music or leaving the cover.
-  const cover = document.getElementById('top')!
+  // Open a shared section immediately. Only smooth-scroll on links within this page.
+  document.addEventListener('click', () => document.documentElement.classList.add('navigating'), { once: true })
+
+  // Guests can skip the opening without starting music or leaving the cover.
+  const cover = document.querySelector<HTMLElement>('.cover')!
   const controls = document.querySelector<HTMLElement>('.controls')!
   function finishOpening() {
     cover.classList.add('complete')
@@ -78,110 +101,146 @@ const links = [
 </script>
 
 <style>
-  .cover { position: relative; isolation: isolate; height: 100svh; min-height: 320px; overflow: hidden; background: white; container-type: size; }
-  picture, picture img, .petals { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
-  picture img { object-fit: cover; object-position: 50% 27%; }
-  .cover-text { height: 29%; padding-top: 1cqh; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--serif); color: #393a28; }
-  h1 { display:flex; align-items:center; gap: 2.2cqh; font-size: 4.35cqh; font-weight: 400; line-height: 1.45; letter-spacing: .095em; }
-  h1 span { text-indent:.095em; }
-  h1 i { font: 500 .78em/1 var(--display); letter-spacing: 0; color: #986749; }
-  .when { margin-top: 1.4cqh; }
-  time,.place { font-size: max(16px,2.18cqh); letter-spacing:.045em; line-height: 1.45; }
-  .place { font-size: max(15px,2cqh); }
-  @media (prefers-reduced-motion: no-preference) {
-    /* Let the last pen stroke settle before introducing the date and photograph. */
-    .cover:not(.complete) picture { animation: develop 1.65s ease-in-out 2.55s both; }
-    .cover:not(.complete) .petals { animation: develop .9s ease-in 3.25s both; }
-    .cover:not(.complete) h1 > *, .cover:not(.complete) .when {
-      animation: appear .75s cubic-bezier(.2,.7,.35,1) both;
-    }
-    .cover:not(.complete) h1 span:first-child { animation-delay: 3.08s; }
-    .cover:not(.complete) h1 i { animation-delay: 3.18s; }
-    .cover:not(.complete) h1 span:last-child { animation-delay: 3.28s; }
-    .cover:not(.complete) .when { animation-delay: 3.5s; }
-    .cover:not(.complete) .entry { animation: invite .6s ease-out 3.85s both; }
-    .controls:not(.complete) { animation: invite .55s ease-out 3.65s both; }
-    @keyframes invite {
-      from { visibility: hidden; opacity: 0; transform: translateY(7px); }
-      to { visibility: visible; opacity: 1; transform: translateY(0); }
-    }
-    @keyframes develop { from { opacity: 0; } to { opacity: 1; } }
-    @keyframes appear { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-  }
   .round { width: 46px; height: 46px; display:grid; place-items:center; border-radius:100%; color:#3e522d; background: #fffdf3eb; box-shadow: 0 2px 14px #62532a14; border: 1px solid #fffef3; transition: background .2s; }
   .round:hover { background:white; }
   .controls { position: fixed; top: calc(env(safe-area-inset-top) + clamp(16px,2.3vw,36px)); right:clamp(16px,2.7vw,44px); display:flex; gap:10px; z-index:10; }
-  .controls [hidden], .entry [hidden],
+  .controls [hidden],
   #music:not([data-state="playing"]) :global(svg:nth-of-type(2)),
   #music[data-state="playing"] :global(svg:first-child) { display: none; }
   #music[data-state="playing"] { background: var(--green); color: white; }
-  .entry {
-    position: absolute; inset-inline: 0;
-    bottom: max(4.5cqh, env(safe-area-inset-bottom));
-    display: flex; align-items: center; justify-content: center;
-    gap: clamp(8px, 2.6cqw, 14px);
-  }
-  .entry a {
-    display: inline-flex; align-items: center; justify-content: center;
-    min-height: clamp(46px, 6.1cqh, 52px); padding-inline: clamp(13px, 5cqw, 26px);
-    gap: .5em; border-radius: 99px; border: 1px solid #fff9;
-    background: #fffdf5f7; color: #35472b;
-    font: 500 clamp(13px, 3.75cqw, 15px)/1.5 var(--sans);
-    box-shadow: 0 3px 14px #48361c30;
-    transition: background-color .2s, transform .2s;
-  }
-  #enter-music { background: #465f37; color: #fffdf5; border-color: #fff6; }
-  @media (hover: hover) {
-    #enter-music:hover { background: #354b29; }
-    #enter-quiet:hover { background: white; }
-    .entry a:hover { transform: translateY(-2px); }
-  }
   #menu { background:var(--paper); width:min(360px,90vw); color:var(--green); padding: clamp(20px, 4svh, 36px) 25px 30px; border-radius: 46% 46% 8px 8px / 22% 22% 8px 8px; max-height:90svh; }
   #menu .close { box-shadow:none; margin: 0 auto 6px; background:none; border:0; width:38px; height:38px; }
   #menu p { font: 39px/1.3 var(--script); }
   nav { padding:14px 0 22px; }
   nav a { font: 18px/2.5 var(--serif); display:flex; gap:5px; align-items:center; justify-content:center; }
   nav a:hover { color:#b65b45; }
-  .petals { pointer-events: none; }
-  .petals i { position:absolute; top:-3%; left:var(--x); width: 10px; height:16px; border-radius: 90% 10% 90% 10%; background:linear-gradient(70deg,#f1a083,#fdd2c1); animation: fall var(--speed) var(--delay) infinite linear; }
-  .petals i:nth-child(even) { background:linear-gradient(50deg,#f6b847,#ffd888); height:11px; width:7px; }
-  @keyframes fall {
-    0% { transform: translate(0,0) rotate(0deg); opacity:0 }
-    20% { transform:translate(-5vw,22cqh) rotate(100deg); opacity:.7 }
-    50% { transform:translate(3vw,52cqh) rotate(230deg); opacity:.55 }
-    80%,100% { transform:translate(-3vw,90cqh) rotate(325deg); opacity:0 }
+
+  #top {
+    --scene-height: max(100svh, 360px);
+    position:relative;
+    color: #334132;
+    background: #fff;
+    font-family:var(--serif);
   }
-  @media (min-aspect-ratio: 20/11) {
-    picture img { object-position: 50% 20%; }
+  .cover, #hall, .aisle { height:var(--scene-height); }
+  .cover, .aisle { position:relative; overflow:hidden; container-type:size; isolation:isolate; }
+  .cover { --arch: min(60cqw, 34cqh); --gold:#ad884d; }
+  .paper, .paper::after, .aisle picture, .aisle canvas, .aisle::after { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .paper { background-color:#fcf5e9; }
+  .paper img { width:100%; height:100%; }
+  .paper::after {
+    content:"";
+    background:radial-gradient(ellipse 13% 8% at 50% 88%,#fcf5e9 13%,#fcf5e9d6 42%,transparent 100%),
+               radial-gradient(ellipse 29% 8% at 42% 20%,#fcf5e9 46%,transparent 90%),
+               radial-gradient(ellipse 51% 15% at 56% 69%,#fcf5e9 41%,#fcf5e9e8 60%,transparent 82%);
   }
-  @media (orientation: landscape) and (max-height: 445px) {
-    time, .place { font-size: 13px; }
-    .entry { bottom: max(12px, env(safe-area-inset-bottom)); }
+  .arch {
+    position:absolute; width:var(--arch); height:30.5cqh; top:21%; left:50%; translate:-50% 0;
+    border:1px solid var(--gold); padding:calc(.02 * var(--arch));
+    border-radius:var(--arch) var(--arch) 5px 5px; background:#fffdf36e; box-shadow:0 4px 15px #ae904520;
   }
-  @media (max-aspect-ratio: 9/10) {
-    picture img { object-position: 50% 45%; }
-    .cover-text { height: 43%; padding-top:6.5cqh; }
-    h1 { font-size:min(7.7cqw,4.35cqh); gap:4cqw; }
-    .when { margin-top: 2.6cqh; }
-    time,.place { line-height:1.65; }
-    time { font-size:min(4.5cqw,2.35cqh); }
-    .place { font-size:min(4.1cqw,2.15cqh); }
+  .arch img { width:100%; height:100%; object-fit:cover; border-radius:var(--arch) var(--arch) 2px 2px; }
+  .arc { position:absolute; width:132%; top:calc(-.166 * var(--arch)); left:-16%; overflow:visible; }
+  .arc text { font:500 15.6px var(--display); letter-spacing:.235em; fill:#384a36; }
+  .star { position:absolute; left:38%; width:24%; bottom:0; translate:0 50%; background:#fcf6ec; border-radius:50%; color:#b9944d; }
+  h1, .when, .signature, .welcome { position:absolute; width:100%; left:0; }
+  h1 {
+    top:55.75%; display:flex; align-items:center; justify-content:center; gap:calc(.056 * var(--arch));
+    font:400 clamp(21px, .118 * var(--arch), 50px)/1.5 var(--serif); letter-spacing:.105em; text-indent:.105em;
   }
-  @media (max-aspect-ratio: 9/10) and (max-height: 670px) {
-    .cover-text { padding-top:9cqh; }
+  h1 i { font:500 .8em/.85 var(--display); color:#a47a48; }
+  .when { top:63.35%; font:400 clamp(14px, .068 * var(--arch), 24px)/1.83 var(--serif); letter-spacing:.02em; text-shadow:0 0 5px #fffcef; }
+  .place { font-size:.955em; letter-spacing:.06em; }
+  .signature {
+    top:74.3%; width:max-content; right:0; margin:auto; font:400 clamp(25px, .138 * var(--arch), 56px)/1.2 var(--script);
+    color:#865b23; transform: rotate(-4deg); text-shadow:0 0 5px #fcf5e9,0 0 10px #fcf5e9;
   }
-  /* On tall phones, keep the stars at the edges without stretching the couple. */
-  @media (max-aspect-ratio: 9/16) {
-    picture::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: var(--mobile-cover) center top / 100% auto no-repeat;
-      mask-image: linear-gradient(black 22%, transparent 31%);
+  .down {
+    position:absolute; left:50%; translate:-50% 0; bottom:max(5.4cqh,env(safe-area-inset-bottom));
+    min-width:48px; min-height:48px; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  }
+  .cover .down {
+    bottom: max(calc(12cqh - 24px),env(safe-area-inset-bottom));
+    color:#624627;
+  }
+  .cover .down::before { content:''; height:clamp(18px,3.5cqh,38px); width:1px; background:currentColor; margin-bottom:-17px; }
+
+  .aisle { color:#fff8e7; background:#141724; }
+  .aisle img { width:100%; height:100%; object-fit:cover; }
+  .aisle::after { content:''; background:linear-gradient(transparent 70%,#0c101dbc 99%); }
+  .aisle .down { z-index:1; font-size:clamp(15px,2.07cqh,20px); letter-spacing:.11em; text-shadow:0 1px 7px #0d101a; }
+  .welcome { top:13.4%; text-shadow:0 1px 14px #07090d; }
+  .welcome h2 { font:400 min(10.8cqw,5.7cqh)/1.25 var(--script); color:#f7e1b7; transform:rotate(-4deg); }
+  .welcome p { font:400 min(5cqw,2.7cqh)/1.8 var(--serif); letter-spacing:.02em; margin-top:2.5cqh; }
+
+  /* Keep the botanical corners at their natural scale on wider screens. */
+  @media (min-aspect-ratio: 2/3) {
+    .paper { background:#fcf5e9 var(--paper-art) 50% 43% / 300% auto no-repeat; }
+    .paper img, .paper::before {
+      position:absolute; top:0; width:min(70cqh,74cqw); height:100%; object-fit:fill;
+      mask-image:radial-gradient(ellipse 66% 96% at left top,#000 43%,transparent 96%);
     }
+    .paper img { left:0; }
+    .paper::before {
+      content:""; right:0; background:var(--paper-art) right bottom / 100% 100% no-repeat;
+      mask-image:radial-gradient(ellipse 66% 96% at right bottom,#000 43%,transparent 96%);
+    }
+    .paper::after { background:radial-gradient(ellipse 28cqh 45cqh at center,#fcf5e980 40%,transparent); }
   }
-  @media(max-width: 680px) {
-    .controls { gap:8px; }
-    .round { width:40px; height:40px; }
+  @media (min-aspect-ratio: 1/1) {
+    .paper img, .paper::before { width:min(82cqh,65cqw); height:135%; }
+    .paper::before { top:auto; bottom:0; }
+  }
+  @media (max-height:540px) {
+    h1 { font-size:5.2cqh; top:53.2%; }
+    .when { top:62%; font-size:max(13px,3.02cqh); line-height:1.5; }
+    .signature { top:74%; font-size:6.1cqh; }
+    .down, .cover .down { bottom:1.7cqh; }
+    .cover .down::before { height:16px; }
+    .welcome p { font-size:max(14px,2.7cqh); margin-top:1.4cqh; }
+    .welcome h2 { font-size:max(26px,5.7cqh); }
+  }
+  @media (min-aspect-ratio:2/1) {
+    .aisle img { object-position:50% 68%; }
+    .aisle .down { bottom:1.5cqh; }
+  }
+  @media (max-width:680px) {
+    .controls { gap:5px; }
+    .round { width:42px; height:42px; }
+  }
+  /* Both links keep their real document positions with or without motion. */
+  #top.arrival .cover, #top.arrival .aisle { position:sticky; top:0; }
+  #top.arrival .track { position:absolute; inset:0; pointer-events:none; z-index:1; }
+  #top.arrival .aisle {
+    visibility:hidden; clip-path:inset(0 50%);
+    transition:clip-path .64s cubic-bezier(.55,0,.27,1), visibility 0s .64s;
+  }
+  #top.arrival.in-hall .aisle {
+    visibility:visible; pointer-events:auto; clip-path:inset(0);
+    transition:clip-path .98s cubic-bezier(.56,0,.17,1);
+  }
+  .arrival .cover { transition:opacity .65s; }
+  .arrival.in-hall .cover { opacity:0; }
+  .arrival .welcome, .arrival .aisle .down { opacity:0; }
+  .in-hall .welcome { animation:appear .78s ease-out .56s both; }
+  .in-hall .aisle .down { animation:invite .62s ease-out 1.09s both; }
+  .in-hall picture { animation:illuminate 1.52s ease both; }
+  @keyframes illuminate { from { filter:brightness(.44); } to { filter:brightness(1); } }
+  @media (prefers-reduced-motion:no-preference) {
+    .cover:not(.complete) .paper { animation:develop 1.31s ease-in-out 1.94s both; }
+    .cover:not(.complete) .arch { animation:portrait 1.15s cubic-bezier(.16,.7,.21,1) 2.21s both; }
+    .cover:not(.complete) h1 { animation:appear .69s ease 2.65s both; }
+    .cover:not(.complete) .when { animation:appear .7s ease 2.94s both; }
+    .cover:not(.complete) .signature { animation:appear .7s ease 3.08s both; }
+    .cover:not(.complete) .down, .controls:not(.complete) { animation:invite .54s ease-out 3.36s both; }
+    .down :global(svg) { animation:hint 2.4s ease-in-out 4s 3; }
+    @keyframes develop { from { opacity:0; } to { opacity:1; } }
+    @keyframes portrait {
+      from { opacity:0; clip-path:inset(-40% -20% 100%); transform:translateY(12px); }
+      to { opacity:1; clip-path:inset(-40% -20% -20%); transform:translateY(0); }
+    }
+    @keyframes appear { from { opacity:0; translate:0 10px; } to { opacity:1; translate:0 0; } }
+    @keyframes invite { from { visibility:hidden; opacity:0; } to { visibility:visible; opacity:1; } }
+    @keyframes hint { 50% { transform:translateY(3px); } }
   }
 </style>
