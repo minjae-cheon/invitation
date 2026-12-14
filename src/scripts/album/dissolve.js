@@ -324,8 +324,8 @@ export function createRenderer(el) {
     if (!shade) shade = texture(light)
     items = pages.map((page, i) => {
       // Only the flower path and the hall need particle data.
-      const src = texture(page.canvas, false, i < 3 || i === 5)
-      if (i < 3 || i === 5) return { src }
+      const src = texture(page.canvas, false, i < 3)
+      if (i < 3) return { src }
       const { map, points } = pigmentField(page, i)
       const vbo = gl.createBuffer()
       gl.bindBuffer(gl.ARRAY_BUFFER, vbo)

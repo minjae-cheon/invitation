@@ -98,7 +98,7 @@ export function pageTurn(gl, build, bind) {
       gl.clear(gl.DEPTH_BUFFER_BIT)
     }
     gl.uniform1f(u.castShade, turning ? 1 : 0)
-    bind(1, items[5].src)
+    bind(1, items[0].src) // Common reverse
     bind(0, items[t > 0.0001 ? i + 1 : i].src)
     gl.uniform1f(u.front, 0)
     gl.drawArrays(gl.TRIANGLES, 0, 6)

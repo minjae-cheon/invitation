@@ -31,7 +31,7 @@ npm run preview
 
 ## 앨범과 예식 안내
 
-청첩장을 열거나 새로고침하면 흰 화면에 잠깐 머문 뒤 [우리, 결혼합니다](src/components/WeddingLettering.astro)가 손글씨로 쓰입니다. 표지에서 바다, 카페, 꽃길까지 자동으로 책장이 넘어가고 라온제나홀로 이어질 때만 그림이 금빛 입자로 흩어집니다. 전체 재생 시간은 약 32초입니다.
+청첩장을 열거나 새로고침하면 흰 화면에 잠깐 머문 뒤 [우리, 결혼합니다](src/components/WeddingLettering.astro)가 손글씨로 쓰입니다. 손글씨가 사라지면 바다가 펼쳐지고, 카페와 꽃길까지 자동으로 책장이 넘어갑니다. 마지막 꽃길이 금빛 입자로 흩어지면서 라온제나홀에 두 사람의 이름과 예식 일시가 나타납니다. 전체 재생 시간은 약 26초입니다.
 
 - 왼쪽 위 **건너뛰기**를 누르면 홀로 바로 이동합니다. 메뉴를 열거나 탭을 벗어난 동안에는 재생 시간이 흐르지 않습니다.
 - 화면을 왼쪽이나 위로 쓸어 넘기면 다음 장면으로 이동합니다. 마우스 휠을 아래로 내리거나 오른쪽·아래 방향키, Page Down, 스페이스바를 눌러도 됩니다.
@@ -44,7 +44,7 @@ npm run preview
 ## 바꿀 내용
 
 - [예식 정보](src/data/wedding.ts)에서 이름과 시간, 초대 문구, 장소와 지도 검색어를 관리합니다. 라온제나홀과 주소는 예식장 안내문으로 최종 확인하세요. `directions`에 교통·주차 안내, `venueLink`에 공식 홈페이지를 넣을 수 있습니다.
-- [도입부](src/components/Cover.astro)의 수채화 다섯 장은 `wedding.album`에서 표지, 바다, 카페 두 장, 꽃길 순으로 지정합니다. 세 장면의 문구는 `wedding.story`에서, 마지막 예식장 그림은 [laonzena.webp](public/images/laonzena.webp)에서 바꿉니다.
+- [도입부](src/components/Cover.astro)의 수채화 네 장은 `wedding.album`에서 바다, 카페 신랑, 카페 신부, 꽃길 순으로 지정합니다. 카페에서 신부 사진의 상대 크기는 `wedding.cafeBrideScale`로 조절합니다. 세 장면의 문구는 `wedding.story`에서, 마지막 예식장 그림은 [laonzena.webp](public/images/laonzena.webp)에서 바꿉니다.
 - [본문 갤러리](src/components/Gallery.astro)는 `wedding.gallery` 순서대로 표시됩니다. 현재 [스냅 폴더](public/images/snaps)의 `sample-01.webp`부터 `sample-06.webp`까지 여섯 장은 AI로 만든 예시입니다. 실제 촬영본이 준비되면 공개할 사진만 이 폴더에 넣고 `src`에 `snaps/wedding-01.webp` 같은 경로를, `alt`에 사진 설명을 입력하세요. `snaps/sample-`로 시작하는 경로는 예시용입니다. 참고용 원본이나 비공개 사진은 공개 폴더에 넣지 마세요.
 - `contacts`는 입력할 때만 보입니다. ‘마음 전하실 곳’은 메뉴와 본문에 항상 표시됩니다. `wedding.accounts`가 비어 있으면 신랑·신부 측의 예시 계좌가 표시되고 복사 버튼이 비활성화됩니다. 실제 계좌마다 `label`(신랑 측 또는 신부 측), `bank`(은행), `holder`(예금주), `number`(계좌번호)를 문자열로 입력하면 예시가 사라지고 같은 이름의 그룹에 모여 계좌별로 복사할 수 있습니다. 계좌와 연락처는 배포한 페이지에서 누구나 볼 수 있습니다.
 - 배경음악 [〈유월의 빛〉](public/audio/june-light.mp3)은 이 청첩장을 위해 만든 피아노 독주곡입니다. Simon Dalzell(Ivy Audio)이 녹음한 Versilian Studios의 [VSCO 2 CE Upright Piano](https://github.com/sgossner/VSCO-2-CE/tree/master/Keys/Upright%20Piano) 음원 샘플을 사용했습니다. 샘플의 라이선스는 [CC0 1.0](https://github.com/sgossner/VSCO-2-CE/blob/master/LICENSE)입니다.

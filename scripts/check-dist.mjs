@@ -53,12 +53,16 @@ const opening = home.match(/<header[^>]*id="top"[^>]*>(.*?)<\/header>/s)?.[1] ??
 const manifest = opening.match(/\sdata-prints="([^"]+)"/)?.[1]
 assert(manifest, 'Missing opening album')
 const prints = JSON.parse(manifest.replaceAll('&quot;', '"').replaceAll('&amp;', '&'))
-assert(Array.isArray(prints) && prints.length === 5, 'The cover and three spreads need five illustrations')
+assert(Array.isArray(prints) && prints.length === 4, 'Three story scenes need four illustrations')
+assert.doesNotMatch(opening, /class="front"|wedding-look\.webp/, 'Redundant opening cover')
+assert.match(opening, /id="hall".*?<h1\b.*?<time\b/s, 'The hall should introduce the names and date')
 for (const { src, alt } of prints) {
   assert(src.startsWith(site.pathname + 'images/') && alt.trim(), 'Invalid album image or missing description')
   checkResource(src, site)
 }
 const story = opening.match(/<section\b[^>]*id="story"[^>]*>(.*?)<\/section>/s)?.[1] ?? ''
+assert.deepEqual([...story.matchAll(/<figure\b[^>]*>(.*?)<\/figure>/gs)].map(([, fig]) =>
+  (fig.match(/<img\b/g) ?? []).length), [1, 2, 1], 'Expected the sea, cafe pair and flower path')
 assert.equal((story.match(/<figcaption\b/g) ?? []).length, 3, 'Expected three illustrated spreads')
 const fallback = [...opening.split('id="hall"')[0].matchAll(/<img\b[^>]*\ssrc="([^"]+)"/g)]
 assert.deepEqual(fallback.map(m => m[1]), prints.map(p => p.src), 'Static story differs from the album')

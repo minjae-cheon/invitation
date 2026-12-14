@@ -47,7 +47,7 @@ export function flat(el) {
     g.rotate(2 * angle)
     g.scale(-1, 1)
     g.translate(-x, -h / 2)
-    draw(5)
+    draw(0) // Common reverse
     g.fillStyle = light
     g.fillRect(0, 0, w, h)
     g.restore()

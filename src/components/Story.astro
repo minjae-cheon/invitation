@@ -4,21 +4,17 @@ import { portraitUrl } from '../lib/portrait'
 import WeddingLettering from './WeddingLettering.astro'
 
 const prints = wedding.album.map(({ src, alt }) => ({ src: portraitUrl(src), alt }))
-const spreads = [[1], [2, 3], [4]]
+const spreads = [[0], [1, 2], [3]]
 ---
 <!-- This is also the complete, readable version if graphics or scripts fail to load. -->
 <div class="prints" data-prints={JSON.stringify(prints)}>
-  <div class="front">
-    <div class="title"><WeddingLettering /></div>
-    <img {...prints[0]} width="623" height="623" fetchpriority="high" />
-    <h1>{wedding.groom} <span>♡</span> {wedding.bride}</h1>
-    <time datetime={start.toISOString()}>{koreanDate} {koreanTime}</time>
-    <p>{wedding.venue} {wedding.hall}</p>
-  </div>
-  <section id="story" aria-label="우리 이야기">
+  <section id="story" aria-label="우리 이야기" style={`--bride-scale:${wedding.cafeBrideScale}`}>
     {spreads.map((ids,i) => (
       <figure>
-        <div>{ids.map(id => <img {...prints[id]} width="623" height="623" />)}</div>
+        {i === 0 && <div class="title"><WeddingLettering /></div>}
+        <div class="photos">
+          {ids.map(id => <img {...prints[id]} width="623" height="623" fetchpriority={id === 0 ? 'high' : 'auto'} />)}
+        </div>
         <figcaption>{wedding.story[i]}</figcaption>
       </figure>
     ))}
@@ -28,18 +24,22 @@ const spreads = [[1], [2, 3], [4]]
       <source media="(min-aspect-ratio: 4/5)" srcset={portraitUrl('laonzena-wide.webp')} />
       <img src={portraitUrl('laonzena.webp')} width="941" height="1672" alt="하얀 꽃과 은하수 조명 사이로 걸어가는 두 사람" />
     </picture>
-    <p>{koreanDate} {koreanTime}<br/>{wedding.venue} {wedding.hall}</p>
+    <h1>{wedding.groom} <span>♡</span> {wedding.bride}</h1>
+    <time datetime={start.toISOString()}>{koreanDate} {koreanTime}</time>
+    <p>{wedding.venue} {wedding.hall}</p>
   </section>
 </div>
 <style>
   .prints { font: 400 17px/1.9 var(--serif); color: #493132; overflow:hidden; }
-  .front, figure, #hall { display:grid; justify-items:center; align-content:center; padding:50px 20px; min-height:100svh; }
+  figure, #hall { display:grid; justify-items:center; align-content:center; padding:50px 20px; min-height:100svh; }
   .title { width:min(68%,235px); margin-bottom:36px; color:#812e37; }
   img { width:min(95%,365px); margin:auto; }
-  h1 { font-size:22px; margin:28px 0 12px; letter-spacing:.09em; }
+  h1 { font-size:22px; margin:0 0 12px; letter-spacing:.09em; }
   h1 span { color:#812e37; padding:0 8px }
-  figure div { display:flex; width:min(100%,540px); }
-  figure img { min-width:0; }
+  .photos { display:flex; align-items:center; justify-content:center; gap:10px; width:min(100%,540px); }
+  .photos img { min-width:0; height:auto; }
+  .photos img:not(:only-child) { flex:1 1 0; }
+  .photos img + img { flex-grow:var(--bride-scale); }
   figcaption { white-space:pre-line; margin-top:32px; }
   #hall { background:#101725; color:white; }
   #hall img { width:min(90%,540px); height:auto; margin-bottom:20px; }
@@ -47,7 +47,6 @@ const spreads = [[1], [2, 3], [4]]
   :global(#top[data-album]) #story, :global(#top[data-album]) #hall {
     position:absolute; top:0; min-height:0; height:1px; padding:0; overflow:hidden;
   }
-  :global(#top[data-view="invitation"]) #story,
-  :global(#top[data-view="invitation"]) .front { display:none; }
+  :global(#top[data-view="invitation"]) #story { display:none; }
   :global(#top[data-album]) figure { min-height:0; padding:0; }
 </style>

@@ -4,9 +4,9 @@ import { wedding, koreanDate, koreanTime, year, month, day, weekday } from '../.
 const date = koreanDate + ' ' + koreanTime
 const place = wedding.venue + ' ' + wedding.hall
 export const words = [
-  wedding.groom + '와 ' + wedding.bride + '의 결혼식',
+  '우리, 결혼합니다',
   ...wedding.story,
-  date + '\n' + place,
+  wedding.groom + '와 ' + wedding.bride + '의 결혼식\n' + date + '\n' + place,
 ]
 
 // The press paints one flat sheet at device resolution. Its front and reverse
@@ -143,30 +143,16 @@ function label(g, str, x, y, size, font, c, spacing = 0) {
   g.fillText(str, x + spacing * 0.5, y)
   g.restore()
 }
-// The pen overlay and printed cover use the very same title box, even after
-// rotation. Wide sheets pair each illustration with its text side by side.
+// Wide sheets pair each illustration with its text side by side.
 export function composition(width, height, toolbarBottom) {
   const ratio = width / height
   const wide = ratio >= 0.8
   const w = wide ? Math.max(580, Math.min(960, 540 * ratio), 390 * ratio) : 390
   const h = w / ratio
   const safeTop = (toolbarBottom + 10) * w / width
-  const title = wide
-    ? { x: w * 0.735, y: h * 0.32, width: Math.min(254, w * 0.383) }
-    : { x: 195, y: Math.max(h * 0.14, safeTop + 23), width: 236 }
-  return { w, h, wide, title, safeTop }
+  return { w, h, wide, safeTop }
 }
 
-function printGreeting(g, title, ink) {
-  const box = ink.viewBox.baseVal
-  const scale = title.width / box.width
-  mark(g, title.x, title.y, scale, 0, () => {
-    g.translate(-box.width / 2, -box.height / 2)
-    for (const stroke of ink.querySelectorAll('path')) {
-      path(g, stroke.getAttribute('d'), null, wine, +stroke.getAttribute('stroke-width'))
-    }
-  })
-}
 function caption(g, i, y, c, size, x = 195) {
   // The hall already shows the full date in display type above these lines.
   const lines = i === 4 ? [weekday + '요일 ' + koreanTime, place] : words[i].split('\n')
@@ -254,27 +240,21 @@ function ceremonyDate(g, x, y, color) {
   for (const dx of [-23, 53]) path(g, 'M' + (x + dx - 6) + ' ' + (y + 2) + 'l12 -37', null, color, 0.7)
 }
 
-function spread(g, i, { w, h, title }, ink, photo) {
-  const x = title.x
-  const size = Math.min(w * 0.44, h * 0.78)
+function spread(g, i, { w, h }, photo) {
+  const x = w * 0.735
   if (i === 2) {
     const side = Math.min(w * 0.293, h * 0.50)
-    photo(2, w * 0.262 - side * 0.29, h * 0.5 - side * 0.29, side, side, 'print', -0.079)
-    photo(3, w * 0.262 + side * 0.29, h * 0.5 + side * 0.29, side, side, 'print', 0.065)
+    const small = side * wedding.cafeBrideScale
+    photo(1, w * 0.262 - side * 0.29, h * 0.5 - side * 0.29, side, side, 'print', -0.079)
+    photo(2, w * 0.262 + side * 0.32, h * 0.5 + side * 0.30, small, small, 'print', 0.065)
   } else {
-    photo(i === 3 ? 4 : i, w * 0.267, h * 0.52, size, size, i === 3 ? 'stamp' : 'print', -0.023)
+    const size = Math.min(w * 0.44, h * 0.78)
+    photo(i === 3 ? 3 : 0, w * 0.267, h * 0.52, size, size, i === 3 ? 'stamp' : 'print', -0.023)
   }
-  if (i === 0) {
-    printGreeting(g, title, ink)
-    couple(g, x, h * 0.505, deep, wine)
-    label(g, date, x, h * 0.64, 16, '"Gowun Batang"', deep, 0.21)
-    label(g, place, x, h * 0.64 + 29, 15.8, '"Gowun Batang"', deep, 0.28)
-  } else {
-    if (i === 1) mark(g, x, h * 0.376, 0.86, 0, () => wave(g, sea))
-    if (i === 2) heart(g, x, h * 0.376, 1.2, wine)
-    if (i === 3) crest(g, x, h * 0.376, 0.72, green)
-    caption(g, i, h * 0.56, [wine, sea, deep, green][i], Math.min(22, w * 0.0255), x)
-  }
+  if (i === 1) mark(g, x, h * 0.376, 0.86, 0, () => wave(g, sea))
+  if (i === 2) heart(g, x, h * 0.376, 1.2, wine)
+  if (i === 3) crest(g, x, h * 0.376, 0.72, green)
+  caption(g, i, h * 0.56, [null, sea, deep, green][i], Math.min(22, w * 0.0255), x)
 }
 
 function wideHall(g, { w, h }, hall) {
@@ -296,8 +276,8 @@ function wideHall(g, { w, h }, hall) {
   caption(g, 4, y + 44, milk, 16.5, w / 2)
 }
 
-export function inkedPage(i, layout, wpx, hpx, imgs, hall, ink) {
-  const { w: width, h, wide, title, safeTop } = layout
+export function inkedPage(i, layout, wpx, hpx, imgs, hall) {
+  const { w: width, h, wide, safeTop } = layout
   const canvas = sheet(wpx, hpx),
     g = canvas.getContext('2d'),
     scale = wpx / width,
@@ -305,7 +285,8 @@ export function inkedPage(i, layout, wpx, hpx, imgs, hall, ink) {
   g.scale(scale, hpx / h)
   g.lineJoin = 'round'
   g.lineCap = 'round'
-  const stock = ['#fcf9f0', '#f4f7f3', '#fbf5eb', '#faf8ef', '#101725', '#f3efe1'][i]
+  // Slot 0 holds the common reverse. Slots 1–4 match the scenes after the pen overlay.
+  const stock = ['#f3efe1', '#f4f7f3', '#fbf5eb', '#faf8ef', '#101725'][i]
   g.fillStyle = stock
   g.fillRect(0, 0, width, h)
   function photo(id, x, y, bw, bh, style = 'edge', roll = 0) {
@@ -349,45 +330,35 @@ export function inkedPage(i, layout, wpx, hpx, imgs, hall, ink) {
     })
     return { w, height }
   }
-  if (wide && i < 4) {
-    spread(g, i, layout, ink, photo)
+  if (i === 0) {
+    // Faint two-colour botanical block print on the reverse of the leaves.
+    g.globalAlpha = 0.33
+    for (let a = -1; a < h / 93 + 2; a++)
+      for (let b = -1; b <= width / 76 + 1; b++) {
+        sprig(g, b * 76 + (a % 2 ? 38 : 0), a * 93, 0.77, b % 2 ? -0.24 : 0.24, '#708567')
+      }
+    g.globalAlpha = 1
+  } else if (wide && i < 4) {
+    spread(g, i, layout, photo)
   } else if (wide && i === 4) {
     wideHall(g, layout, hall)
-  } else if (i === 0) {
-    printGreeting(g, title, ink)
-    const top = Math.max(h * 0.207, title.y + 36)
-    const bottom = h * 0.669
-    photo(0, 195, (top + bottom) / 2, 334, bottom - top)
-    const nameLine = h * 0.748
-    label(g, wedding.groom, 138, nameLine, 22, '"Gowun Batang"', deep, 2.6)
-    label(g, wedding.bride, 252, nameLine, 22, '"Gowun Batang"', deep, 2.6)
-    mark(g, 195, nameLine - 8, 1.17, -0.07, () => {
-      path(
-        g,
-        'M0 5.2C-2.1 3.4-6.2 .3-6.2-2.7C-6.2-6.5-2.1-6.9 0-3.5C2.3-7.2 6.2-6.2 6.2-2.8Q6.1 .3 0 5.2Z',
-        null,
-        wine,
-        1.05,
-      )
-    })
-    label(g, date, 195, h * 0.818, 16, '"Gowun Batang"', deep, 0.21)
-    label(g, place, 195, h * 0.818 + 29, 15.8, '"Gowun Batang"', deep, 0.28)
   } else if (i === 1) {
-    const edge = h >= 620 && imgs[1].naturalWidth === imgs[1].naturalHeight
+    const edge = h >= 620 && imgs[0].naturalWidth === imgs[0].naturalHeight
     const high = edge ? 392 : Math.min(326, h - safeTop - 186)
     const top = edge ? 0 : safeTop + 10
-    const { height } = photo(1, 195, top + high / 2, high, high, edge ? 'soft' : 'print')
+    const { height } = photo(0, 195, top + high / 2, high, high, edge ? 'soft' : 'print')
     const base = top + (high + height) / 2
     mark(g, 195, base + (h - base) * 0.245, 0.82, 0, () => wave(g, sea))
     caption(g, 1, base + (h - base) * (edge ? 0.54 : 0.626), sea, 19.2)
   } else if (i === 2) {
     const height = Math.min(395, h * 0.54, h * 0.72 - safeTop - 50)
     const side = height * 0.56, drift = height * 0.22
-    const center = Math.max(h * 0.365, safeTop + 16 + height / 2)
+    const center = Math.max(h * 0.383, safeTop + 16 + height / 2)
+    const small = side * wedding.cafeBrideScale
     sprig(g, 315, h * 0.285, 0.93, 0.32, wine)
     sprig(g, 70, h * 0.636, 0.81, -0.32, wine)
-    photo(2, 140, center - drift, side, side, 'print', -0.071)
-    photo(3, 251, center + drift, side, side, 'print', 0.063)
+    photo(1, 140, center - drift, side, side, 'print', -0.071)
+    photo(2, 260, center + drift - 5, small, small, 'print', 0.063)
     heart(g, 195, h * 0.724, 0.96, wine)
     caption(g, 2, h * 0.811, deep, 18.55)
   } else if (i === 3) {
@@ -396,8 +367,8 @@ export function inkedPage(i, layout, wpx, hpx, imgs, hall, ink) {
     const high = Math.min(h >= 701 ? 390 : 305, h * 0.92 - textY - 60)
     crest(g, 195, crestY, 0.67, green)
     caption(g, 3, textY, green, 19.1)
-    const tight = imgs[4].naturalWidth === imgs[4].naturalHeight && high === 390
-    photo(4, 195, Math.max(h * 0.61, textY + 60 + high / 2), tight ? 392 : 321, high, tight ? 'soft' : 'stamp')
+    const tight = imgs[3].naturalWidth === imgs[3].naturalHeight && high === 390
+    photo(3, 195, Math.max(h * 0.61, textY + 60 + high / 2), tight ? 392 : 321, high, tight ? 'soft' : 'stamp')
   } else if (i === 4) {
     const iw = Math.max(390, (h * 0.92 * hall.naturalWidth) / hall.naturalHeight),
       ih = (iw * hall.naturalHeight) / hall.naturalWidth
@@ -421,14 +392,6 @@ export function inkedPage(i, layout, wpx, hpx, imgs, hall, ink) {
     couple(g, 195, Math.max(safeTop + 23, h * 0.146), milk, gold)
     ceremonyDate(g, 195, h * 0.746, gold)
     caption(g, 4, h * 0.836, milk, 16.5)
-  } else {
-    // Faint two-colour botanical block print on the reverse of the leaves.
-    g.globalAlpha = 0.33
-    for (let a = -1; a < h / 93 + 2; a++)
-      for (let b = -1; b <= width / 76 + 1; b++) {
-        sprig(g, b * 76 + (a % 2 ? 38 : 0), a * 93, 0.77, b % 2 ? -0.24 : 0.24, '#708567')
-      }
-    g.globalAlpha = 1
   }
   texture(g, width, h, i === 4 ? 0.12 : 0.27)
   return { canvas, hits, stock, width }

@@ -1,4 +1,4 @@
-import { ease, lerp, limit, smooth } from './math.js'
+import { ease, limit, smooth } from './math.js'
 import { inkedPage, branches, words, composition } from './pages.js'
 import { createRenderer } from './dissolve.js'
 import { flat } from './flat.js'
@@ -9,10 +9,11 @@ const menu = get('#menu'), intro = get('#intro'), ink = get('#ink')
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 const inStory = () => root.dataset.view === 'story'
 
-// Milliseconds. The first picture gets its full reading time after the ink settles.
-const blank = 1200, writing = 3300, revealEnd = 7200
-const holds = [revealEnd + 3900, 4100, 4900, 4300]
-const turns = [1500, 1500, 1500, 3000]
+// The handwritten introduction dissolves directly into the sea. The three
+// illustrated scenes keep their full reading time after each transition.
+const blank = 1200, writing = 3300
+const holds = [blank + writing + 650, 4100, 4900, 4300]
+const turns = [1750, 1500, 1500, 3000]
 let stage = get('#stage'), renderer, images, hall, leaves, prints = []
 let width, height, cw, ch, sheet
 let page = 0, elapsed = 0
@@ -28,12 +29,12 @@ function layout() {
   sheet = composition(width, height, get('.controls').getBoundingClientRect().bottom)
 }
 function print(index) {
-  return inkedPage(index, sheet, cw, ch, images, hall, ink.querySelector('svg'))
+  return inkedPage(index, sheet, cw, ch, images, hall)
 }
 function press() {
   stage.width = cw
   stage.height = ch
-  prints = Array.from({ length: 6 }, (_, i) => print(i))
+  prints = Array.from({ length: 5 }, (_, i) => print(i))
   renderer.setPages(prints, leaves)
   draw(true)
 }
@@ -72,30 +73,23 @@ function enterInvitation() {
   history.replaceState({ ...history.state, invitation: true }, '')
   if (hall) showHall()
 }
-function lettering() {
-  if (page || elapsed >= revealEnd) {
-    intro.hidden = true
-    return
-  }
-  const lift = ease(elapsed, 5050, 6100)
-  const reveal = ease(elapsed, 5850, revealEnd)
-  const { title, w, h } = sheet
-  const dx = width * (title.x / w - 0.5) * lift
-  const dy = height * (title.y / h - 0.5) * lift
-  const scale = lerp(1, title.width / w * width / Math.min(420, width * .67), lift)
-  ink.style.setProperty('--written', limit((elapsed - blank) / writing))
-  ink.style.transform = `translate(-50%,-50%) translate(${dx}px,${dy}px) scale(${scale})`
-  intro.style.setProperty('--reveal', (1 - reveal) * 100 + '%')
-  intro.style.opacity = 1 - ease(reveal, 0.8, 1)
+function lettering(t) {
+  // A swipe during handwriting fades the existing strokes in place.
+  if (!t) ink.style.setProperty('--written', limit((elapsed - blank) / writing))
+  const fade = ease(t, 0, 0.48)
+  ink.style.opacity = 1 - fade
+  ink.style.transform = `translate(-50%,-50%) translateY(${-12 * fade}px)`
+  intro.style.setProperty('--reveal', (1 - smooth(t)) * 100 + '%')
 }
 function draw(force = false) {
   if (!inStory()) return
-  lettering()
   const t = limit((elapsed - holds[page]) / turns[page])
-  const phase = page === 3 ? drift(t) : smooth(t)
+  const phase = page === 0 ? 0 : page === 3 ? drift(t) : smooth(t)
+  if (page === 0) lettering(t)
+  else intro.hidden = true
   showPage(Math.min(3, page + Math.round(phase)))
-  if (force || phase || (intro.hidden && clock - lastDraw > 60)) {
-    renderer.render(page, phase, clock / 1000)
+  if (force || phase || ((page || t) && clock - lastDraw > 60)) {
+    renderer.render(Math.max(1, page), phase, clock / 1000)
     lastDraw = clock
   }
 }

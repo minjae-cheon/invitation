@@ -14,9 +14,9 @@ export const wedding = {
     '어느새 그 풍경보다\n옆에서 웃는 얼굴이 더 좋았습니다.',
     '이제는 그 사람과 나란히\n한평생을 걷기로 했습니다.',
   ],
-  // Watercolor artwork for the opening only.
+  // The bride is framed closer in the cafe watercolor.
+  cafeBrideScale: 0.84,
   album: [
-    { src: 'wedding-look.webp', alt: '꽃 사이에서 서로 마주 보고 웃는 민재와 민지' },
     { src: 'seaside.webp', alt: '바위 위에 나란히 앉아 바다를 바라보는 두 사람' },
     { src: 'cafe-groom.webp', alt: '카페에서 마주 본 민재' },
     { src: 'cafe-bride.webp', alt: '카페에서 마주 본 민지' },
