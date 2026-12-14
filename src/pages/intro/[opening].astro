@@ -6,4 +6,4 @@ export function getStaticPaths() {
   return openings.map(({ id }) => ({ params: { opening: id }, props: { opening: id } }))
 }
 ---
-<Invitation opening={Astro.props.opening} />
+<Invitation opening={Astro.props.opening} minimal={false} />

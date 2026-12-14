@@ -3,8 +3,7 @@ import GuestSnapArt from '../components/GuestSnapArt.astro';
 import Layout from '../layouts/Layout.astro';
 import { wedding } from '../data/wedding';
 
-interface Props { minimal?: boolean }
-const home = import.meta.env.BASE_URL + (Astro.props.minimal ? 'minimal/' : '') + '#hall';
+const home = import.meta.env.BASE_URL + '#hall';
 ---
 
 <Layout title="하객 스냅">

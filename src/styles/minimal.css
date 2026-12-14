@@ -1,4 +1,4 @@
-/* These rules are loaded by the separate minimal invitation only. */
+/* Keep the original opening previews independent of the default design. */
 #top[data-minimal] + .controls { box-shadow: 0 0 0 1px #50423412; background: #fffdf8ed; }
 #top[data-minimal] #skip-story { font-size: 12px; color: #5d554d; }
 #top[data-minimal] ~ :is(.controls, #menu, main, footer) {

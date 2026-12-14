@@ -1,5 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro'
+import '../styles/minimal.css'
 import GuestSnapArt from '../components/GuestSnapArt.astro'
 import Cover from '../components/Cover.astro'
 import Accounts from '../components/Accounts.astro'
@@ -10,9 +11,9 @@ import { wedding, names } from '../data/wedding'
 import { Phone, MessageCircle, MapPin, Copy, Share2, LinkHorizontal, Camera, ChevronUp, ArrowUpRight } from '@lucide/astro'
 
 interface Props { opening?: import('../data/openings').Opening; minimal?: boolean }
-const { minimal = false } = Astro.props
+const { minimal = true } = Astro.props
 const base = import.meta.env.BASE_URL
-const snapUrl = base + (minimal ? 'minimal/snap/' : 'snap/')
+const snapUrl = base + 'snap/'
 const destination = encodeURIComponent(wedding.venue)
 ---
 <Layout>
@@ -91,7 +92,7 @@ const destination = encodeURIComponent(wedding.venue)
 <script>
   import '../scripts/reveal'
   import { description, names } from '../data/wedding'
-  const link = new URL(import.meta.env.BASE_URL + (document.querySelector('main.minimal') ? 'minimal/' : ''), window.location.origin).href
+  const link = new URL(import.meta.env.BASE_URL, window.location.origin).href
   const notice = document.getElementById('notice')!
   let timeout: number
   function inform(text: string) {

@@ -38,19 +38,18 @@ function checkPage(route) {
 
 const home = checkPage('')
 const snap = checkPage('snap/')
-const minimal = checkPage('minimal/')
-const minimalSnap = checkPage('minimal/snap/')
+const legacyMinimal = checkPage('minimal/')
+const legacySnap = checkPage('minimal/snap/')
 const editions = checkPage('compare/')
-assert.doesNotMatch(home, /<header\b[^>]*data-minimal/)
-assert.match(home, /class="birds".*?class="flourish"/s)
-assert.match(minimal, /<header\b[^>]*data-minimal="true"/)
-assert.doesNotMatch(minimal, /class="(?:birds|flourish)"/)
-assert.match(minimal, /data-variant="a".*?wedding-look\.webp.*?id="ink".*?id="petals"/s)
-assert(minimal.includes('href="/invitation/minimal/snap/"'))
-assert(minimalSnap.includes('href="/invitation/minimal/#hall"') && minimalSnap.includes('id="snap-files"'))
-for (const route of ['', 'minimal/']) {
-  assert(editions.includes(`href="${site.pathname + route}"`), 'Missing invitation link: ' + route)
+for (const page of [home, legacyMinimal]) {
+  assert.match(page, /<header\b[^>]*data-minimal="true"/)
+  assert.match(page, /<main\b[^>]*class="minimal"/)
+  assert.doesNotMatch(page, /class="(?:birds|flourish)"/)
+  assert.match(page, /data-variant="a".*?wedding-look\.webp.*?id="ink".*?id="petals"/s)
+  assert(page.includes('href="/invitation/snap/"'), 'Missing guest snap link')
+  assert(!page.includes('images/guest-snap.webp'), 'Unexpected snap illustration on the minimal invitation')
 }
+assert.match(editions, /href="\/invitation\/intro\/a\/".*?href="\/invitation\/"/s, 'Comparison should link to the original and the default invitation in order')
 const music = home.match(/<audio\b[^>]*>/)?.[0] ?? ''
 assert.match(music, /src="\/invitation\/audio\/[^"]+\.mp3"/, 'Missing local background music')
 assert.match(music, /preload="metadata"/)
@@ -71,11 +70,13 @@ assert(Array.isArray(prints) && prints.length === 4, 'Three story scenes need fo
 assert.doesNotMatch(opening, /class="front"/, 'Redundant opening cover')
 assert.match(opening, /id="intro".*?data-variant="a".*?<img\b[^>]*wedding-look\.webp.*?id="ink".*?<canvas\b[^>]*id="petals"/s, 'Missing watercolor, lettering or petals')
 const captions = html => [...html.matchAll(/<figcaption\b[^>]*>(.*?)<\/figcaption>/gs)].map(m => m[1])
-assert.deepEqual(captions(minimal), wedding.story)
+assert.deepEqual(captions(legacyMinimal), wedding.story)
 const comparison = checkPage('intro/')
 for (const { id } of openings) {
   const route = 'intro/' + id + '/'
   const preview = checkPage(route)
+  assert.doesNotMatch(preview, /<header\b[^>]*data-minimal/)
+  if (id === 'a') assert.match(preview, /class="birds".*?class="flourish"/s)
   assert(comparison.includes(`href="${site.pathname + route}"`), 'Missing preview link: ' + id)
   assert(preview.includes(`data-variant="${id}"`), 'Wrong opening: ' + id)
   assert.match(preview, /id="intro".*?<img\b[^>]*wedding-look\.webp.*?id="ink"/s)
@@ -113,12 +114,11 @@ const rsvpForm = home.match(/<form[^>]*id="rsvp-form"[^>]*>(.*?)<\/form>/s)?.[1]
 const message = rsvpForm.match(/<textarea[^>]*name="message"[^>]*>/)?.[0] ?? ''
 assert.match(message, /maxlength="300"/, 'Missing RSVP message or length limit')
 assert.doesNotMatch(message, /\brequired\b/, 'RSVP message must be optional')
-for (const page of [home, snap]) {
+for (const page of [snap, legacySnap]) {
+  assert(page.includes('href="/invitation/#hall"') && page.includes('id="snap-files"'), 'Incomplete guest snap page')
   assert(page.includes('images/guest-snap.webp'), 'Missing guest snap illustration')
-  assert(!page.includes('images/hands.webp'), 'Old wedding band illustration still present')
 }
-assert(home.includes('href="/invitation/snap/"'), 'Missing guest snap link')
-assert(snap.includes('href="/invitation/#hall"') && snap.includes('id="snap-files"'), 'Incomplete guest snap page')
+assert(!(home + snap + legacyMinimal + legacySnap).includes('images/hands.webp'), 'Old wedding band illustration still present')
 const sections = ['invitation', 'calendar', 'location', 'gallery', 'rsvp', 'accounts', 'snap']
 const main = home.match(/<main\b[^>]*>(.*?)<\/main>/s)?.[1] ?? ''
 const sectionIds = [...main.matchAll(/<section\b[^>]*\sid="([^"]+)"/g)].map(m => m[1])
