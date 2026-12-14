@@ -49,11 +49,13 @@ const lines = strokes.map(([d, duration, width], index) => {
 ---
 <svg class="lettering" viewBox="0 0 550 100" role="img" aria-label="우리, 결혼합니다" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
   {lines.map(({ d, width, delay, duration }) => (
-    <path d={d} stroke-width={width} pathLength="100" style={`--delay:${80 + delay / elapsed * 1750}ms;--duration:${duration / elapsed * 1750}ms`} />
+    <path d={d} stroke-width={width} pathLength="100" style={`--from:${delay / elapsed};--length:${duration / elapsed}`} />
   ))}
 </svg>
 <style>
   .lettering { width:100%; overflow: visible; }
-  :global(#intro) path { stroke-dasharray:100 101; animation: write var(--duration) linear var(--delay) both; }
-  @keyframes write { from { stroke-dashoffset:101 } to { stroke-dashoffset:0 } }
+  :global(#intro) path {
+    stroke-dasharray:100 101;
+    stroke-dashoffset:clamp(0, calc(101 * (1 - (var(--written, 0) - var(--from)) / var(--length))), 101);
+  }
 </style>

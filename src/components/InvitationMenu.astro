@@ -1,0 +1,130 @@
+---
+import {
+  ArrowUpRight, CalendarDays, Camera, ChevronRight, Gift, Heart,
+  Images, MailOpen, MapPin, MessageCircleHeart, Share2, X,
+} from '@lucide/astro'
+import { wedding } from '../data/wedding'
+
+const links = [
+  { label: '초대합니다', href: '#invitation', Icon: MailOpen },
+  { label: '예식 일시', href: '#calendar', Icon: CalendarDays },
+  { label: '오시는 길', href: '#location', Icon: MapPin },
+  { label: '웨딩 스냅', href: '#gallery', Icon: Images },
+  { label: '참석 여부 · 축하 인사', href: '#rsvp', Icon: MessageCircleHeart },
+  { label: '마음 전하실 곳', href: '#accounts', Icon: Gift },
+  { label: '하객 스냅', href: import.meta.env.BASE_URL + 'snap/', Icon: Camera },
+]
+---
+<dialog id="menu" aria-label="청첩장 메뉴">
+  <div class="heading">
+    <p>{wedding.groom}<Heart size={13} stroke-width={1.6} aria-hidden="true"/>{wedding.bride}</p>
+    <button type="button" class="close" aria-label="메뉴 닫기"><X size={22} stroke-width={1.5} /></button>
+  </div>
+  <nav aria-label="청첩장 바로가기">
+    {links.map(({ label, href, Icon }) => (
+      <a href={href}>
+        <Icon size={18} stroke-width={1.5} aria-hidden="true"/>
+        <span>{label}</span>
+        {href.startsWith('#')
+          ? <ChevronRight size={15} stroke-width={1.5} aria-hidden="true"/>
+          : <ArrowUpRight size={16} stroke-width={1.5} aria-hidden="true"/>}
+      </a>
+    ))}
+    <button class="share" type="button" data-share>
+      <Share2 size={16} stroke-width={1.6} aria-hidden="true"/>청첩장 공유하기
+    </button>
+  </nav>
+</dialog>
+
+<script>
+  const menu = document.querySelector<HTMLDialogElement>('#menu')!
+  const menuButton = document.querySelector<HTMLButtonElement>('#open-menu')!
+  menuButton.setAttribute('aria-controls', menu.id)
+  menuButton.setAttribute('aria-expanded', 'false')
+  menuButton.addEventListener('click', () => {
+    menuButton.focus({ preventScroll: true })
+    menu.showModal()
+    menu.querySelector('nav')!.scrollTop = 0
+    menuButton.setAttribute('aria-expanded', 'true')
+  })
+  menu.addEventListener('close', () => menuButton.setAttribute('aria-expanded', 'false'))
+  menu.addEventListener('click', event => {
+    // Let the native anchor and the album's delegated listener handle the destination.
+    if (event.target instanceof Element && event.target.closest('a, button')) {
+      menu.close()
+      return
+    }
+    if (event.target !== menu) return
+    const { left, right, top, bottom } = menu.getBoundingClientRect()
+    if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
+      menu.close()
+    }
+  })
+</script>
+
+<style>
+  #menu {
+    --edge: max(12px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+    --gutter: clamp(14px, 5.5vw, 24px);
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(368px, calc(100vw - 32px));
+    max-height: 94vh;
+    max-height: calc(100dvh - 2 * var(--edge));
+    overflow: hidden;
+    padding: 0;
+    border: 0;
+    border-radius: 20px;
+    background: var(--paper);
+    color: var(--green);
+    box-shadow: 0 18px 70px #181c183d;
+  }
+  #menu[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  #menu::backdrop { background: #171d19a8; }
+  .heading { position: relative; display: grid; place-items: center; min-height: clamp(58px, 8dvh, 74px); }
+  .heading p {
+    display: flex; align-items: center; gap: 10px;
+    font: 400 19px/1.5 var(--serif); letter-spacing: .06em; color: #473c31;
+  }
+  .heading p :global(svg) { color: #a16747; }
+  .close {
+    display: grid; place-items: center; width: 44px; height: 44px;
+    position: absolute; right: 8px; top: calc(50% - 22px); border-radius: 50%;
+  }
+  nav {
+    display: grid; align-content: start; min-height: 0;
+    overflow-y: auto; overscroll-behavior: contain;
+    padding: 0 var(--gutter) var(--gutter);
+  }
+  nav a {
+    display: flex; align-items: center; gap: 13px;
+    min-height: clamp(46px, 6.25dvh, 54px);
+    padding: 6px 8px; border-top: 1px solid #e7e5d9;
+    font: 400 17px/1.45 var(--serif); text-align: left;
+  }
+  nav a span { flex: 1; color: var(--ink); }
+  nav a :global(svg:last-child) { color: #848976; }
+  .share {
+    display: flex; align-items: center; justify-content: center; gap: 9px;
+    width: 100%; min-height: 46px; margin-top: 14px;
+    color: var(--paper); background: var(--green); border-radius: 99px;
+    font: 450 15px/1.4 var(--sans);
+  }
+  :focus-visible { outline-offset: -3px; }
+  .share:focus-visible { outline-color: var(--paper); }
+  @media (hover: hover) {
+    nav a:hover, .close:hover { background: #f3f2e9; }
+    .share:hover { background: #384f30; }
+  }
+  @media (min-width: 500px) and (max-height: 535px) {
+    #menu {
+      --gutter: 14px;
+      width: min(586px, calc(100vw - 2 * max(16px, env(safe-area-inset-left), env(safe-area-inset-right))));
+    }
+    .heading { min-height: 48px; }
+    nav { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; }
+    nav a { font-size: 16px; gap: 9px; padding-inline: 5px; min-height: 45px; }
+    .share { margin: 0; min-height: 44px; }
+  }
+</style>

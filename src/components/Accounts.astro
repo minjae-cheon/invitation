@@ -4,11 +4,13 @@ import { wedding } from '../data/wedding'
 
 // Keep the sample rows out of the live account data and the copy handler.
 const preview = wedding.accounts.length === 0
-const samples = ['신랑', '신부'].flatMap((side, index) => [
-  { label: side + ' 측', holder: side, bank: '유월은행', number: '06XX-12-000' + (index + 1) },
-  { label: side + ' 측', holder: side + ' 아버지', bank: '나뭇잎은행', number: '11XX-20-000' + (index + 1) },
-  { label: side + ' 측', holder: side + ' 어머니', bank: '꽃길은행', number: '27XX-06-000' + (index + 1) },
-])
+const samples = [
+  { label: '신랑 측', holder: '신랑', bank: '유월은행', number: '06XX-12-0001' },
+  { label: '신랑 측', holder: '신랑 어머니', bank: '꽃길은행', number: '27XX-06-0001' },
+  { label: '신부 측', holder: '신부', bank: '유월은행', number: '06XX-12-0002' },
+  { label: '신부 측', holder: '신부 아버지', bank: '나뭇잎은행', number: '11XX-20-0002' },
+  { label: '신부 측', holder: '신부 어머니', bank: '꽃길은행', number: '27XX-06-0002' },
+]
 const accounts = preview
   ? samples
   : wedding.accounts.filter(a => a.bank.trim() && a.holder.trim() && a.number.trim())

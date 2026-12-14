@@ -362,20 +362,6 @@ export function inkedPage(i, h, wpx, hpx, imgs, hall, ink) {
       }
     g.globalAlpha = 1
   }
-  if (i < 4) {
-    const color = [wine, sea, wine, green][i],
-      y = h * 0.956
-    for (let j = 0; j < 5; j++) {
-      const x = 195 + (j - 2) * 14
-      if (j === i) heart(g, x, y, 0.58, color)
-      else {
-        g.fillStyle = color + '72'
-        g.beginPath()
-        g.arc(x, y, 1.25, 0, Math.PI * 2)
-        g.fill()
-      }
-    }
-  }
   texture(g, h, i === 4 ? 0.12 : 0.27)
   return { canvas, hits, stock }
 }

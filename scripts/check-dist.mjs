@@ -65,7 +65,7 @@ assert.deepEqual(fallback.map(m => m[1]), prints.map(p => p.src), 'Static story 
 assert.match(opening, /id="story".*?id="hall".*?<img\b[^>]*\ssrc="[^"]+"/s, 'Missing hall after the story')
 assert.match(opening, /id="prologue"/, 'Missing separate story screen')
 assert.match(opening, /<canvas\b[^>]*id="stage"/, 'Missing animated album')
-for (const id of ['back', 'next']) {
+for (const id of ['back', 'next', 'story-playback', 'skip-story']) {
   assert(opening.includes(`id="${id}"`), `Missing album control: ${id}`)
 }
 assert.doesNotMatch(opening, /id="(?:again|pick|photos)"|<dialog\b|<input\b[^>]*type="file"/, 'Unexpected preview controls')
@@ -100,7 +100,8 @@ if (!wedding.accounts.length) {
   assert.match(accounts, /id="accounts-preview"/, 'Sample accounts need a visible notice')
   assert.doesNotMatch(accounts, /\sdata-copy\b/, 'Sample accounts must not be copied')
   const buttons = accounts.match(/<button\b[^>]*>/g) ?? []
-  assert(buttons.length > 0 && buttons.every(button => /\sdisabled\b/.test(button)), 'Disable all sample account buttons')
+  assert.equal(buttons.length, 5, 'Expected five sample accounts')
+  assert(buttons.every(button => /\sdisabled\b/.test(button)), 'Disable all sample account buttons')
 } else {
   assert.doesNotMatch(accounts, /id="accounts-preview"/, 'Remove samples when real accounts are supplied')
 }
