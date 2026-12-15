@@ -1,10 +1,30 @@
 import assert from 'node:assert/strict'
 import { phases, tasks } from '../src/data/preparation.ts'
 import { wedding } from '../src/data/wedding.ts'
+import { arrangeDocuments, nextDocumentLayout, validateDocumentName } from '../src/lib/document-layout.ts'
 import {
   checkTodo, describe, dueText, fieldValue, initialPrep, progress, removeMemo, removeTodo,
   restoreTodos, saveMemo, saveTodo, setField, setTodoResult, setTodoSchedule, stepKey, timeline, todoMonth, toggle,
 } from '../src/lib/preparation.ts'
+
+// The private object key stays stable when its visible label or position changes.
+const pdf = { file_path: 'venue/first.pdf', original_name: 'scan.PDF' }
+const textFile = { file_path: 'venue/second.txt', original_name: '안내.txt' }
+const added = { file_path: 'venue/third.jpg', original_name: '사진.jpg' }
+const name = validateDocumentName(' 홀 계약서 ', pdf.original_name)
+assert.equal(name, '홀 계약서.PDF')
+for (const badName of ['', '   ', '../test', 'a/b', '.test', 'test.', '가'.repeat(101)]) {
+  assert.throws(() => validateDocumentName(badName, '원본.pdf'))
+}
+const layout = nextDocumentLayout('venue', [pdf, textFile], undefined, { path: pdf.file_path, name })
+const moved = nextDocumentLayout('venue', [textFile, pdf], layout)
+assert.deepEqual(arrangeDocuments([added, pdf, textFile], moved), [added, textFile, { ...pdf, original_name: name }])
+assert.equal(pdf.original_name, 'scan.PDF')
+assert.deepEqual(arrangeDocuments([textFile], moved), [textFile])
+assert.deepEqual(nextDocumentLayout('venue', [textFile], moved), [[textFile.file_path]])
+assert.throws(() => nextDocumentLayout('venue', [pdf], layout, { path: pdf.file_path, name: '계약서.jpg' }))
+assert.throws(() => nextDocumentLayout('venue', [pdf, pdf]))
+assert.throws(() => nextDocumentLayout('studio', [pdf]))
 
 assert.equal(tasks.length, 19)
 const venue = tasks[0]

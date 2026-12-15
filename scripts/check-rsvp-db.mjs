@@ -473,6 +473,7 @@ async function check(upgrade) {
     setTodoResult(partnerPrep, studio, 'studio.schedule', '일정 확인함')
     saveMemo(partnerPrep, studio, '두 번째 메모')
     saveMemo(partnerPrep, guests, '인원 확인 중')
+    partnerPrep.documentLayouts = { venue: [['venue/00000000-0000-4000-8000-000000000001.pdf', '홀 계약서.pdf']] }
     const revisedPrep = await savePrep(savedPrep.revision, partnerPrep)
     assert.equal(revisedPrep.revision, 2)
     assert.deepEqual(revisedPrep.prep, partnerPrep)

@@ -1,5 +1,5 @@
 import {
-  demo, signIn, signOut, listResponses, setReview, resetSamples, AdminLoginError,
+  demo, signIn, signOut, hasSession, onSessionEnd, listResponses, setReview, resetSamples, AdminLoginError,
   type AdminRow, type Review, readSnapshot, saveSnapshot, type PlanSnapshot,
 } from '../lib/rsvp-admin'
 
@@ -9,7 +9,7 @@ import { setupGallery } from './admin-gallery'
 import { setupPreparation, loadPreparation, clearPreparation, setContractCount, setPrepBusy } from './preparation'
 import { captureTransfer, setupSource, closeSource, sourceError } from './plan-source'
 import { setupGuestEditor } from './guest-editor'
-import { setupContractEditor } from './contract-editor'
+import { setupContractEditor, setupVenueContract } from './contract-editor'
 import { emptyPlan, changeGuest } from '../lib/plan-edit'
 import { normalizeName as normal, type PlanRow, type WeddingPlan } from '../lib/wedding-plan'
 
@@ -97,6 +97,7 @@ function lock() {
   closeSource()
   guestEditor.clear()
   contractEditor.clear()
+  venueContract.fill(null, true)
   documents.clear()
   clearPreparation()
   renderBoard(null, [], openReview, openGuest, true)
@@ -207,7 +208,7 @@ async function refresh({ loadPlan = false, reset = false } = {}) {
   const firstLoad = dashboard.hidden
   if (firstLoad) await loadPreparation()
   if (ticket !== session) return false
-  setContractCount(demo && !snapshot?.revision ? null : snapshot?.plan?.contract.guarantee ?? null)
+  syncContract()
   rows = nextRows
   rows.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
   const included = rows.filter(row => row.review !== 'excluded')
@@ -244,7 +245,7 @@ async function saveEdit(plan: WeddingPlan, message: string, added = false) {
       const result = await saveSnapshot(base.revision, plan)
       if (snapshot !== base || dashboard.hidden) return
       snapshot = result
-      setContractCount(result.plan?.contract.guarantee ?? null)
+      syncContract()
       renderBoard(snapshot, rows, openReview, openGuest, false, added)
       notify(demo ? '이 화면에서만 변경했어요.' : message, true)
       saved = true
@@ -260,14 +261,21 @@ const guestEditor = setupGuestEditor((selected, next) => {
   const plan = changeGuest(snapshot?.plan ?? emptyPlan(), selected, next)
   return saveEdit(plan, !next ? '명단에서 삭제했어요.' : selected ? '변경 내용을 저장했어요.' : '하객을 추가했어요.', !selected)
 })
-const contractEditor = setupContractEditor(contract =>
-  saveEdit({ ...(snapshot?.plan ?? emptyPlan()), contract }, '계약 정보를 저장했어요.'))
+const saveContract = (contract: WeddingPlan['contract']) =>
+  saveEdit({ ...(snapshot?.plan ?? emptyPlan()), contract }, '계약 정보를 저장했어요.')
+const contractEditor = setupContractEditor(saveContract)
+const venueContract = setupVenueContract(saveContract)
+function syncContract() {
+  setContractCount(demo && !snapshot?.revision ? null : snapshot?.plan?.contract.guarantee ?? null)
+  venueContract.fill(snapshot ? (snapshot.plan ?? emptyPlan()).contract : null)
+  if (!snapshot) get('venue-error').textContent = '계약 정보를 불러오지 못했어요. 새로고침해 주세요.'
+}
 function openGuest(row: PlanRow | null) {
   if (busy || !snapshot) return
   const side = get<HTMLSelectElement>('plan-side').value === 'bride' ? 'bride' : 'groom'
   guestEditor.open(snapshot.plan?.rows ?? [], row, side, get('plan-sheet').dataset.mode === 'results')
 }
-get('venue-contract').onclick = get('plan-contract').onclick = get('cost-edit').onclick = () => {
+get('plan-contract').onclick = get('cost-edit').onclick = () => {
   if (!snapshot) return notify('계약 정보를 불러오지 못했어요. 비용·정산에서 새로고침해 주세요.')
   if (!busy) contractEditor.open((snapshot.plan ?? emptyPlan()).contract)
 }
@@ -283,7 +291,7 @@ const startTransfer = setupSource(() => snapshot, plan => run(async () => {
     search.value = side.value = status.value = ''
     await refresh({ reset: true })
   } else {
-    setContractCount(snapshot.plan?.contract.guarantee ?? null)
+    syncContract()
     renderBoard(snapshot, rows, openReview, openGuest, true)
   }
   notify(!plan ? '저장한 하객 명단을 삭제했어요.' : demo ? '명단을 이 화면에 적용했어요.' : '새 하객 명단을 저장했어요.', true)
@@ -349,11 +357,22 @@ dialog.onclose = () => { if (!dialog.open) clearDetail() }
 search.oninput = side.onchange = status.onchange = showRows
 setupPreparation(run, id => switchPanel(id, true))
 get('refresh').onclick = () => {
-  void documents.load()
-  if (dashboard.dataset.view === 'gallery-panel') return void gallery.load()
   void run(async () => {
-    if (!get('prep-panel').hidden || !get('todo-panel').hidden) {
-      await loadPreparation()
+    const ticket = session
+    const view = dashboard.dataset.view
+    await loadPreparation(view !== 'prep-panel' && view !== 'todo-panel')
+    if (session !== ticket) return
+    void documents.load()
+    if (view === 'gallery-panel') return void gallery.load()
+    if (view === 'todo-panel') return
+    if (view === 'prep-panel') {
+      if (!demo) {
+        const next = await readSnapshot()
+        if (session !== ticket) return
+        snapshot = next
+        syncContract()
+        renderBoard(snapshot, rows, openReview, openGuest)
+      }
       return
     }
     if (await refresh({ loadPlan: true })) notify(demo ? '이 탭의 응답을 새로고침했어요.' : '저장한 명단과 응답을 불러왔어요.', true)
@@ -382,5 +401,19 @@ get('logout').onclick = () => run(async () => {
   lock()
   await signOut()
 })
-if (demo) void run(async () => { await refresh({ loadPlan: true }) })
-else login.hidden = false
+onSessionEnd(() => {
+  if (dashboard.hidden) return
+  lock()
+  notify('로그인이 만료됐어요. 다시 로그인해 주세요.')
+})
+void run(async () => {
+  const checking = get('session-check')
+  try {
+    if (!demo && !await hasSession()) return
+    checking.hidden = false
+    await refresh({ loadPlan: true })
+  } finally {
+    checking.hidden = true
+    login.hidden = !dashboard.hidden
+  }
+})

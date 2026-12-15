@@ -34,6 +34,7 @@ const totals = [
 <Layout title="결혼식 관리">
   <main id="organizer">
     <noscript>관리 화면을 열려면 자바스크립트를 켜 주세요.</noscript>
+    <p id="session-check" role="status" hidden>관리 화면을 불러오고 있어요.</p>
     <form id="login" method="post" hidden>
       <div class="cover">
         <img src={portrait} width="623" height="623" alt="" />
@@ -186,6 +187,7 @@ const totals = [
 </script>
 
 <style>
+  #session-check { padding-top: 38svh; text-align: center; color: var(--subtle); font-size: 14px; }
   header, aside, .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .hint, #count { color: var(--subtle); font: 400 13px/1.7 var(--sans); }
   #detail-error:not(:empty) { padding: 12px; text-align: center; color: var(--wine); background: #f5ece5; margin-bottom: 15px; }

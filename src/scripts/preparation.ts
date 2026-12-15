@@ -6,6 +6,8 @@ import {
   saveMemo, removeMemo, type Preparation, type PrepSnapshot, type PrepMemo,
 } from '../lib/preparation'
 import { setupTodoBoard, todoText } from './todo-board'
+import type { Attachment } from '../lib/admin-documents'
+import { nextDocumentLayout, type Rename, type DocumentLayout } from '../lib/document-layout'
 
 let board: ReturnType<typeof setupTodoBoard>
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -35,6 +37,25 @@ let saved: PrepSnapshot | null = null
 let selected = 'all'
 let sheetCount: number | null = null
 let serial = 0
+const previewLayouts = new Map<string, DocumentLayout>()
+let commitPreparation: (change: (data: Preparation) => void) => Promise<boolean>
+
+export function documentLayout(scope: string) {
+  return demo ? previewLayouts.get(scope) : saved?.prep?.documentLayouts?.[scope]
+}
+
+export async function saveDocumentLayout(scope: string, ordered: Attachment[], rename?: Rename) {
+  if (!saved) throw new Error('준비 정보를 불러온 뒤 다시 시도해 주세요.')
+  if (demo) {
+    previewLayouts.set(scope, nextDocumentLayout(scope, ordered, previewLayouts.get(scope), rename))
+    return true
+  }
+  return commitPreparation(data => {
+    const layouts = data.documentLayouts ??= {}
+    if (!ordered.length) delete layouts[scope]
+    else layouts[scope] = nextDocumentLayout(scope, ordered, layouts[scope], rename)
+  })
+}
 
 function updateWarning(data: Preparation) {
   warning.hidden = data.guarantee === null || sheetCount === null || data.guarantee === sheetCount
@@ -71,6 +92,7 @@ function filterList(keepOpen = false) {
 }
 
 function renderMemos(row: HTMLDetailsElement, entries: PrepMemo[]) {
+  row.querySelector('[data-note-count]')!.textContent = entries.length + '개'
   const list = row.querySelector<HTMLElement>('[data-list=memo]')!
   const template = get<HTMLTemplateElement>('prep-entry')
   // Keep existing controls when an unrelated entry changes.
@@ -80,6 +102,7 @@ function renderMemos(row: HTMLDetailsElement, entries: PrepMemo[]) {
     item.dataset.item = entry.id
     item.querySelector('[data-text]')!.textContent = entry.text
     const prefix = '메모 ' + (index + 1)
+    item.querySelector('[data-to-task]')!.setAttribute('aria-label', prefix + ' 할 일로 옮기기')
     item.querySelector('[data-edit]')!.setAttribute('aria-label', prefix + ' 수정')
     item.querySelector('[data-delete]')!.setAttribute('aria-label', prefix + ' 삭제')
     return item
@@ -92,11 +115,12 @@ function renderMemos(row: HTMLDetailsElement, entries: PrepMemo[]) {
 const venueDefaults: Record<string, string> = {
   venue: wedding.venue, hall: wedding.hall, date: wedding.date, time: wedding.time,
 }
-function fillFields({task, inputs, submit}: View, data: Preparation) {
+function fillFields({task, form, inputs, submit}: View, data: Preparation) {
   const defaults = task.id === 'venue' && !data.details?.venue?.fields
   for (const input of inputs) {
     input.value = fieldValue(data, task, input.name) || (defaults ? venueDefaults[input.name] ?? '' : '')
   }
+  delete form.dataset.dirty
   submit.textContent = '정보 저장'
 }
 
@@ -115,7 +139,7 @@ function nextDates(data: Preparation, today: string, agenda: ReturnType<typeof t
   })
 }
 
-function paint(data: Preparation, reload = false) {
+function paint(data: Preparation, reload = false, preserveDrafts = false) {
   const { completed, total, items } = progress(data)
   const agenda = timeline(data)
   const today = todayInSeoul.format(new Date())
@@ -134,6 +158,10 @@ function paint(data: Preparation, reload = false) {
     row.querySelector('.count')!.textContent = skipped ? '생략' : done ? '완료' : count + ' / ' + todos.length
     const details = task.fields.map(field => fieldValue(data, task, field.key)).filter(Boolean)
     if (task.id === 'venue' && !details.length) details.push(wedding.venue, wedding.hall)
+    if (task.id === 'venue') {
+      const fields = data.details?.venue?.fields ?? venueDefaults
+      row.querySelector('[data-fields-summary]')!.textContent = [fields.date, fields.time].filter(Boolean).join('  ')
+    }
     const when = next?.date ? [next.date.slice(5).replace('-', '.'), next.time].filter(Boolean).join(' ') : next?.when
     const hint = next ? (when ? when + ' · ' : '') + todoText(next, data) :
       done ? '할 일을 모두 마쳤어요.' : '할 일을 추가해 주세요.'
@@ -144,8 +172,8 @@ function paint(data: Preparation, reload = false) {
     const skip = row.querySelector('button[data-skip]')
     if (skip) skip.textContent = skipped ? '다시 검토하기' : '이번엔 생략'
     row.querySelector<HTMLElement>('[data-has-note]')!.hidden = !memos.length
-    if (reload) {
-      fillFields(view, data)
+    if (reload && (!preserveDrafts || !view.form.dataset.dirty)) fillFields(view, data)
+    if (reload && !preserveDrafts) {
       row.querySelectorAll<HTMLFormElement>('form[data-add]').forEach(form => form.reset())
       row.querySelector('[data-feedback]')!.textContent = ''
     }
@@ -155,8 +183,8 @@ function paint(data: Preparation, reload = false) {
     !items.some(item => item.todos.some(t => t.id === 'route.arrival' && !t.checked))
   updateWarning(data)
   nextDates(data, today, agenda)
-  filterList(!reload)
-  board.paint(saved ? data : null, agenda, reload)
+  filterList(!reload || preserveDrafts)
+  board.paint(saved ? data : null, agenda, reload && !preserveDrafts)
 }
 
 function syncStatus(message?: string) {
@@ -173,17 +201,24 @@ function closeEdit() {
 
 export function clearPreparation() {
   serial++
+  previewLayouts.clear()
   saved = null
   sheetCount = null
   selected = 'all'
   closeEdit()
-  for (const {row} of views) row.open = false
+  for (const {row} of views) {
+    row.open = false
+    for (const button of row.querySelectorAll<HTMLButtonElement>('[data-fields-toggle], [data-note-toggle]')) {
+      button.setAttribute('aria-expanded', 'false')
+      get(button.getAttribute('aria-controls')!).hidden = true
+    }
+  }
   paint(initialPrep(), true)
   board.clear()
   syncStatus('')
 }
 
-export async function loadPreparation() {
+export async function loadPreparation(preserveForms = false) {
   const ticket = ++serial
   get('todo-failure').textContent = ''
   get('prep-mode').hidden = !demo
@@ -197,7 +232,7 @@ export async function loadPreparation() {
     }
     if (ticket !== serial) return
     saved = next
-    paint(next.prep ?? preset, true)
+    paint(next.prep ?? preset, true, preserveForms)
     syncStatus()
   } catch (error) {
     if (error instanceof AdminLoginError) throw error
@@ -261,6 +296,7 @@ export function setupPreparation(run: (action: () => Promise<void>) => Promise<v
     if (linked) linked.scrollIntoView({ block: 'center' })
     else view.row.scrollIntoView({ block: 'start' })
   }
+  commitPreparation = save
   board = setupTodoBoard(save, openTask)
 
   async function commit(view: View, change: (data: Preparation) => void, after?: (data: Preparation) => void) {
@@ -293,10 +329,18 @@ export function setupPreparation(run: (action: () => Promise<void>) => Promise<v
 
   for (const view of views) {
     const { task, row, form, inputs, submit } = view
+    for (const button of row.querySelectorAll<HTMLButtonElement>('[data-fields-toggle], [data-note-toggle]')) {
+      const section = get(button.getAttribute('aria-controls')!)
+      button.onclick = () => {
+        section.hidden = !section.hidden
+        button.setAttribute('aria-expanded', String(!section.hidden))
+      }
+    }
     row.ontoggle = () => {
       if (!row.open && (selected === 'todo' || selected === 'done')) filterList(true)
     }
     form.oninput = () => {
+      form.dataset.dirty = 'true'
       submit.textContent = '변경 저장'
     }
     form.onsubmit = event => {
@@ -321,9 +365,13 @@ export function setupPreparation(run: (action: () => Promise<void>) => Promise<v
         void commit(view, data => { data.skipped = toggle(data.skipped, task.id, !data.skipped.includes(task.id)) })
       } else if (button.hasAttribute('data-arrival')) {
         openTask('route', 'route.arrival')
-      } else if (button.matches('[data-edit], [data-delete]')) {
+      } else if (button.matches('[data-edit], [data-delete], [data-to-task]')) {
         const item = button.closest<HTMLElement>('[data-item]')
         if (!item) return
+        if (button.hasAttribute('data-to-task')) {
+          board.fromMemo(task.id, { id: item.dataset.item!, text: item.querySelector('[data-text]')!.textContent ?? '' })
+          return
+        }
         const remove = button.hasAttribute('data-delete')
         edit = { view, id: item.dataset.item!, remove, opener: button }
         const value = item.querySelector('[data-text]')!.textContent ?? ''

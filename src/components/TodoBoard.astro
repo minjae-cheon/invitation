@@ -86,6 +86,9 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
       <label>할 일
         <input id="todo-text" required maxlength="200" placeholder="예식장에 주차 시간 확인하기" />
       </label>
+      <label class="keep" id="todo-keep" hidden>
+        <input type="checkbox" id="todo-keep-note"/>참고 메모에도 남기기
+      </label>
       <div class="when">
         <label>날짜<input id="todo-date" type="date" /></label>
         <label>시간<input id="todo-time" type="time" /></label>
@@ -181,6 +184,8 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
   #todo-quote { max-height: 36dvh; overflow-y: auto; white-space: pre-wrap; }
   fieldset, fieldset label { display: grid; gap: 12px; min-width: 0; }
   fieldset label { gap: 5px; font-size: 13px; color: var(--subtle); }
+  fieldset label.keep { display: flex; align-items: center; min-height: 38px; gap: 8px; }
+  .keep input { accent-color: var(--wine); width: 17px; height: 17px; }
   fieldset :is(input,select) { display: block; }
   .when { display: grid; grid-template-columns: 1.12fr 1fr; gap: 10px; }
   .tips { color: var(--subtle); font-size: 13px; min-height: 40px; }
@@ -190,6 +195,10 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
   footer button { flex: 1; }
   #todo-list { container-type: inline-size; }
   [data-todo].inline { font-size: 14px; }
+  @container (min-width: 791px) {
+    [data-todo].inline { grid-template-columns: minmax(0,1fr) 155px 110px 44px 44px; }
+    .inline [data-result-toggle] { grid-column: 3; }
+  }
   [data-todo]:focus-within { background: var(--soft); }
   /* A narrow checklist uses the same two-line layout in both views. */
   @container (max-width: 790px) {

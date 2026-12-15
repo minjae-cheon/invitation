@@ -1,19 +1,44 @@
 ---
-import { ArrowUpRight, ChevronLeft, ChevronRight, ZoomIn, Copy, Download, FileText, Trash, X } from '@lucide/astro'
+import { ArrowUpRight, ArrowUp, ArrowDown, ChevronLeft, ChevronRight, ZoomIn, Copy, Download, FileText, GripVertical, Pencil, Trash, X } from '@lucide/astro'
 const project = import.meta.env.PUBLIC_SUPABASE_URL?.trim()
 const projectRef = project && new URL(project).hostname.split('.')[0]
 const sqlEditor = projectRef ? 'https://supabase.com/dashboard/project/' + projectRef + '/sql/new' : 'https://supabase.com/dashboard'
 ---
 <template id="doc-entry">
   <li data-doc-item>
+    <button data-doc-grip type="button" aria-expanded="false" aria-keyshortcuts="ArrowUp ArrowDown"
+      title="끌어서 순서 변경 · 눌러서 위아래로 이동"><GripVertical size={18}/></button>
     <button data-doc-open type="button" aria-haspopup="dialog">
       <FileText size={19} stroke-width={1.6}/>
       <span><bdi></bdi><small></small></span>
     </button>
+    <small data-doc-summary></small>
+    <button data-doc-rename type="button" aria-haspopup="dialog" title="이름 변경"><Pencil size={16}/></button>
     <button data-doc-download type="button" title="원본 저장"><Download size={17}/></button>
     <button data-doc-delete type="button" aria-haspopup="dialog" title="삭제"><Trash size={16}/></button>
+    <div data-doc-order hidden>
+      <button type="button" data-doc-up><ArrowUp size={15}/>위로</button>
+      <button type="button" data-doc-down><ArrowDown size={15}/>아래로</button>
+    </div>
   </li>
 </template>
+
+<dialog id="doc-rename-dialog" aria-labelledby="doc-rename-title">
+  <form id="doc-rename-form" autocomplete="off">
+    <header><h2 id="doc-rename-title">파일 이름 변경</h2></header>
+    <label for="doc-rename-input">파일 이름</label>
+    <div class="filename">
+      <input id="doc-rename-input" type="text" maxlength="100" autofocus aria-describedby="doc-rename-hint doc-rename-error"/>
+      <bdi id="doc-extension"></bdi>
+    </div>
+    <p id="doc-rename-hint">원본과 확장자는 유지하고 목록과 다운로드에 새 이름을 사용해요.</p>
+    <p id="doc-rename-error" role="alert"></p>
+    <footer>
+      <button type="button" class="muted" id="doc-rename-cancel">취소</button>
+      <button type="submit" class="solid" id="doc-rename-save">저장</button>
+    </footer>
+  </form>
+</dialog>
 
 <dialog id="doc-viewer" aria-labelledby="doc-name">
   <header>
@@ -57,15 +82,42 @@ const sqlEditor = projectRef ? 'https://supabase.com/dashboard/project/' + proje
 </dialog>
 
 <style>
-  [data-doc-item] { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; }
+  :global([data-doc-list]) { container-type: inline-size; }
+  [data-doc-item] { display: grid; grid-template-columns: auto minmax(0,1fr) auto auto auto; align-items: center; }
+  [data-doc-item]:has([data-doc-grip][hidden]) { grid-template-columns: minmax(0,1fr) auto auto auto; }
   [data-doc-item] + [data-doc-item] { border-top: 1px solid var(--line); }
   button, a { display: inline-flex; justify-content: center; align-items: center; gap: 6px; min-height: 44px; color: var(--wine); }
   button:disabled { opacity: .55; }
-  [data-doc-item] button:not([data-doc-open]), header button { width: 44px; border-radius: 5px; color: var(--subtle); }
+  [data-doc-item] > button:not([data-doc-open]), header button { width: 44px; border-radius: 5px; color: var(--subtle); }
+  :global(#organizer) [data-doc-grip] { touch-action: none; cursor: grab; user-select: none; -webkit-touch-callout: none; }
+  [data-doc-grip]:active { cursor: grabbing; }
+  [data-doc-grip][aria-expanded=true] { background: var(--soft); }
+  [data-doc-item][data-dragging] {
+    position: relative; z-index: 1; background: var(--paper); border-radius: 5px;
+    box-shadow: 0 6px 20px #372f2b26, 0 0 0 1px var(--line);
+  }
+  [data-doc-order] {
+    grid-column: 1 / -1; display: flex; gap: 18px; justify-content: center;
+    background: var(--soft); border-radius: 5px; margin-bottom: 8px;
+  }
+  [data-doc-order] button { font-size: 13px; min-width: 84px; }
   [data-doc-open] { gap: 10px; padding-block: 10px; text-align: left; justify-content: start; }
+  [data-doc-open] :global(svg) { flex: none; }
   [data-doc-open] span { min-width: 0; }
   [data-doc-open] bdi { display: block; font-size: 14px; color: var(--ink); word-break: break-word; }
   [data-doc-open] small { display: block; color: var(--subtle); font-size: 12px; margin-top: 2px; }
+  [data-doc-summary] { display: none; color: var(--subtle); font-size: 12px; }
+  @container (max-width: 450px) {
+    [data-doc-open] :global(svg) { display: none; }
+    [data-doc-item] > button:not([data-doc-open]) { width: 38px; }
+    [data-doc-open] bdi { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  }
+  @container (max-width: 344px) {
+    [data-doc-grip] { grid-row: 1 / 3; align-self: stretch; }
+    [data-doc-open] { grid-column: -5 / -1; min-height: 36px; padding: 8px 0 0; }
+    [data-doc-open] small { display: none; }
+    [data-doc-summary] { display: block; grid-column: -5; }
+  }
   @media (hover:hover) {
     [data-doc-open]:hover bdi, a:not(.solid):hover { text-decoration: underline; text-underline-offset: 4px; }
     [data-doc-item] button:not([data-doc-open]):enabled:hover, header button:hover { background: var(--soft); color: var(--wine); }
@@ -93,6 +145,12 @@ const sqlEditor = projectRef ? 'https://supabase.com/dashboard/project/' + proje
   footer { margin-top: 16px; flex-wrap: wrap; }
   #doc-download { margin-left: auto; }
   #doc-cancel, #doc-confirm { flex: 1; }
+  #doc-rename-form label, #doc-rename-hint { font-size: 13px; color: var(--subtle); }
+  .filename { display: flex; gap: 8px; align-items: center; margin: 5px 0 8px; }
+  #doc-extension { color: var(--subtle); flex: none; }
+  #doc-rename-error:not(:empty) { margin-top: 10px; color: #963f2e; font-size: 14px; }
+  #doc-rename-form footer { gap: 8px; }
+  #doc-rename-form footer button { flex: 1; }
   #doc-error:not(:empty), #doc-setup-message:not(:empty) { margin-top: 12px; color: var(--wine); }
   #doc-setup ol { margin: 16px 0; list-style: decimal; padding-left: 20px; }
   #doc-setup li + li { margin-top: 5px; }

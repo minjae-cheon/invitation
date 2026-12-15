@@ -81,3 +81,88 @@ export function setupContractEditor(save: (contract: PlanContract) => Promise<bo
   }
   return { open, clear }
 }
+
+// The venue summary edits the financial fields of the very same contract used
+// by the guest list and settlement. Keep unrelated fields (e.g. print extras).
+export function setupVenueContract(save: (contract: PlanContract) => Promise<boolean>) {
+  const form = document.querySelector<HTMLFormElement>('#venue-contract-form')!
+  const fields = form.querySelector('fieldset')!
+  const error = form.querySelector<HTMLElement>('#venue-error')!
+  const submit = form.querySelector<HTMLButtonElement>('#venue-contract')!
+  const discard = form.querySelector<HTMLButtonElement>('#venue-discard')!
+  const more = form.querySelector<HTMLButtonElement>('#venue-terms')!
+  const extra = form.querySelector<HTMLElement>('#venue-extra')!
+  const controls = [...fields.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input,select')]
+  let latest: PlanContract | null = null
+  let submitting = false
+  const display = (v: PlanContract[keyof PlanContract]) =>
+    typeof v === 'number' ? v.toLocaleString('ko-KR') : String(v ?? '')
+  const key = (field: HTMLInputElement | HTMLSelectElement) => field.name as keyof PlanContract
+  function expand(show: boolean) {
+    extra.hidden = !show
+    more.setAttribute('aria-expanded', String(show))
+  }
+  more.onclick = () => expand(extra.hidden)
+
+  function fill(next: PlanContract | null, reset = false) {
+    const before = latest
+    latest = next
+    let conflict = false
+    for (const field of controls) {
+      const old = display(before?.[key(field)])
+      const value = display(next?.[key(field)])
+      if (!reset && before && next && field.value !== old && field.value !== value) {
+        if (old !== value) conflict = true
+      } else {
+        field.value = value
+        field.removeAttribute('aria-invalid')
+      }
+    }
+    fields.disabled = !next || submitting
+    if (!next) expand(false)
+    discard.hidden = !next || controls.every(field => field.value === display(next[key(field)]))
+    submit.textContent = '계약 저장'
+    error.textContent = conflict ? '다른 곳에서 수정한 금액이 있어요. 취소하면 최신 계약을 불러와요.' : ''
+  }
+  form.oninput = event => {
+    if (event.target instanceof Element) event.target.removeAttribute('aria-invalid')
+    error.textContent = ''
+    discard.hidden = false
+    submit.textContent = '계약 저장'
+  }
+  discard.onclick = () => fill(latest, true)
+  form.onsubmit = async event => {
+    event.preventDefault()
+    if (!latest || submitting) return
+    const next = { ...latest }
+    for (const field of controls) {
+      if (field.name === 'includeChildren') {
+        next.includeChildren = field.value === '' ? null : field.value === 'true'
+        continue
+      }
+      try {
+        next[field.name as AmountKey] = whole(field.value, field.dataset.label!)
+      } catch (problem) {
+        if (extra.contains(field)) expand(true)
+        field.setAttribute('aria-invalid', 'true')
+        error.textContent = (problem as Error).message
+        field.focus()
+        return
+      }
+    }
+    submitting = fields.disabled = true
+    error.textContent = ''
+    try {
+      if (await save(next)) {
+        fill(next, true)
+        submit.textContent = '저장됨'
+      } else if (latest) error.textContent = '저장하지 못했어요. 잠시 후 다시 시도해 주세요.'
+    } catch (problem) {
+      if (latest) error.textContent = problem instanceof Error ? problem.message : '계약 정보를 저장하지 못했어요.'
+    } finally {
+      submitting = false
+      fields.disabled = !latest
+    }
+  }
+  return { fill }
+}

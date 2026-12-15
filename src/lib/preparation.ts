@@ -1,5 +1,6 @@
 import { tasks, type PrepTask } from '../data/preparation.ts'
 import { year } from '../data/wedding.ts'
+import type { DocumentLayout } from './document-layout.ts'
 
 export type PrepMemo = { id: string; text: string }
 type Schedule = { date: string; time?: string }
@@ -32,6 +33,7 @@ export type Preparation = {
   guarantee: number | null
   // Original v1 snapshots only contain the properties above.
   details?: Record<string, TaskDetails>
+  documentLayouts?: Record<string, DocumentLayout>
 }
 export type PrepSnapshot = { revision: number; updated_at: string | null; prep: Preparation | null }
 

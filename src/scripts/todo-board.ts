@@ -2,7 +2,7 @@ import { wedding } from '../data/wedding'
 import { tasks } from '../data/preparation'
 import {
   checkTodo, describe, progress, removeTodo, restoreTodos, saveTodo, setTodoResult, setTodoSchedule, todoMonth,
-  type PrepTodo, type Preparation, type timeline,
+  removeMemo, type PrepMemo, type PrepTodo, type Preparation, type timeline,
 } from '../lib/preparation'
 
 type Change = (data: Preparation) => void
@@ -41,6 +41,8 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
   const clearDate = get<HTMLButtonElement>('clear-date')
   const cancel = get<HTMLButtonElement>('cancel')
   const submit = get<HTMLButtonElement>('save')
+  const keepNote = get<HTMLInputElement>('keep-note')
+  let fromNote: PrepMemo | undefined
   const board: Context = { list, add, error: get('failure') }
   const groups = tasks.map(group => {
     const root = document.querySelector<HTMLElement>('[data-inline="' + group.id + '"]')!
@@ -394,17 +396,26 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     time.disabled = !date.value
   }
 
-  function openEditor(context: Context, entry?: Entry, remove = false) {
+  function fromMemo(scope: string, memo: PrepMemo) {
+    const group = groups.find(g => g.section.scope === scope)
+    if (group) openEditor(group.section, undefined, false, memo)
+  }
+
+  function openEditor(context: Context, entry?: Entry, remove = false, memo?: PrepMemo) {
     if (!saved || busy) return
     origin = context
     editing = entry
+    fromNote = memo
+    get('keep').hidden = !memo
+    keepNote.checked = !!memo && (memo.text.length > text.maxLength || memo.text.includes('\n'))
     deleting = remove
     cleared = false
     get('error').textContent = ''
     get('title').textContent = remove ? '할 일을 삭제할까요?' : entry ? '할 일 수정' : '할 일 추가'
+    if (memo) get('title').textContent = '메모를 할 일로 옮기기'
     task.value = entry?.task.id || context.scope || category.value || tasks[0].id
     task.disabled = !!entry || !!context.scope
-    text.value = entry ? todoText(entry.todo, saved) : ''
+    text.value = entry ? todoText(entry.todo, saved) : memo?.text.replace(/\s+/g, ' ').slice(0, text.maxLength) ?? ''
     date.value = entry?.todo.date ?? ''
     time.value = entry?.todo.time ?? ''
     scheduleHint()
@@ -412,7 +423,7 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     get('quote').hidden = !remove
     const losesResult = entry && !entry.todo.builtin && (entry.todo.result || drafts.get(entry.todo.id)?.value)
     get('quote').textContent = remove ? text.value + (losesResult ? '\n결과 기록도 함께 삭제되며 복원할 수 없어요.' : '') : ''
-    submit.textContent = remove ? '삭제' : entry ? '저장' : '추가'
+    submit.textContent = remove ? '삭제' : entry || memo ? '저장' : '추가'
     dialog.showModal()
     if (remove) cancel.focus()
     else text.focus()
@@ -421,6 +432,7 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
   function close() {
     dialog.close()
     editing = undefined
+    fromNote = undefined
     form.reset()
     get('quote').textContent = get('hint').textContent = get('error').textContent = ''
   }
@@ -442,6 +454,7 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
       // A date-only edit must not turn a dynamic venue/studio name into fixed text.
       if (!old || text.value.trim() !== original) id = saveTodo(draft, group, text.value, old?.id)
       if (date.value || old?.date || cleared) setTodoSchedule(draft, group, id, date.value, time.value)
+      if (fromNote && !keepNote.checked) removeMemo(draft, group, fromNote.id)
     }, context)
     if (!ok) return
     close()
@@ -460,5 +473,5 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     setBusy(true)
     paint(null, [])
   }
-  return { paint, clear, setBusy }
+  return { paint, clear, setBusy, fromMemo }
 }

@@ -55,6 +55,8 @@ assert.match(admin, /<section\b[^>]*id="gallery-panel"[^>]*hidden/)
 assert(admin.includes('href="/invitation/snap/"') && admin.includes('href="/invitation/snap-qr.svg"'))
 for (const id of ['responses', 'headcount', 'meals', 'suspected', 'exclude', 'distinct', 'undo',
   ...panels, 'prep-edit', 'prep-confirm', 'prep-cancel', 'prep-text', 'prep-progress', 'venue-contract',
+  'session-check', 'venue-contract-form', 'venue-terms', 'todo-keep-note',
+  'doc-rename-dialog', 'doc-rename-input', 'doc-rename-save', 'doc-rename-cancel',
   'todo-list', 'todo-month', 'todo-entry', 'todo-add', 'todo-removed', 'todo-editor', 'todo-text', 'todo-clear-date', 'todo-save', 'todo-cancel',
   'doc-pdf-page', 'doc-pdf-next', 'doc-pdf-prev', 'doc-pdf-zoom',
   'doc-entry', 'doc-viewer', 'doc-preview', 'doc-download', 'doc-close', 'doc-confirm', 'doc-setup', 'doc-copy', 'doc-editor', 'doc-reload',
@@ -78,6 +80,15 @@ for (const task of tasks) {
     assert(body.includes(`name="${field.key}"`), 'Missing field: ' + task.id + '.' + field.key)
   }
   assert(body.includes('data-add="memo"') && body.includes('data-list="memo"'), 'Missing memo list: ' + task.id)
+  assert(body.includes('data-note-toggle'), 'Missing note toggle: ' + task.id)
+  if (task.id === 'venue') {
+    const form = body.indexOf('id="venue-contract-form"')
+    const shelf = body.indexOf('data-doc-scope="venue"')
+    assert(form >= 0 && form < shelf && shelf < body.indexOf('data-inline="venue"'))
+    for (const field of ['guarantee', 'adultPrice', 'rent', 'prepaid']) {
+      assert(body.slice(form, shelf).includes('name="' + field + '"'))
+    }
+  }
   assert(body.includes(`data-doc-scope="${task.id}"`), 'Missing document shelf: ' + task.id)
   assert(body.includes(`data-inline="${task.id}"`), 'Missing inline checklist: ' + task.id)
   for (const control of ['data-inline-list', 'data-inline-add', 'data-inline-recover', 'data-inline-error']) {
@@ -109,6 +120,10 @@ for (const control of ['toggle', 'input', 'save', 'done', 'cancel', 'error', 'va
 
 // Each preparation item and each of the five other admin panels has its own document shelf.
 const scopes = [...taskIds, ...panels.slice(1).map(id => id.replace(/-panel$/, ''))]
+assert(admin.includes('data-to-task'), 'Missing memo conversion')
+for (const action of ['grip', 'up', 'down', 'rename']) {
+  assert(admin.includes('data-doc-' + action), 'Missing attachment action: ' + action)
+}
 const shelves = [...admin.matchAll(/<section\b[^>]*\sdata-doc-scope="([^"]+)"[^>]*>(.*?)<\/section>/gs)]
 assert.equal(new Set(shelves.map(m => m[1])).size, 24, 'Expected 24 distinct document scopes')
 assert.deepEqual(shelves.map(m => m[1]).sort(), scopes.sort())

@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
+import { supabaseKey, supabaseUrl } from './supabase-config'
 
-export const supabaseUrl = (import.meta.env.PUBLIC_SUPABASE_URL ?? '').trim().replace(/\/+$/, '')
-export const supabaseKey = (import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '').trim()
+export { supabaseKey, supabaseUrl }
 
 // Never attach a dashboard user's session to a public invitation request.
 export const supabase = supabaseUrl && supabaseKey

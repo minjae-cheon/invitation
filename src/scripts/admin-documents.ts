@@ -3,6 +3,9 @@ import {
   acceptedFiles, attachDocument, clearExampleFiles, deleteDocument, documentName, DocumentError,
   DocumentSetupError, listDocuments, originalDocument, type Attachment,
 } from '../lib/admin-documents'
+import { arrangeDocuments, validateDocumentName, type Rename } from '../lib/document-layout'
+import { documentLayout, saveDocumentLayout } from './preparation'
+import { bindDocumentOrder } from './document-order'
 import { showPdf } from './document-pdf'
 import setupSql from '../../supabase/enable-wedding-documents.sql?raw'
 
@@ -11,10 +14,12 @@ const format = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', year: 'numeric', month: 'numeric', day: 'numeric', hourCycle: 'h23',
   hour: '2-digit', minute: '2-digit',
 })
-const hint = 'PDF, 사진, 한글, 오피스, 텍스트 · 파일당 20MB'
+const briefDate = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'short' })
+const hint = 'PDF, 사진, 한글, 오피스, 텍스트 · 파일당 최대 20MB.'
 const fallback = '원본을 저장한 뒤 해당 파일을 지원하는 앱에서 열어 주세요.'
 const fileSize = (n: number) => n < 1048576 ? Math.ceil(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB'
 const message = (error: unknown) => error instanceof DocumentError ? error.message : '처리하지 못했어요. 잠시 후 다시 시도해 주세요.'
+const layoutMessage = (error: unknown) => error instanceof Error ? error.message : '파일 목록을 저장하지 못했어요.'
 
 function shelf(root: HTMLElement) {
   const get = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector<T>('[data-doc-' + key + ']')!
@@ -36,6 +41,12 @@ type Shelf = ReturnType<typeof shelf>
 export function setupDocuments(onAuthFailure: () => void) {
   const shelves = [...document.querySelectorAll<HTMLElement>('[data-doc-scope]')].map(shelf)
   const template = el<HTMLTemplateElement>('entry')
+  const rename = el<HTMLDialogElement>('rename-dialog')
+  const renameForm = el<HTMLFormElement>('rename-form')
+  const renameInput = el<HTMLInputElement>('rename-input')
+  const renameSave = el<HTMLButtonElement>('rename-save')
+  const renameCancel = el<HTMLButtonElement>('rename-cancel')
+  const renameError = el('rename-error')
   const viewer = el<HTMLDialogElement>('viewer')
   const preview = el('preview')
   const native = el<HTMLAnchorElement>('native')
@@ -56,6 +67,16 @@ export function setupDocuments(onAuthFailure: () => void) {
   let writing = false
   let reload = false
   let url = ''
+
+  function resetRename() {
+    renameForm.onsubmit = null
+    renameInput.value = renameError.textContent = el('extension').textContent = ''
+    renameInput.disabled = renameSave.disabled = renameCancel.disabled = false
+  }
+  renameCancel.onclick = () => rename.close()
+  rename.oncancel = event => { if (renameSave.disabled) event.preventDefault() }
+  rename.onclose = () => { if (!rename.open) resetRename() }
+  renameInput.oninput = () => { renameError.textContent = '' }
 
   function release() {
     viewing.abort()
@@ -95,8 +116,9 @@ export function setupDocuments(onAuthFailure: () => void) {
       s.retry.hidden = mode !== 'retry'
       s.help.textContent = mode === 'setup' ? '비공개 보관함을 한 번 설정하면 계약서와 관련 문서를 첨부할 수 있어요.' :
         mode === 'retry' ? '첨부파일 목록을 불러오지 못했어요.' : demo ? '미리보기 파일은 이 화면을 닫거나 새로고침하면 사라져요.' : hint
-      s.list.querySelectorAll<HTMLButtonElement>('[data-doc-delete]').forEach(button => {
-        button.disabled = writing || mode !== 'ready'
+      if (mode === 'ready' && s.list.childElementCount > 1) s.help.textContent += ' 왼쪽 손잡이를 끌거나 눌러 순서를 바꿔요.'
+      s.list.querySelectorAll<HTMLButtonElement>('[data-doc-delete], [data-doc-rename], [data-doc-grip], [data-doc-order] button').forEach(button => {
+        button.disabled = writing || mode !== 'ready' || button.hasAttribute('data-edge')
       })
     }
     retry.disabled = mode === 'loading'
@@ -106,6 +128,8 @@ export function setupDocuments(onAuthFailure: () => void) {
     session.abort()
     session = new AbortController()
     reading.abort()
+    rename.close()
+    resetRename()
     viewer.close()
     release()
     setup.close()
@@ -229,6 +253,90 @@ export function setupDocuments(onAuthFailure: () => void) {
     if (reload) void load()
   }
 
+  function shelfItems(s: Shelf) {
+    return arrangeDocuments(documents.filter(item => item.file_path.startsWith(s.scope + '/')), documentLayout(s.scope))
+  }
+
+  async function saveLayout(s: Shelf, items: Attachment[], change?: Rename) {
+    if (!await saveDocumentLayout(s.scope, items, change)) {
+      throw new Error('저장할 수 없어요. 잠시 후 다시 시도해 주세요.')
+    }
+  }
+
+  function askRename(s: Shelf, items: Attachment[], index: number) {
+    if (writing || mode !== 'ready') return
+    const { signal } = session
+    const item = items[index]
+    const current = documentName(item)
+    const split = current.lastIndexOf('.')
+    renameError.textContent = ''
+    renameInput.value = current.slice(0, split)
+    el('extension').textContent = current.slice(split)
+    renameForm.onsubmit = async event => {
+      event.preventDefault()
+      if (writing || signal.aborted || mode !== 'ready') return
+      let name: string
+      try {
+        name = validateDocumentName(renameInput.value, current)
+      } catch (error) {
+        renameError.textContent = layoutMessage(error)
+        renameInput.focus()
+        return
+      }
+      if (name === current) return rename.close()
+      writing = renameInput.disabled = renameSave.disabled = renameCancel.disabled = true
+      controls()
+      renameError.textContent = '저장 중…'
+      try {
+        await saveLayout(s, items, { path: item.file_path, name })
+        if (signal.aborted) return
+        rename.close()
+        render(s)
+        s.status.textContent = '파일 이름을 변경했어요.'
+      } catch (error) {
+        if (!signal.aborted && !handled(error)) renameError.textContent = layoutMessage(error)
+      } finally {
+        if (!signal.aborted) {
+          renameInput.disabled = renameSave.disabled = renameCancel.disabled = false
+          finishWrite()
+          if (rename.open) renameInput.focus()
+          else s.list.children[index]?.querySelector<HTMLButtonElement>('[data-doc-rename]')?.focus({ preventScroll: true })
+        }
+      }
+    }
+    rename.showModal()
+    renameInput.select()
+  }
+
+  async function move(s: Shelf, items: Attachment[], from: number, to: number) {
+    if (writing || mode !== 'ready' || from === to || !items[to]) return
+    const { signal } = session
+    const next = [...items]
+    next.splice(to, 0, next.splice(from, 1)[0])
+    writing = true
+    controls()
+    // Show the drop immediately. Rebuild from the saved revision on failure.
+    const rows = s.list.children
+    s.list.insertBefore(rows[from], rows[to > from ? to + 1 : to] ?? null)
+    let focus = from
+    try {
+      await saveLayout(s, next)
+      if (signal.aborted) return
+      focus = to
+      s.status.textContent = '첨부파일 순서를 변경했어요. (' + (to + 1) + ' / ' + next.length + ')'
+    } catch (error) {
+      if (!signal.aborted && !handled(error)) s.status.textContent = layoutMessage(error)
+    } finally {
+      if (!signal.aborted) {
+        render(s)
+        finishWrite()
+        const handle = rows[focus]?.querySelector<HTMLButtonElement>('[data-doc-grip]')
+        handle?.focus({ preventScroll: true })
+        handle?.scrollIntoView({ block: 'nearest' })
+      }
+    }
+  }
+
   function askRemove(s: Shelf, item: Attachment) {
     if (writing || mode !== 'ready') return
     const signal = open(item)
@@ -244,9 +352,21 @@ export function setupDocuments(onAuthFailure: () => void) {
         await deleteDocument(item)
         if (signal.aborted) return
         documents = documents.filter(entry => entry.file_path !== item.file_path)
+        // Storage has already removed the file. A metadata conflict must not
+        // suggest that it can be deleted again or put it back on the screen.
+        let notice = '첨부파일을 삭제했어요.'
+        if (documentLayout(s.scope)) {
+          try {
+            await saveLayout(s, shelfItems(s))
+          } catch (error) {
+            if (signal.aborted || handled(error)) return
+            notice += ' 목록 정리를 위해 새로고침해 주세요.'
+          }
+        }
+        if (signal.aborted) return
         viewer.close()
         render(s)
-        s.status.textContent = '첨부파일을 삭제했어요.'
+        s.status.textContent = notice
       } catch (error) {
         if (!signal.aborted && !handled(error)) el('error').textContent = message(error)
       } finally {
@@ -260,16 +380,24 @@ export function setupDocuments(onAuthFailure: () => void) {
   }
 
   function render(s: Shelf) {
-    const items = documents.filter(item => item.file_path.startsWith(s.scope + '/'))
+    const items = shelfItems(s)
     s.count.textContent = items.length + '개'
-    s.list.replaceChildren(...items.map(item => {
+    s.list.replaceChildren(...items.map((item, index) => {
       const row = template.content.firstElementChild!.cloneNode(true) as HTMLElement
       const name = documentName(item)
       const time = new Date(item.created_at)
-      const info = [Number.isFinite(+time) && format.format(time), item.bytes && fileSize(item.bytes)].filter(Boolean)
+      const info = (date: Intl.DateTimeFormat) =>
+        [Number.isFinite(+time) && date.format(time), item.bytes && fileSize(item.bytes)].filter(Boolean).join(' · ')
       row.querySelector('bdi')!.textContent = name
-      row.querySelector('small')!.textContent = info.join(' · ')
-      row.querySelector<HTMLButtonElement>('[data-doc-open]')!.onclick = () => { void show(item) }
+      row.querySelector('[data-doc-open] small')!.textContent = info(format)
+      row.querySelector('[data-doc-summary]')!.textContent = info(briefDate)
+      const opener = row.querySelector<HTMLButtonElement>('[data-doc-open]')!
+      opener.title = name
+      opener.onclick = () => { void show(item) }
+      bindDocumentOrder(row, name, index, items.length, to => { void move(s, items, index, to) })
+      const edit = row.querySelector<HTMLButtonElement>('[data-doc-rename]')!
+      edit.setAttribute('aria-label', name + ' 이름 변경')
+      edit.onclick = () => askRename(s, items, index)
       const save = row.querySelector<HTMLButtonElement>('[data-doc-download]')!
       const remove = row.querySelector<HTMLButtonElement>('[data-doc-delete]')!
       save.setAttribute('aria-label', name + ' 원본 저장')
@@ -278,6 +406,12 @@ export function setupDocuments(onAuthFailure: () => void) {
       remove.onclick = () => askRemove(s, item)
       return row
     }))
+  }
+
+  function renderAll() {
+    if (mode !== 'ready' || writing) return
+    for (const s of shelves) render(s)
+    controls()
   }
 
   async function add(s: Shelf, files: File[]) {
@@ -325,12 +459,9 @@ export function setupDocuments(onAuthFailure: () => void) {
       if (signal.aborted) return
       mode = 'ready'
       documents = result
-      for (const s of shelves) {
-        s.status.textContent = ''
-        render(s)
-      }
+      for (const s of shelves) s.status.textContent = ''
       setup.close()
-      controls()
+      renderAll()
     } catch (error) {
       if (signal.aborted) return
       if (!handled(error)) {
@@ -371,5 +502,5 @@ export function setupDocuments(onAuthFailure: () => void) {
     }
   }
   retry.onclick = () => { void load() }
-  return { load, clear }
+  return { load, clear, renderAll }
 }

@@ -2,10 +2,11 @@
 import {
   Camera, Ribbon, Sparkles, Footprints, Plane, HandHeart, House, Users, Mail, Shirt, Flower, ContactRound,
   Mic, Utensils, Brush, Flower2, Scissors, Smartphone, ChevronDown, ChevronRight, Notebook, Check, Plus,
-  Pencil, Trash, Church, RotateCcw, FileText, Paperclip,
+  Pencil, Trash, Church, RotateCcw, ListPlus, Paperclip,
 } from '@lucide/astro'
 import { phases, tasks } from '../data/preparation'
 import DocumentShelf from './DocumentShelf.astro'
+import VenueContract from './VenueContract.astro'
 
 const icons: Record<string, typeof Camera> = {
   venue: Church, studio: Camera, dress: Ribbon, makeup: Sparkles, route: Footprints, trip: Plane, meeting: HandHeart, home: House,
@@ -60,7 +61,32 @@ const icons: Record<string, typeof Camera> = {
               <span class="count"></span>
               <ChevronDown size={17} class="angle"/>
             </summary>
+            {task.id === 'venue' && <VenueContract/>}
             <div class="preparation">
+              <fieldset data-prep-form class="records" disabled>
+                <legend class="sr-only">{task.title} 기록</legend>
+                {task.id === 'venue' && (
+                  <button data-fields-toggle type="button" aria-expanded="false" aria-controls="venue-info">
+                    <span>예식 정보와 연락처</span><span data-fields-summary></span><ChevronDown size={16}/>
+                  </button>
+                )}
+                <form data-fields autocomplete="off" id={task.id === 'venue' ? 'venue-info' : undefined} hidden={task.id === 'venue'}>
+                  <div class="fields">
+                    {task.fields.map(({key, label, type = 'text', placeholder}) => (
+                      <label>{label}
+                        <input name={key} type={type} placeholder={placeholder}
+                          maxlength={type === 'text' ? (key === 'studio' ? 40 : 200) : undefined}
+                          min={type === 'number' ? 0 : undefined} max={key === 'guarantee' ? 99999 : undefined}
+                          inputmode={type === 'number' ? 'numeric' : undefined}/>
+                      </label>
+                    ))}
+                  </div>
+                  <div class="save">
+                    {task.id === 'guests' && <small>정산에는 계약 정보에 적은 보증 인원을 사용해요.</small>}
+                    <button type="submit" class="solid">정보 저장</button>
+                  </div>
+                </form>
+              </fieldset>
               <fieldset data-prep-form data-inline={task.id} disabled>
                 <legend class="sr-only">{task.title} 할 일</legend>
                 <header>
@@ -76,37 +102,21 @@ const icons: Record<string, typeof Camera> = {
                 {phase === 3 && <button type="button" data-skip={task.id}>이번엔 생략</button>}
                 <p data-inline-error role="alert"></p>
               </fieldset>
-              <fieldset data-prep-form disabled>
-                <legend class="sr-only">{task.title} 기록</legend>
-                <form data-fields autocomplete="off">
-                  <div class="fields">
-                    {task.fields.map(({key, label, type = 'text', placeholder}) => (
-                      <label>{label}
-                        <input name={key} type={type} placeholder={placeholder}
-                          maxlength={type === 'text' ? (key === 'studio' ? 40 : 200) : undefined}
-                          min={type === 'number' ? 0 : undefined} max={key === 'guarantee' ? 99999 : undefined}
-                          inputmode={type === 'number' ? 'numeric' : undefined}/>
-                      </label>
-                    ))}
-                  </div>
-                  <div class="save">
-                    {task.id === 'venue' && <button type="button" id="venue-contract" aria-haspopup="dialog" data-request><FileText size={16}/>계약 정보</button>}
-                    {task.id === 'guests' && <small>정산에는 계약 정보에 적은 보증 인원을 사용해요.</small>}
-                    <button type="submit" class="solid">정보 저장</button>
-                  </div>
-                </form>
-              </fieldset>
             </div>
-            <DocumentShelf scope={task.id} />
+            {task.id !== 'venue' && <DocumentShelf scope={task.id} />}
             <fieldset data-prep-form disabled>
               <legend class="sr-only">{task.title} 메모</legend>
               <div class="entries">
-                <h4>메모</h4>
-                <ul data-list="memo"></ul>
-                <form data-add="memo" autocomplete="off">
-                  <textarea rows="1" maxlength="500" required placeholder="남겨 둘 내용" aria-label={task.title + ' 메모'}></textarea>
-                  <button type="submit" aria-label="메모 추가"><Plus size={16}/>추가</button>
-                </form>
+                <button data-note-toggle type="button" aria-expanded="false" aria-controls={'notes-' + task.id}>
+                  <Notebook size={16}/>참고 메모<span data-note-count></span><ChevronDown size={15}/>
+                </button>
+                <div id={'notes-' + task.id} hidden>
+                  <ul data-list="memo"></ul>
+                  <form data-add="memo" autocomplete="off">
+                    <textarea rows="1" maxlength="500" required placeholder={task.id === 'venue' ? '주차 안내, 상담 중 들은 팁 등' : '나중에 다시 볼 정보나 아이디어'} aria-label={task.title + ' 참고 메모'}></textarea>
+                    <button type="submit" aria-label="메모 추가"><Plus size={16}/>추가</button>
+                  </form>
+                </div>
               </div>
               <p data-feedback role="status"></p>
             </fieldset>
@@ -119,6 +129,7 @@ const icons: Record<string, typeof Camera> = {
   <template id="prep-entry">
     <li data-item>
       <span data-text></span>
+      <button type="button" data-to-task aria-haspopup="dialog"><ListPlus size={15}/>할 일로</button>
       <button type="button" data-edit aria-haspopup="dialog"><Pencil size={16}/></button>
       <button type="button" data-delete aria-haspopup="dialog"><Trash size={16}/></button>
     </li>
@@ -233,16 +244,29 @@ const icons: Record<string, typeof Camera> = {
   [data-inline] button:not([data-inline-add]) { font-size: 13px; margin-right: 10px; }
   [data-inline] [data-arrival] { color: var(--subtle); }
   [data-inline-error]:not(:empty) { color: #a03521; font-size: 14px; margin-top: 6px; }
-  #venue-contract, [data-inline] button { display: inline-flex; align-items: center; gap: 6px; color: var(--wine); font-size: 14px; min-height: 44px; }
-  #venue-contract { margin-right: auto; }
+  [data-inline] button { display: inline-flex; align-items: center; gap: 6px; color: var(--wine); font-size: 14px; min-height: 44px; }
+  .preparation { display: flex; flex-direction: column; }
+  .records { order: 1; }
+  [data-task=venue] .records { order: 0; margin: 0 0 14px; border-bottom: 1px solid var(--line); }
+  [data-fields-toggle], [data-note-toggle] {
+    width: 100%; display: flex; gap: 7px; align-items: center; min-height: 48px; font-weight: 500; font-size: 15px;
+  }
+  [data-fields-toggle] { padding: 0 10px; }
+  [data-fields-summary] { flex: 1; min-width: 0; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; text-align: right; font-size: 13px; font-weight: 400; color: var(--subtle); }
+  [data-note-count] { font-size: 13px; font-weight: 400; color: var(--wine); }
+  [data-fields-toggle] :global(svg), [data-note-toggle] :global(svg) { color: var(--subtle); }
+  [data-fields-toggle][aria-expanded=true] :global(svg), [data-note-toggle][aria-expanded=true] :global(svg:last-child) { transform: rotate(180deg); }
+  [data-task=venue] [data-inline] { margin: 0 10px 14px; }
   .save button { flex-shrink: 0; min-width: 102px; }
   .save small { margin-right: auto; }
-  .entries { margin: 0 24px; }
+  .entries { margin: 0 24px; border-top: 1px solid var(--line); }
+  [data-task=venue] .entries { margin: 0 10px; }
   h4 { font-weight: 550; font-size: 15px; line-height: 36px; }
-  [data-item] { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; border-bottom: 1px solid var(--line); font-size: 14px; }
+  [data-item] { display: grid; grid-template-columns: minmax(0,1fr) auto auto auto; align-items: center; border-bottom: 1px solid var(--line); font-size: 14px; }
   [data-text], #prep-quote { white-space: pre-wrap; overflow-wrap: anywhere; }
   [data-list=memo] [data-text] { padding-block: 12px; }
   [data-item] button { display: grid; place-items: center; width: 44px; min-height: 44px; color: var(--subtle); border-radius: 5px; }
+  [data-item] [data-to-task] { display: flex; gap: 4px; justify-content: center; width: 74px; color: var(--wine); font-size: 13px; }
   [data-add] { display: flex; align-items: end; gap: 8px; margin-top: 10px; }
   [data-add] button { color: var(--wine); font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
   [data-add] button { min-height: 46px; width: 83px; flex-shrink: 0; border: 1px solid var(--line); border-radius: 5px; background: white; }
@@ -254,7 +278,7 @@ const icons: Record<string, typeof Camera> = {
   #prep-quote { max-height: 36dvh; overflow: auto; }
   #prep-error:not(:empty), [data-feedback]:not(:empty) { margin-top: 14px; color: #a03521; font-size: 14px; }
   @container (min-width: 785px) {
-    .preparation { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 24px; }
+    [data-task]:not([data-task=venue]) .preparation { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 24px; }
     .fields:has(> label:nth-child(5)) { grid-template-columns: repeat(2,minmax(0,1fr)); }
     [data-fields] { padding: 18px; }
     [data-inline] { margin: 2px 0 24px 10px; }
@@ -282,6 +306,10 @@ const icons: Record<string, typeof Camera> = {
     .fields { gap: 10px; }
     .fields input:not([type=checkbox]) { padding-inline: 7px; }
     .entries, [data-inline] { margin-inline: 0; }
+    [data-task=venue] .entries, [data-task=venue] [data-inline] { margin-inline: 0; }
+    [data-fields-toggle] { padding-inline: 0; }
+    [data-item] [data-text] { grid-column: 1/-1; padding-bottom: 0; }
+    [data-to-task] { grid-column: 2; }
     .overview:has([data-jump][hidden]) { grid-template-columns: 1fr; }
     .overview:has([data-jump][hidden]) [data-jump] { min-height: 44px; }
     [data-add] button { width: 74px; }

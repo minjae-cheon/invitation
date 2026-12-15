@@ -1,4 +1,4 @@
-import { supabase } from './supabase'
+import { supabase } from './supabase-admin'
 import { AdminLoginError } from './rsvp-admin'
 
 export type Snap = {

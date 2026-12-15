@@ -1,7 +1,8 @@
 import type { Preparation, PrepSnapshot } from './preparation'
 import { wedding } from '../data/wedding'
 import type { PlanRow, PlanSide, WeddingPlan } from './wedding-plan'
-import { supabase, type RSVP } from './supabase'
+import type { RSVP } from './supabase'
+import { supabase } from './supabase-admin'
 import { demoEntries, reviewDemo } from './rsvp-demo'
 
 export const demo = !supabase
@@ -15,6 +16,28 @@ export type AdminRow = RSVP & {
 }
 
 export class AdminLoginError extends Error {}
+
+// This only indicates whether to try loading. list_rsvps checks admin access
+// on the server before the dashboard can be displayed.
+export async function hasSession() {
+  if (!supabase) return false
+  const { data, error } = await supabase.auth.getSession()
+  if (error) throw new Error('로그인을 확인하지 못했어요. 연결을 확인하고 새로고침해 주세요.')
+  return !!data.session
+}
+
+export function onSessionEnd(lock: () => void) {
+  const auth = supabase?.auth
+  if (!auth) return
+  auth.onAuthStateChange(event => {
+    if (event !== 'SIGNED_OUT') return
+    // Events can also come from other tabs. Check this tab after the auth
+    // callback returns, so we never await the SDK inside its own callback.
+    window.setTimeout(() => {
+      void hasSession().then(active => { if (!active) lock() }, lock)
+    }, 0)
+  })
+}
 
 export async function signIn(email: string, password: string) {
   if (!supabase) return
