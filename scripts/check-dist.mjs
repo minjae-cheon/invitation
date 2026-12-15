@@ -55,7 +55,7 @@ assert.match(admin, /<section\b[^>]*id="gallery-panel"[^>]*hidden/)
 assert(admin.includes('href="/invitation/snap/"') && admin.includes('href="/invitation/snap-qr.svg"'))
 for (const id of ['responses', 'headcount', 'meals', 'suspected', 'exclude', 'distinct', 'undo',
   ...panels, 'prep-edit', 'prep-confirm', 'prep-cancel', 'prep-text', 'venue-toggle', 'venue-summary', 'prep-countdown', 'prep-status', 'venue-contract',
-  'session-check', 'venue-contract-form', 'venue-terms', 'todo-keep-note', 'todo-order', 'todo-order-dialog', 'todo-order-save', 'todo-sort',
+  'session-check', 'venue-contract-form', 'venue-terms', 'todo-keep-note', 'todo-handle', 'todo-sort',
   'doc-archive', 'doc-rename-dialog', 'doc-rename-input', 'doc-rename-save', 'doc-rename-cancel',
   'todo-list', 'todo-month', 'todo-entry', 'todo-add', 'todo-related', 'todo-editor', 'todo-text', 'todo-clear-date', 'todo-save', 'todo-cancel',
   'doc-excel', 'doc-sheet', 'doc-grid', 'doc-rows', 'doc-columns', 'doc-pdf-page', 'doc-pdf-next', 'doc-pdf-prev', 'doc-pdf-zoom',
@@ -87,7 +87,7 @@ assert.equal(admin.match(/id="venue-contract-form"/g)?.length, 1)
 assert.equal(admin.match(/name="actualCount"/g)?.length, 1)
 for (const task of tasks) {
   const body = admin.split(`data-task="${task.id}"`)[1]?.split('</details>')[0]
-  for (const control of ['data-inline-list', 'data-inline-add', 'data-inline-order', 'data-inline-error', 'data-connections']) {
+  for (const control of ['data-inline-list', 'data-inline-add', 'data-inline-error', 'data-connections']) {
     assert(body?.includes(control), 'Missing inline control: ' + task.id + ' ' + control)
   }
   if (task.id === 'home') {
@@ -139,7 +139,8 @@ const route = admin.split('data-task="route"')[1].split('</details>')[0]
 assert(route.includes('id="day-route"') && route.indexOf('id="day-route"') < route.indexOf('id="route-info"'))
 for (const step of ['start', 'finish', 'departure', 'arrival', 'ceremony']) assert(route.includes('data-route-step="' + step + '"'))
 assert(admin.includes('마감일') && admin.includes('마감 시간'))
-assert.match(admin, /<template\b[^>]*id="todo-reviews"[^>]*>.*?data-reviews\b.*?data-review-order\b/s)
+assert.match(admin, /<template\b[^>]*id="todo-handle"[^>]*>.*?data-order-grip\b.*?aria-keyshortcuts="ArrowUp ArrowDown".*?data-order-actions\b/s)
+assert.doesNotMatch(admin, /순서 편집|data-inline-order|data-review-order|data-reviews\b|id="(?:todo-reviews|todo-order[^"]*)"/)
 assert.equal(admin.match(/id="todo-editor"/g)?.length, 1, 'Use one task editor for both views')
 assert(admin.indexOf('id="todo-editor"') > admin.indexOf('</section>', admin.indexOf('id="todo-entry"')),
   'Task editor must remain accessible with the main timeline hidden')

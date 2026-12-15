@@ -42,6 +42,11 @@ export type Preparation = {
   documentLayouts?: Record<string, DocumentLayout>
   todoOrder?: string[]
   todoLinks?: Record<string, TodoLink>
+  // Original custom rows also mark the one-time review consolidation.
+  venueReviewHistory?: (PrepMemo & {
+    index: number; order?: number; checked?: true; schedule?: Schedule | null
+    result?: string; photos?: string[]; link?: TodoLink
+  })[]
 }
 export type PrepSnapshot = { revision: number; updated_at: string | null; prep: Preparation | null }
 
@@ -436,7 +441,7 @@ export function orderedTodos(data: Preparation, agenda = timeline(data)) {
   return [...agenda].sort((a, b) => position(a) - position(b))
 }
 
-// An inline checklist, review group or filtered board can move just its own
+// An inline checklist or filtered board can move just its own
 // rows. Leave the slots occupied by all other categories and filters alone.
 export function setTodoOrder(data: Preparation, ids: string[]) {
   const selected = new Set(ids)
@@ -448,20 +453,57 @@ export function setTodoOrder(data: Preparation, ids: string[]) {
   data.todoOrder = order
 }
 
-// Fold the venue's multi-part review event at the first matching task. Its
-// steps retain their own IDs, schedules, results, photos and completion flags.
-export function groupReviews(entries: Entry[]) {
-  const reviews: Entry[] = []
-  const groups: Entry[][] = []
-  for (const entry of entries) {
-    if (entry.task.id === 'venue' && /후기|리뷰|(?:블로그|카페|인스타).*(?:작성|올리|게시|포스팅|인증)/.test(entry.todo.text)) {
-      if (!reviews.length) groups.push(reviews)
-      reviews.push(entry)
-    } else {
-      groups.push([entry])
+// Older boards showed a special folded review event. Collapse only its
+// custom venue rows once, retaining the first displayed row as a normal to-do.
+// This projection is persisted with the next edit, never by opening the page.
+export function mergeVenueReviews(data: Preparation): Preparation {
+  if (data.venueReviewHistory || !data.details?.venue?.todos?.length) return data
+  const agenda = timeline(data)
+  const reviews = orderedTodos(data, agenda).filter(({ task, todo }) =>
+    task.id === 'venue' && !todo.builtin && todo.id.startsWith('venue.') &&
+    /후기|리뷰|(?:블로그|카페|인스타).*(?:작성|올리|게시|포스팅|인증)/.test(todo.text))
+  if (reviews.length < 2) return data
+
+  const next = structuredClone(data)
+  const source = next.details!.venue
+  const ids = new Set(reviews.map(({ todo }) => todo.id))
+  const complete = reviews.every(({ todo }) => todo.checked)
+  const due = agenda.find(({ todo }) => ids.has(todo.id) && todo.date && (complete || !todo.checked))?.todo
+  const [{ task, todo: first }] = reviews
+  next.venueReviewHistory = reviews.map(({ todo: { id, text, checked } }) => {
+    const order = data.todoOrder?.indexOf(id) ?? -1
+    return {
+      id, text, index: source.todos!.findIndex(row => row.id === id), order: order < 0 ? undefined : order,
+      checked: checked || undefined, schedule: source.schedules?.[id], result: source.results?.[id],
+      photos: source.resultImages?.[id], link: next.todoLinks?.[id],
     }
+  })
+
+  let result = ''
+  const images = new Set<string>()
+  const history: PrepMemo[] = []
+  for (const { todo } of reviews) {
+    const { id, text, date, time, checked } = todo
+    if (todo.result) {
+      const combined = [result, todo.result].filter(Boolean).join('\n')
+      if (combined.length <= resultLimit) result = combined
+      else history.push({ id: id + '.result', text: todo.result })
+    }
+    for (const path of todo.resultImages ?? []) images.add(path)
+    const oldDue = date && (date !== due?.date || time !== due?.time) ? [date, time].filter(Boolean).join(' ') : ''
+    const status = checked && !complete ? '완료' : ''
+    if (oldDue || status) history.push({ id: id + '.review', text: [text, oldDue, status].filter(Boolean).join(' · ') })
+    if (id !== first.id) removeTodo(next, task, id)
   }
-  return groups
+  if (history.length) (source.memos ??= []).push(...history)
+  saveTodo(next, task, '웨딩홀 후기 쓰기', first.id)
+  checkTodo(next, task, first.id, complete)
+  setTodoSchedule(next, task, first.id, due?.date ?? '', due?.time ?? '')
+  setTodoResult(next, task, first.id, result)
+  setResultImages(next, task, first.id, [...images])
+  const related = reviews.find(({ todo }) => todo.related)?.todo.related
+  if (related) setTodoLink(next, first.id, 'venue', related.id)
+  return next
 }
 
 export function describe(text: string, data: Preparation, venue: string) {

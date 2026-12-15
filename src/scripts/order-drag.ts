@@ -1,8 +1,8 @@
-// Shared drag behavior for the page's attachment shelves and the scrollable
-// to-do order dialog. The caller only commits a move after a valid drop.
+// Attachment shelves and checklists commit only after a valid drop.
+// A timeline may span multiple lists separated by month headings.
 export function bindOrderDrag(
   grip: HTMLElement, row: HTMLElement, index: number, total: number, move: (to: number) => void,
-  { tap, viewport }: { tap?: () => void; viewport?: HTMLElement },
+  { tap, timeline }: { tap?: () => void; timeline?: { list: HTMLElement; rows: HTMLElement[] } },
 ) {
   const unavailable = () => grip.matches(':disabled') || !!grip.closest('[inert]')
   let dragged = false
@@ -14,13 +14,16 @@ export function bindOrderDrag(
     if (!start.isPrimary || start.button !== 0 || unavailable()) return
     dragged = false
     grip.setPointerCapture(start.pointerId)
-    const list = row.parentElement!
-    const siblings = Array.from(list.children) as HTMLElement[]
+    const list = timeline?.list ?? row.parentElement!
+    const siblings = timeline?.rows ?? Array.from(list.children) as HTMLElement[]
+    const grouped = siblings[0].parentElement !== siblings[total - 1].parentElement
     const bounds = list.getBoundingClientRect()
     const slots = siblings.map(item => {
       const rect = item.getBoundingClientRect()
       return { top: rect.top - bounds.top, height: rect.height }
     })
+    const first = slots[0].top
+    const last = slots[total - 1].top + slots[total - 1].height
     const session = new AbortController()
     const { signal } = session
     const offset = parseFloat(getComputedStyle(list).getPropertyValue('--admin-offset')) || 0
@@ -38,27 +41,32 @@ export function bindOrderDrag(
       const next = target < 0 ? index : target
       const dy = y - start.clientY + bounds.top - rect.top
       const { top, height } = slots[index]
+      const travel = Math.max(first - top, Math.min(last - height - top, dy))
+      row.style.transform = 'translateY(' + travel + 'px)'
       siblings.forEach((el, i) => {
-        const shift = i === index ? Math.max(-top, Math.min(rect.height - height - top, dy)) :
-          i > index && i <= next ? -height : i < index && i >= next ? height : 0
+        if (i === index) return
+        // Across month boundaries, mark the insertion point without shifting
+        // the other tasks over their date headings.
+        if (grouped) {
+          if (i === next) el.dataset.drop = i < index ? 'before' : 'after'
+          else el.removeAttribute('data-drop')
+          return
+        }
+        const shift = i > index && i <= next ? -height : i < index && i >= next ? height : 0
         el.style.transform = shift ? 'translateY(' + shift + 'px)' : ''
       })
-      const area = viewport?.getBoundingClientRect()
-      const upper = area?.top ?? offset
-      const lower = area?.bottom ?? innerHeight
-      const distance = y < upper + 48 && rect.top < upper ? -10 :
-        y > lower - 48 && rect.bottom > lower ? 10 : 0
+      const distance = y < offset + 48 && rect.top + first < offset ? -10 :
+        y > innerHeight - 48 && rect.top + last > innerHeight ? 10 : 0
       if (distance && target !== -1) {
-        const before = viewport?.scrollTop ?? window.scrollY
-        if (viewport) viewport.scrollBy(0, distance)
-        else window.scrollBy(0, distance)
-        if (before !== (viewport?.scrollTop ?? window.scrollY)) frame = requestAnimationFrame(draw)
+        const before = window.scrollY
+        window.scrollBy(0, distance)
+        if (before !== window.scrollY) frame = requestAnimationFrame(draw)
       }
     }
     function destination(rect: DOMRect) {
       const y = cursor.clientY - rect.top
       if (cursor.clientX < rect.left - 16 || cursor.clientX > rect.right + 16 ||
-          y < -20 || y > rect.height + 20) return -1
+          y < first - 20 || y > last + 20) return -1
       const target = slots.findIndex(slot => y < slot.top + slot.height)
       return target < 0 ? total - 1 : target
     }
@@ -68,7 +76,10 @@ export function bindOrderDrag(
       if (!dragged) return
       const to = destination(list.getBoundingClientRect())
       row.removeAttribute('data-dragging')
-      for (const el of siblings) el.style.transform = ''
+      for (const el of siblings) {
+        el.style.transform = ''
+        el.removeAttribute('data-drop')
+      }
       if (drop && to >= 0 && to !== index && !unavailable() && row.isConnected) move(to)
     }
     grip.addEventListener('pointermove', event => {

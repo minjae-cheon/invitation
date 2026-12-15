@@ -5,7 +5,7 @@ import { paintRoute } from './day-route'
 import { tasks } from '../data/preparation'
 import { demo, readPrep, savePrep, AdminLoginError } from '../lib/rsvp-admin'
 import {
-  seoulNow, initialPrep, progress, toggle, fieldValue, setField, timeline, organizeRoute,
+  seoulNow, initialPrep, progress, toggle, fieldValue, setField, timeline, organizeRoute, mergeVenueReviews,
   saveMemo, removeMemo, type Preparation, type PrepSnapshot, type PrepMemo,
 } from '../lib/preparation'
 import { bindAmounts } from './amount-inputs'
@@ -283,7 +283,7 @@ export async function loadPreparation(preserveForms = false) {
     // The local demo deliberately omits file pointers from localStorage.
     // Keep them for in-page refreshes of the same in-memory revision.
     if (demo && saved?.revision === next.revision && saved.updated_at === next.updated_at) next = saved
-    saved = next.prep ? { ...next, prep: organizeRoute(next.prep) } : next
+    saved = next.prep ? { ...next, prep: mergeVenueReviews(organizeRoute(next.prep)) } : next
     paint(saved.prep ?? preset, true, preserveForms)
     syncStatus()
   } catch (error) {
@@ -320,6 +320,9 @@ export function setupPreparation(
         const next = structuredClone(current.prep ?? preset)
         await change(next)
         if (ticket !== serial) return
+        // Only pre-existing venue reviews should be combined on load. Future
+        // tasks the couple writes separately must remain separate.
+        if (next.details?.venue?.todos?.length) next.venueReviewHistory ??= []
         const result = await savePrep(current.revision, next)
         if (ticket !== serial) return
         // When a result updates a preparation field, mirror it in the other
@@ -355,8 +358,6 @@ export function setupPreparation(
     if (panel.hidden) switchPanel('prep-panel')
     view.row.open = true
     const linked = todoId && [...view.row.querySelectorAll<HTMLElement>('[data-todo]')].find(el => el.dataset.todo === todoId)
-    const group = linked && linked.closest<HTMLDetailsElement>('details[data-reviews]')
-    if (group) group.open = true
     const target = linked ? linked.querySelector<HTMLButtonElement>('[data-edit]')! : view.row.querySelector('summary')!
     target.focus({ preventScroll: true })
     if (linked) linked.scrollIntoView({ block: 'center' })

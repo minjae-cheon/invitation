@@ -1,95 +1,79 @@
 import { bindOrderDrag } from './order-drag'
 
-type Item = { id: string; title: string; detail?: string }
+const handle = document.getElementById('todo-handle') as HTMLTemplateElement
 
-export function setupTodoOrder() {
-  const dialog = document.querySelector<HTMLDialogElement>('#todo-order-dialog')!
-  const title = dialog.querySelector('h2')!
-  const viewport = dialog.querySelector<HTMLElement>('.scroll')!
-  const list = dialog.querySelector('ol')!
-  const template = dialog.querySelector('template')!
-  const status = dialog.querySelector('[role=status]')!
-  const error = dialog.querySelector('[role=alert]')!
-  const cancel = dialog.querySelector<HTMLButtonElement>('#todo-order-cancel')!
-  const submit = dialog.querySelector<HTMLButtonElement>('#todo-order-save')!
+// Use the rendered rows so a filtered list only replaces its own slots and
+// the deadline view can span multiple month sections.
+export function bindTodoOrder(list: HTMLElement, save: (ids: string[]) => Promise<boolean>) {
+  const rows = [...list.querySelectorAll<HTMLElement>('[data-todo]')]
+  if (rows.length < 2) return
+  const ids = rows.map(row => row.dataset.todo!)
+  rows.forEach((row, index) => {
+    row.prepend(handle.content.cloneNode(true))
+    const grip = row.querySelector<HTMLButtonElement>('[data-order-grip]')!
+    const actions = row.querySelector<HTMLElement>('[data-order-actions]')!
+    const up = actions.querySelector<HTMLButtonElement>('[data-move-up]')!
+    const down = actions.querySelector<HTMLButtonElement>('[data-move-down]')!
+    const name = row.querySelector('[data-text]')!.textContent
+    grip.setAttribute('aria-label', name + ' 순서 변경 · ' + (index + 1) + ' / ' + rows.length)
+    up.hidden = index === 0
+    down.hidden = index === rows.length - 1
 
-  function clear() {
-    dialog.close()
-    list.replaceChildren()
-    status.textContent = error.textContent = ''
-    submit.onclick = null
-    submit.disabled = true
-    list.inert = cancel.disabled = false
-  }
-  cancel.onclick = clear
-  dialog.oncancel = event => {
-    event.preventDefault()
-    if (!cancel.disabled) clear()
-  }
-
-  function open(items: Item[], save: (ids: string[]) => Promise<boolean>, label = '할 일 순서 변경') {
-    if (dialog.open || items.length < 2) return
-    title.textContent = label
-    const rows = items.map(({ title, detail }) => {
-      const row = template.content.firstElementChild!.cloneNode(true) as HTMLLIElement
-      row.querySelector('bdi')!.textContent = title
-      row.querySelector('small')!.textContent = detail ?? ''
-      row.querySelector('[data-order-up]')!.setAttribute('aria-label', title + ' 위로')
-      row.querySelector('[data-order-down]')!.setAttribute('aria-label', title + ' 아래로')
-      return row
-    })
-    // Reuse the same nodes when moving. No request until the user saves.
-    const order = [...rows]
-    function bind() {
-      submit.disabled = order.every((row, i) => row === rows[i])
-      order.forEach((row, i) => {
-        const up = row.querySelector<HTMLButtonElement>('[data-order-up]')!
-        const down = row.querySelector<HTMLButtonElement>('[data-order-down]')!
-        up.disabled = i === 0
-        down.disabled = i === order.length - 1
-        function move(to: number) {
-          if (to === i || !order[to] || list.inert) return
-          order.splice(i, 1)
-          order.splice(to, 0, row)
-          list.insertBefore(row, order[to + 1] ?? null)
-          bind()
-          const focus = down.disabled || (to < i && !up.disabled) ? up : down
-          focus.focus({ preventScroll: true })
-          row.scrollIntoView({ block: 'nearest' })
-          status.textContent = row.querySelector('bdi')!.textContent + ' · ' + (to + 1) + ' / ' + order.length
-        }
-        up.onclick = () => move(i - 1)
-        down.onclick = () => move(i + 1)
-        row.onkeydown = event => {
-          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-          event.preventDefault()
-          move(i + (event.key === 'ArrowUp' ? -1 : 1))
-        }
-        bindOrderDrag(row.querySelector('[data-order-grip]')!, row, i, order.length, move, { viewport })
-      })
+    function toggle(open: boolean) {
+      actions.hidden = !open
+      grip.setAttribute('aria-expanded', String(open))
     }
-    list.replaceChildren(...order)
-    bind()
-    dialog.showModal()
-    viewport.scrollTop = 0
-    submit.onclick = async () => {
-      error.textContent = ''
-      submit.disabled = list.inert = cancel.disabled = true
-      try {
-        const saved = await save(order.map(row => items[rows.indexOf(row)].id))
-        if (!list.contains(rows[0])) return
-        if (saved) return clear()
-        error.textContent = '순서를 저장하지 못했어요. 닫고 최신 목록을 확인해 주세요.'
-        cancel.disabled = false
-        cancel.focus()
-      } catch (err) {
-        if (!list.contains(rows[0])) return
-        error.textContent = err instanceof Error ? err.message : '순서를 저장하지 못했어요.'
-        submit.disabled = list.inert = cancel.disabled = false
-        submit.focus()
+
+    async function move(to: number, focus = false) {
+      if (to < 0 || to >= rows.length || to === index || grip.matches(':disabled')) return
+      toggle(false)
+      const next = ids.slice()
+      next.splice(index, 1)
+      next.splice(to, 0, ids[index])
+      const target = rows[to]
+      const chronological = !!row.closest('[data-group]:not([data-group="manual"])')
+      const anchor = target.getBoundingClientRect().top + window.scrollY
+      // Show the drop right away. The normal save flow repaints from the
+      // accepted snapshot, or restores the previous one on failure.
+      if (to < index) target.before(row)
+      else target.after(row)
+      const ok = await save(next)
+      if (!list.getClientRects().length) return
+      const moved = list.querySelector<HTMLButtonElement>('[data-todo="' + CSS.escape(ids[index]) + '"] [data-order-grip]')
+      if (!moved) return
+      if (focus) {
+        moved.focus({ preventScroll: true })
+        moved.scrollIntoView({ block: 'nearest' })
+      } else if (ok && chronological) {
+        // Entering manual order removes the month headings above this row.
+        const delta = moved.closest('li')!.getBoundingClientRect().top + window.scrollY - anchor
+        if (Math.abs(delta) > 1) window.scrollBy(0, delta)
       }
     }
-  }
 
-  return { open, clear }
+    up.onclick = () => move(index - 1, true)
+    down.onclick = () => move(index + 1, true)
+    grip.oncontextmenu = event => event.preventDefault()
+    grip.onkeydown = event => {
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+      event.preventDefault()
+      if (!row.hasAttribute('data-dragging')) void move(index + (event.key === 'ArrowUp' ? -1 : 1), true)
+    }
+    row.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !actions.hidden) {
+        toggle(false)
+        grip.focus()
+      }
+    })
+    row.addEventListener('focusout', event => {
+      if (!actions.contains(event.relatedTarget as Node | null) && event.relatedTarget !== grip) toggle(false)
+    })
+    bindOrderDrag(grip, row, index, rows.length, move, {
+      timeline: { list, rows },
+      tap: () => {
+        if (actions.hidden) grip.focus({ preventScroll: true })
+        toggle(actions.hidden)
+      },
+    })
+  })
 }

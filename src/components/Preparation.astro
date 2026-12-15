@@ -58,7 +58,6 @@ const icons: Record<string, typeof Camera> = {
               <legend class="sr-only">{task.title} 할 일</legend>
               <header>
                 <h4>할 일 <span data-remaining></span></h4>
-                <button type="button" data-inline-order aria-label={task.title + ' 할 일 순서 편집'} aria-haspopup="dialog" hidden>순서 편집</button>
                 <button type="button" data-inline-add aria-label={task.title + ' 할 일 추가'} aria-haspopup="dialog"><Plus size={16}/>할 일 추가</button>
               </header>
               <div class="connections" hidden>
@@ -198,7 +197,6 @@ const icons: Record<string, typeof Camera> = {
     [data-related-todo] .subject { grid-column: 1; }
     [data-related-todo] :global(svg) { grid-column: 2; grid-row: 1 / 3; }
   }
-  [data-inline-order] { margin-left: auto; }
   [data-remaining], [data-inline-empty] { color: var(--subtle); font-size: 13px; font-weight: 400; }
   [data-remaining] { margin-left: 5px; }
   [data-inline-empty] { margin: 8px 0; }
