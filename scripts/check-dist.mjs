@@ -58,7 +58,7 @@ for (const id of ['responses', 'headcount', 'meals', 'suspected', 'exclude', 'di
   'session-check', 'venue-contract-form', 'venue-terms', 'todo-keep-note', 'todo-order', 'todo-order-dialog', 'todo-order-save', 'todo-sort',
   'doc-archive', 'doc-rename-dialog', 'doc-rename-input', 'doc-rename-save', 'doc-rename-cancel',
   'todo-list', 'todo-month', 'todo-entry', 'todo-add', 'todo-removed', 'todo-editor', 'todo-text', 'todo-clear-date', 'todo-save', 'todo-cancel',
-  'doc-pdf-page', 'doc-pdf-next', 'doc-pdf-prev', 'doc-pdf-zoom',
+  'doc-excel', 'doc-sheet', 'doc-grid', 'doc-rows', 'doc-columns', 'doc-pdf-page', 'doc-pdf-next', 'doc-pdf-prev', 'doc-pdf-zoom',
   'doc-entry', 'doc-viewer', 'doc-preview', 'doc-download', 'doc-close', 'doc-confirm', 'doc-setup', 'doc-copy', 'doc-editor', 'doc-reload',
   'plan-file', 'plan-url', 'plan-apply', 'plan-list', 'plan-checks',
   'plan-add', 'plan-sheet', 'plan-results', 'plan-contract', 'plan-approve', 'guest-dialog', 'guest-form', 'guest-save',
@@ -112,6 +112,13 @@ for (const task of tasks) {
   }
   assert(!body.includes('data-todos='), 'Do not require a separate page to check a task')
 }
+// Only the admin script references the on-demand workbook reader.
+const adminBundle = admin.match(/<script\b[^>]*src="([^"]*\/admin\.astro[^"]*\.js)"/)?.[1]
+assert(adminBundle, 'Missing admin bundle')
+const worker = read(adminBundle.slice(site.pathname.length)).match(/\/invitation\/_astro\/document-excel\.worker-[\w-]+\.js/)?.[0]
+assert(worker && !admin.includes(worker) && !home.includes(worker), 'Excel worker must load only when opening a workbook')
+checkResource(worker, site)
+checkResource('admin/sheetjs-license.txt', site)
 // The reader is fetched only after login, when the user opens a PDF.
 const pdfVersion = JSON.parse(readFileSync(new URL('../node_modules/pdfjs-dist/package.json', import.meta.url))).version
 for (const name of ['pdf.min.js', 'pdf.worker.min.js', 'cmaps/Adobe-Korea1-UCS2.bcmap', 'LICENSE']) {

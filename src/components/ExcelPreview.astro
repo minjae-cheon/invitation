@@ -1,0 +1,53 @@
+<section id="doc-excel" hidden aria-label="엑셀 미리보기">
+  <div class="sheet">
+    <select id="doc-sheet" aria-label="시트 선택"></select>
+    <span id="doc-excel-status" role="status"></span>
+  </div>
+  <div id="doc-grid" role="region" aria-label="시트 내용" tabindex="0"></div>
+  <div class="ranges">
+    <select id="doc-rows" aria-label="표시할 행" hidden></select>
+    <select id="doc-columns" aria-label="표시할 열" hidden></select>
+  </div>
+</section>
+
+<style>
+  .sheet, .ranges { display: flex; gap: 10px; align-items: center; }
+  .sheet { margin-bottom: 12px; justify-content: space-between; }
+  #doc-excel select { flex: 1; max-width: 340px; min-width: 0; }
+  #doc-excel select:disabled { background: none; opacity: 1; border: none; padding-left: 0; font-weight: 550; }
+  #doc-excel-status { color: var(--subtle); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ranges:has(select:not([hidden])) { margin-top: 12px; }
+  #doc-grid {
+    overflow: auto; overscroll-behavior: contain; max-height: clamp(145px, 53dvh, 720px);
+    border: 1px solid var(--line); border-radius: 6px; background: white;
+    color: var(--subtle); font-size: 14px; font-variant-numeric: tabular-nums; text-align: center;
+  }
+  #doc-grid[data-empty] { padding: 40px 12px; }
+  #doc-grid :global(table) { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; color: var(--ink); }
+  #doc-grid :global(:is(td, th)) {
+    border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    padding: 9px 12px; vertical-align: middle; line-height: 1.55;
+  }
+  #doc-grid :global(tr > :last-child) { border-right: 0; }
+  #doc-grid :global(tbody tr:last-child > *) { border-bottom: 0; }
+  #doc-grid :global(th) {
+    position: sticky; left: 0; padding: 6px 10px; background: var(--soft); min-width: 35px;
+    text-align: center; font-size: 12px; font-weight: 500; color: var(--subtle); z-index: 1;
+  }
+  #doc-grid :global(thead th) { top: 0; left: auto; z-index: 2; }
+  #doc-grid :global(thead th:first-child) { left: 0; z-index: 3; }
+  #doc-grid :global(td) {
+    min-width: 60px; max-width: min(310px, 68vw); text-align: start; white-space: pre-wrap;
+    overflow-wrap: anywhere; word-break: keep-all;
+  }
+  #doc-grid :global(td.numeric) { text-align: end; white-space: nowrap; }
+  #doc-grid :global(td[colspan]) { font-weight: 550; color: var(--wine); background: var(--paper); }
+  @media (hover:hover) {
+    #doc-grid :global(tbody tr:hover td) { background: #faf6f1; }
+  }
+  @media (max-width: 550px) {
+    #doc-grid :global(:is(td, th)) { padding: 7px 9px; }
+    #doc-grid { font-size: 13px; }
+    #doc-excel-status { font-size: 12px; }
+  }
+</style>

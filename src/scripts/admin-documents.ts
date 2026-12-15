@@ -7,6 +7,7 @@ import { arrangeDocuments, validateDocumentName, type Rename } from '../lib/docu
 import { isResultImagePath } from '../lib/preparation'
 import { documentLayout, isResultPhoto, saveDocumentLayout } from './preparation'
 import { bindDocumentOrder } from './document-order'
+import { showExcel } from './document-excel'
 import { showPdf } from './document-pdf'
 import setupSql from '../../supabase/enable-wedding-documents.sql?raw'
 
@@ -208,6 +209,10 @@ export function setupDocuments(onAuthFailure: () => void) {
         native.hidden = false
         viewer.setAttribute('data-large', '')
         await showPdf(file, signal)
+        return
+      } else if (/\.xlsx?$/i.test(name)) {
+        viewer.setAttribute('data-large', '')
+        showExcel(file, signal)
         return
       } else if (file.type.startsWith('text/')) {
         const limit = 128 * 1024

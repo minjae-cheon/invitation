@@ -10,7 +10,7 @@
     "dev": "astro dev",
     "check": "astro check",
     "build": "astro build",
-    "test:dist": "node scripts/check-dist.mjs && node scripts/check-preparation.mjs && npm run test:plan && npm run test:rsvp",
+    "test:dist": "node scripts/check-dist.mjs && node scripts/check-preparation.mjs && node scripts/check-excel-preview.mjs && npm run test:plan && npm run test:rsvp",
     "test:plan": "node scripts/check-plan-import.mjs && node scripts/check-plan-edit.mjs && node scripts/check-plan-matches.mjs && node scripts/check-plan-costs.mjs",
     "preview": "astro preview",
     "test:rsvp": "node scripts/check-rsvp-db.mjs"
@@ -31,7 +31,8 @@
     "read-excel-file": "^9.3.27",
     "tailwindcss": "^4.3.5",
     "tus-js-client": "^4.3.1",
-    "typescript": "~5.9.3"
+    "typescript": "~5.9.3",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3"

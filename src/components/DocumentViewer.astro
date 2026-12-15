@@ -1,5 +1,6 @@
 ---
-import { ArrowUpRight, ArrowUp, ArrowDown, ChevronLeft, ChevronRight, ZoomIn, Copy, Download, FileText, GripVertical, Pencil, Trash, X } from '@lucide/astro'
+import { MoveHorizontal, ArrowUpRight, ArrowUp, ArrowDown, ChevronLeft, ChevronRight, ZoomIn, Copy, Download, FileText, GripVertical, Pencil, Trash, X } from '@lucide/astro'
+import ExcelPreview from './ExcelPreview.astro'
 const project = import.meta.env.PUBLIC_SUPABASE_URL?.trim()
 const projectRef = project && new URL(project).hostname.split('.')[0]
 const sqlEditor = projectRef ? 'https://supabase.com/dashboard/project/' + projectRef + '/sql/new' : 'https://supabase.com/dashboard'
@@ -46,6 +47,7 @@ const sqlEditor = projectRef ? 'https://supabase.com/dashboard/project/' + proje
     <button id="doc-close" type="button" aria-label="닫기" autofocus><X size={21}/></button>
   </header>
   <div id="doc-preview"></div>
+  <ExcelPreview/>
   <div id="doc-pdf-tools" hidden>
     <button id="doc-pdf-prev" type="button" aria-label="이전 쪽"><ChevronLeft size={19}/></button>
     <span id="doc-pdf-page" role="status"></span>
@@ -54,6 +56,7 @@ const sqlEditor = projectRef ? 'https://supabase.com/dashboard/project/' + proje
   </div>
   <p id="doc-error" role="status"></p>
   <footer>
+    <span id="doc-scroll-hint" hidden><MoveHorizontal size={16} aria-hidden="true"/>좌우로 스크롤</span>
     <a id="doc-native" target="_blank" rel="noopener noreferrer" hidden>새 탭에서 보기<ArrowUpRight size={16}/></a>
     <a id="doc-download" class="solid" hidden><Download size={16}/>원본 저장</a>
     <button id="doc-cancel" type="button" class="muted" hidden>취소</button>
@@ -125,7 +128,7 @@ const sqlEditor = projectRef ? 'https://supabase.com/dashboard/project/' + proje
   dialog { padding: 0 clamp(16px,4vw,24px) 22px; width: min(456px,94vw); max-height: 93dvh; overflow: auto; overscroll-behavior: contain; font-size: 14px; }
   #doc-viewer[data-large] { width: min(850px,96vw); }
   header, footer, .links { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-  header { margin-bottom: 18px; padding-block: 9px; border-bottom: 1px solid var(--line); background: var(--paper); position: sticky; top: 0; }
+  header { z-index: 4; margin-bottom: 18px; padding-block: 9px; border-bottom: 1px solid var(--line); background: var(--paper); position: sticky; top: 0; }
   h2 { font: 400 21px/1.45 var(--serif); }
   #doc-name { max-height: 25dvh; overflow: auto; font: 500 16px/1.55 var(--sans); overflow-wrap: anywhere; }
   header button { flex-shrink: 0; margin-right: -10px; }
@@ -143,6 +146,9 @@ const sqlEditor = projectRef ? 'https://supabase.com/dashboard/project/' + proje
   #doc-preview :global(pre) { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 55dvh; overflow: auto; padding: 12px; background: white; border: 1px solid var(--line); font: inherit; }
   footer:not(:has(> :not([hidden]))) { display: none; }
   footer { margin-top: 16px; flex-wrap: wrap; }
+  #doc-viewer:has(:global(#doc-excel:not([hidden]))) { max-width: 96vw; width: min(1080px, 96vw); }
+  #doc-viewer header { margin-right: -10px; padding-right: 10px; }
+  #doc-scroll-hint { display: inline-flex; align-items: center; gap: 6px; color: var(--subtle); font-size: 13px; }
   #doc-download { margin-left: auto; }
   #doc-cancel, #doc-confirm { flex: 1; }
   #doc-rename-form label, #doc-rename-hint { font-size: 13px; color: var(--subtle); }
