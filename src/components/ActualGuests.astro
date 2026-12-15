@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, ListPlus, Plus, Search } from '@lucide/astro
 <section id="actual-panel" aria-label="실제 하객 명단" hidden>
   <header>
     <h2>실제 하객 명단</h2>
-    <button id="actual-add" class="solid" data-request aria-haspopup="dialog" aria-controls="guest-dialog"><Plus size={16}/>현장 추가</button>
+    <button id="actual-add" class="solid" data-request aria-haspopup="dialog" aria-controls="guest-dialog"><Plus size={16}/>하객 추가</button>
   </header>
   <p id="actual-error" hidden>당일 기록을 불러오지 못했어요. 새로고침해 주세요.</p>
   <div id="actual-content">
@@ -25,7 +25,7 @@ import { ChevronLeft, ChevronRight, ListPlus, Plus, Search } from '@lucide/astro
       <select id="actual-filter" aria-label="당일 기록 필터">
         <option value="">전체 기록</option><option value="attended">참석</option><option value="declined">불참</option>
         <option value="pending">예상 명단 · 미기록</option><option value="incomplete">식사 확인 필요</option>
-        <option value="walkin">현장 등록</option><option value="missing">축의금 미기록</option>
+        <option value="walkin">예상 명단 외</option><option value="missing">축의금 미기록</option>
       </select>
     </div>
     <p id="actual-hint"></p>

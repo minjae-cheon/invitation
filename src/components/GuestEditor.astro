@@ -25,9 +25,11 @@ import { X, Trash } from '@lucide/astro'
       <div class="fields" id="guest-forecast">
         <label>대인 (명)<input name="adults" inputmode="numeric" placeholder="미정"/></label>
         <label>소인 (명)<input name="children" inputmode="numeric" placeholder="미정"/></label>
-        <label>참석 확률 (%)
-          <input name="probability" inputmode="decimal" list="guest-rates" placeholder="미정"/>
-          <datalist id="guest-rates">{[100,80,50,30,0].map(rate => <option value={rate}/>)}</datalist>
+        <label>참석 확률
+          <select name="probability">
+            <option value="">미정</option>
+            {[100, 90, 80, 70, 60, 50, 40, 30, 20, 10, 0].map(rate => <option value={rate}>{rate}%</option>)}
+          </select>
         </label>
         <label>청첩장
           <select name="invitation">

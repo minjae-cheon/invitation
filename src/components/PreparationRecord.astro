@@ -18,19 +18,15 @@ const titleId = task.id + '-record-title'
 <div class:list={['record', {route}]}>
   <fieldset data-prep-form class="records" disabled>
     <legend class="sr-only">{task.title} 기록</legend>
-    {route && (
-      <button data-fields-toggle type="button" aria-expanded="false" aria-controls={formId} id={titleId}>
-        <span>이동 정보 수정</span>
-        <ChevronDown size={16}/>
+    <h4>
+      <button data-fields-toggle type="button" aria-expanded="false" aria-controls={formId} class="record-toggle">
+        {!route && <FileText size={17} stroke-width={1.6} aria-hidden="true"/>}
+        <span id={titleId}>{route ? '이동 정보 수정' : task.infoTitle}</span>
+        {extra.length > 0 && <span data-balance aria-live="polite"></span>}
+        <ChevronDown size={16} aria-hidden="true"/>
       </button>
-    )}
-    <form data-fields autocomplete="off" aria-labelledby={titleId} id={route ? formId : undefined} hidden={route}>
-      {!route && (
-        <header>
-          <h4 id={titleId}><FileText size={17} stroke-width={1.6}/>{task.infoTitle}</h4>
-          {extra.length > 0 && <span data-balance aria-live="polite"></span>}
-        </header>
-      )}
+    </h4>
+    <form data-fields autocomplete="off" aria-labelledby={titleId} id={formId} hidden>
       {[primary, extra].map((fields, i) => fields.length > 0 && (
         <div class="fields" id={i ? extraId : undefined} hidden={!!i}>
           {fields.map(({key, label, type = 'text', placeholder}) => (
@@ -63,18 +59,21 @@ const titleId = task.id + '-record-title'
 <style>
   .record { margin: 2px 0 12px; border: 1px solid var(--line); border-radius: 8px; overflow: clip; }
   .record.route { margin-top: 0; border-radius: 0 0 8px 8px; border-top: 0; }
-  .route [data-fields-toggle] {
-    width: 100%; min-height: 48px; padding: 0 clamp(12px,2.2vw,22px); justify-content: space-between;
-    color: var(--wine); font-weight: 500; font-size: 14px;
-  }
   fieldset, label { min-width: 0; }
-  header, h4, .save, button { display: flex; align-items: center; gap: 6px; }
-  header { justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; }
-  h4 { font-weight: 550; font-size: 16px; }
-  h4 :global(svg), [data-balance] { color: var(--wine); }
-  [data-balance] { font-size: 13px; font-variant-numeric: tabular-nums; }
+  .save, button { display: flex; align-items: center; gap: 6px; }
+  .record-toggle {
+    width: 100%; min-height: 54px; padding: 8px clamp(12px,2.2vw,22px); background: var(--soft);
+    text-align: start; color: var(--ink); font-size: 15px; font-weight: 550;
+  }
+  .record-toggle :global(svg) { flex: none; color: var(--wine); }
+  .record-toggle span:first-of-type { margin-right: auto; }
+  .record-toggle[aria-expanded=true] :global(svg:last-child),
+  .save [data-fields-toggle][aria-expanded=true] :global(svg) { transform: rotate(180deg); }
+  .route .record-toggle { background: transparent; min-height: 48px; color: var(--wine); font-size: 14px; }
+  [data-balance] { color: var(--subtle); font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums; }
   [data-balance]:empty { display: none; }
-  [data-fields] { background: var(--soft); padding: 14px clamp(12px,2.2vw,22px) 16px; }
+  [data-fields] { background: var(--soft); padding: 0 clamp(12px,2.2vw,22px) 16px; }
+  .route [data-fields] { padding-top: 14px; }
   .fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px 16px; }
   .fields + .fields { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 14px; }
   .fields label { font-size: 13px; color: var(--subtle); }
@@ -86,13 +85,13 @@ const titleId = task.id + '-record-title'
   .save small { margin-right: auto; flex: 1 1 155px; }
   .save button { min-height: 44px; color: var(--wine); font-size: 14px; }
   .save [data-discard] { color: var(--subtle); }
-  [data-fields-toggle] { margin-right: auto; }
-  [data-fields-toggle][aria-expanded=true] :global(svg) { transform: rotate(180deg); }
+  .save [data-fields-toggle] { margin-right: auto; }
   @container (min-width: 691px) {
     .fields { grid-template-columns: repeat(4,minmax(0,1fr)); }
     .fields:has(label:nth-child(5)), .fields + .fields { grid-template-columns: repeat(3,minmax(0,1fr)); }
   }
   @container (max-width: 690px) {
+    [data-balance] { font-size: 12px; }
     .fields { gap: 10px; }
     .fields + .fields label:first-child { grid-column: 1/-1; }
     .fields input { padding-inline: 7px; }

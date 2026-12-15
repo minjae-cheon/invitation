@@ -54,7 +54,7 @@ export function renderActual(rows: PlanRow[] | null, edit: (row: PlanRow | null)
     const put = (selector: string, value: string) => { li.querySelector(selector)!.textContent = value }
     put('bdi', row.name || '이름 미입력')
     put('.person small', [row.side === 'bride' ? '신부' : '신랑', row.category || '미분류',
-      row.actualOnly ? '현장' : '명단 ' + row.row].join(' · '))
+      row.actualOnly ? '예상 명단 외' : '명단 ' + row.row].join(' · '))
     const meals = actualMeals(row)
     put('.presence span', row.actual === '참석' && row.actualCount != null ? '참석 ' + fmt(row.actualCount) + '명' : row.actual || '확인 전')
     put('.presence small', meals ? '식사 ' + fmt(meals.adults + meals.children) + '명' : hasActual(row) ? '식사 미기록' : '')
@@ -82,7 +82,7 @@ export function renderActual(rows: PlanRow[] | null, edit: (row: PlanRow | null)
     el('pending').querySelector('span')!.textContent = choosing ? '당일 기록 보기' : '예상 명단에서 찾기 · ' + fmt(pending.length)
     el('pending').setAttribute('aria-pressed', String(choosing))
     el('hint').textContent = choosing ? '아직 기록이 없는 일행이에요. 이름을 눌러 참석 여부와 식사, 축의금을 기록하세요.'
-      : '예상 명단에 없는 하객은 현장 추가로 기록해 주세요.'
+      : '예상 명단에 없는 분은 ‘하객 추가’를 눌러 등록하세요.'
     el('heading').textContent = choosing ? '미기록' : '당일 기록'
     el('count').textContent = fmt(selected.length) + '건'
     el('empty').hidden = selected.length > 0

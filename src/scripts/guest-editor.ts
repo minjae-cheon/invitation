@@ -61,7 +61,7 @@ export function setupGuestEditor(save: Change) {
     const linked = !!(actual && row && !row.actualOnly && row.name)
     const recorded = row && hasActual(row)
     selection = { row, draft, list }
-    el('title').textContent = actual ? recorded ? '당일 기록 편집' : row ? '당일 기록' : '현장 하객 추가'
+    el('title').textContent = actual ? recorded ? '당일 기록 편집' : row ? '당일 기록' : '하객 추가'
       : row ? '예상 하객 편집' : '예상 하객 추가'
     el('identity').hidden = linked
     el('forecast').hidden = actual
@@ -69,7 +69,7 @@ export function setupGuestEditor(save: Change) {
     el('linked').hidden = !linked && !(!actual && recorded)
     el('linked').textContent = linked ? [draft.name, draft.side === 'groom' ? '신랑 측' : '신부 측', draft.category].filter(Boolean).join(' · ')
       : '이름·구분·분류를 수정하면 연결된 당일 기록에도 반영돼요.'
-    submit.textContent = actual ? '기록 저장' : row ? '변경 저장' : '하객 추가'
+    submit.textContent = !row ? '하객 추가' : actual ? '기록 저장' : '변경 저장'
     el('confirm').textContent = actual ? '기록 삭제' : '명단에서 삭제'
     el('delete').hidden = actual ? !recorded : !row
     el('continue').hidden = !!row
@@ -81,9 +81,12 @@ export function setupGuestEditor(save: Change) {
       const key = input.name as keyof PlanRow
       const value = key === 'probability' ? percent(draft.probability) : String(draft[key] ?? '')
       if (input instanceof HTMLSelectElement && ![...input.options].some(o => o.value === value)) {
-        const extra = new Option(value, value)
+        // Keep imported rates between presets without rounding the stored value.
+        const rate = key === 'probability'
+        const extra = new Option(rate ? value + '%' : value, value)
         extra.dataset.extra = ''
-        input.add(extra)
+        const below = rate && [...input.options].find(o => o.value !== '' && Number(o.value) < Number(value))
+        input.add(extra, below || null)
       }
       input.value = value
     }

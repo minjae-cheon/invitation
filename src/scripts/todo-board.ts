@@ -87,9 +87,16 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
       scope: group.id,
     }
     section.add.onclick = () => openEditor(section)
+    const connections = root.querySelector<HTMLElement>('[data-connections]')!
+    const toggle = root.querySelector<HTMLButtonElement>('[data-connections-toggle]')!
+    function expandLinks(open: boolean) {
+      connections.hidden = !open
+      toggle.setAttribute('aria-expanded', String(open))
+    }
+    toggle.onclick = () => expandLinks(connections.hidden)
     return {
       section, empty: root.querySelector<HTMLElement>('[data-inline-empty]')!,
-      connections: root.querySelector<HTMLElement>('[data-connections]')!,
+      connections, expandLinks, count: toggle.querySelector<HTMLElement>('[data-link-count]')!,
     }
   })
   let origin = board
@@ -451,14 +458,16 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
       if (!entries.some(e => e.todo.id === id)) drafts.delete(id)
     }
     const now = seoulNow()
-    for (const { section, empty, connections } of groups) {
+    for (const { section, empty, connections, expandLinks, count } of groups) {
       const items = entries.filter(e => e.task.id === section.scope)
       if (section.scope === 'route') section.list.closest('fieldset')!.hidden = !items.length
       section.list.replaceChildren(...(data ? items.map(entry => makeRow(entry, data, now, section)) : []))
       enableOrdering(section)
       const links = entries.filter(e => e.todo.related?.id === section.scope && !e.skipped)
       connections.replaceChildren(...(data ? links.map(entry => connection(entry, data, now)) : []))
+      count.textContent = links.length + '개'
       connections.parentElement!.hidden = !links.length
+      if (!links.length) expandLinks(false)
       empty.hidden = !!items.length || !!links.length || !data
       section.error.textContent = ''
     }

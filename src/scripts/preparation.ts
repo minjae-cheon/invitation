@@ -34,7 +34,7 @@ const views = tasks.map(task => {
   const inputs = task.id === 'venue' ? [] : [...form.querySelectorAll('input')]
   const submit = form.querySelector<HTMLButtonElement>('[type=submit]')!
   const discard = form.querySelector<HTMLButtonElement>('[data-discard], #venue-discard')!
-  const balance = form.querySelector<HTMLElement>('[data-balance]')
+  const balance = row.querySelector<HTMLElement>('[data-balance]')
   if (task.id !== 'venue') bindAmounts(form)
   return { task, row, form, inputs, submit, discard, balance }
 })
@@ -220,7 +220,9 @@ function paint(data: Preparation, reload = false, preserveDrafts = false) {
         if (!value || field.type !== 'number') return value
         return groupAmount(value).value + (field.label.match(/\((.)\)$/)?.[1] ?? '')
       }).filter(Boolean).slice(0, 4)
-    row.querySelector('.next')!.textContent = skipped ? '이번에는 진행하지 않아요' :
+    const summary = row.querySelector<HTMLElement>('.next')!
+    summary.toggleAttribute('data-placeholder', !skipped && !details.length && task.id !== 'route')
+    summary.textContent = skipped ? '이번에는 진행하지 않아요' :
       task.id === 'route' ? paintRoute(data) : details.join(' · ') || task.infoTitle || '계약 정보'
     const skip = row.querySelector('button[data-skip]')
     if (skip) skip.textContent = skipped ? '다시 검토하기' : '이번엔 생략'

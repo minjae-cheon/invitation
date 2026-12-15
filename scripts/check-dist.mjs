@@ -85,11 +85,19 @@ assert.match(admin, /data-prep-panel="honeymoon"/)
 assert.match(admin, /data-prep-panel="plan"/)
 assert.equal(admin.match(/id="venue-contract-form"/g)?.length, 1)
 assert.equal(admin.match(/name="actualCount"/g)?.length, 1)
+assert.match(admin, /<button\b[^>]*id="actual-add"[^>]*>.*?하객 추가<\/button>/s)
+assert.doesNotMatch(admin, /현장 추가|현장 등록/)
+const rates = admin.match(/<select\b[^>]*name="probability"[^>]*>(.*?)<\/select>/s)?.[1] ?? ''
+assert.deepEqual([...rates.matchAll(/<option\b[^>]*value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map(m => m.slice(1)),
+  [['', '미정'], ...Array.from({ length: 11 }, (_, i) => [String(100 - i * 10), (100 - i * 10) + '%'])])
+assert.doesNotMatch(admin, /<input\b[^>]*name="probability"|guest-rates/)
 for (const task of tasks) {
   const body = admin.split(`data-task="${task.id}"`)[1]?.split('</details>')[0]
   for (const control of ['data-inline-list', 'data-inline-add', 'data-inline-error', 'data-connections']) {
     assert(body?.includes(control), 'Missing inline control: ' + task.id + ' ' + control)
   }
+  assert.match(body, new RegExp('<button[^>]*data-connections-toggle[^>]*aria-expanded="false"[^>]*aria-controls="links-' + task.id + '"'))
+  assert.match(body, new RegExp('<ul[^>]*data-connections[^>]*id="links-' + task.id + '"[^>]* hidden'))
   if (task.id === 'home') {
     assert.doesNotMatch(body, /data-fields|data-doc-scope|data-note-toggle|data-add="memo"|<form\b/)
     assert(body.includes('data-inline="home"'))
@@ -112,6 +120,10 @@ for (const task of tasks) {
     for (const field of ['guarantee', 'adultPrice', 'rent', 'prepaid', 'childPrice', 'discount', 'extras', 'includeChildren']) {
       assert(body.slice(form, shelf).includes('name="' + field + '"'))
     }
+  }
+  if (task.id !== 'venue') {
+    assert.match(body, new RegExp('<button[^>]*data-fields-toggle[^>]*aria-expanded="false"[^>]*aria-controls="' + task.id + '-info"'))
+    assert.match(body, new RegExp('<form[^>]*data-fields[^>]*id="' + task.id + '-info"[^>]* hidden'))
   }
   const card = body.indexOf(task.id === 'venue' ? 'id="venue-contract-form"' : 'data-fields')
   const docs = body.indexOf(`data-doc-scope="${task.id}"`)
