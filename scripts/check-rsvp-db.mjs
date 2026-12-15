@@ -4,6 +4,10 @@ import { PGlite } from '@electric-sql/pglite'
 
 // Everything runs in memory. Supply only the Supabase objects used by setup.sql.
 const setup = readFileSync(new URL('../supabase/setup.sql', import.meta.url), 'utf8')
+const galleryPatch = readFileSync(new URL('../supabase/enable-snap-gallery.sql', import.meta.url), 'utf8')
+const gallerySql = galleryPatch.split('begin;\n')[1].split('notify pgrst')[0]
+assert(gallerySql.includes('public.list_wedding_snaps') && setup.includes(gallerySql),
+  'The standalone gallery patch and the full installation must install the same SQL')
 const bootstrap = `
   create role anon;
   create role authenticated;
@@ -15,7 +19,7 @@ const bootstrap = `
   create schema storage;
   create table storage.buckets(id text primary key, name text, public boolean,
     file_size_limit bigint, allowed_mime_types text[]);
-  create table storage.objects(created_at timestamptz, name text, bucket_id text,
+  create table storage.objects(created_at timestamptz default now(), name text, bucket_id text,
     user_metadata jsonb, metadata jsonb);
   alter table storage.objects enable row level security;
   grant usage on schema storage to anon, authenticated;
@@ -93,6 +97,12 @@ async function check(upgrade) {
   const savePlan = (revision, plan) => rpc('authenticated', 'save_wedding_plan', [revision, plan])
   const getPrep = () => rpc('authenticated', 'get_wedding_prep')
   const savePrep = (revision, prep) => rpc('authenticated', 'save_wedding_prep', [revision, prep])
+  const gallery = (kind = 'all', search = '', offset = 0) =>
+    rpc('authenticated', 'list_wedding_snaps', [kind, search, offset])
+  const noGallery = async () => {
+    await assert.rejects(gallery(), /rsvp_forbidden/)
+    assert.deepEqual(await asRole('authenticated', 'select * from storage.objects'), [])
+  }
   const setWindow = (kind, clause) => rows(`update public.invitation_windows set ${clause} where kind=$1`, [kind])
   const active = "opens_at=now()-interval '1 day', closes_at=now()+interval '1 day'"
   const open = (kind) => setWindow(kind, 'enabled=true, ' + active)
@@ -108,8 +118,11 @@ async function check(upgrade) {
     if (upgrade) await db.exec(legacy)
     const bucket = await rows('select * from storage.buckets')
     const originals = await rows('select * from storage.objects')
-    await db.exec(setup)
+    // The pre-gallery deployment upgrades with just the small SQL Editor patch.
+    await db.exec(upgrade ? setup.replace(gallerySql, '') : setup)
     if (upgrade) {
+      const result = await db.exec(galleryPatch)
+      assert.deepEqual(result.at(-1).rows, [{ gallery: 'OK', wedding_snap: 'PRIVATE', admins: 0 }])
       assert.deepEqual(await rows('select * from storage.buckets'), bucket)
       assert.deepEqual(await rows("select enabled from public.invitation_windows where kind='snap'"), [
         { enabled: false },
@@ -212,9 +225,12 @@ async function check(upgrade) {
     await assert.rejects(rpc('anon', 'save_wedding_plan', [0, null]), { code: '42501' })
     await assert.rejects(rpc('anon', 'get_wedding_prep'), { code: '42501' })
     await assert.rejects(rpc('anon', 'save_wedding_prep', [0, null]), { code: '42501' })
+    await assert.rejects(rpc('anon', 'list_wedding_snaps', ['all', '', 0]), { code: '42501' })
+    await noGallery()
     await assert.rejects(rpc('authenticated', 'read_rsvp', [key]), { code: '42501' })
     const [{ id }] = await rows('insert into auth.users values (gen_random_uuid()) returning id')
     await rows("select set_config('request.jwt.claim.sub',$1,false)", [id])
+    await noGallery()
     await assert.rejects(list(), /rsvp_forbidden/)
     await assert.rejects(getPlan(), /rsvp_forbidden/)
     await assert.rejects(savePlan(0, null), /rsvp_forbidden/)
@@ -223,6 +239,58 @@ async function check(upgrade) {
     const [target] = await rows('select id, updated_at::text from public.rsvps limit 1')
     await assert.rejects(review(target, 'excluded'), /rsvp_forbidden/)
     await rows('insert into public.rsvp_admins(user_id) values ($1)', [id])
+    // The only visible file so far is the anonymous guest's upload.
+    const initialGallery = await gallery()
+    assert.equal(initialGallery.total, 1)
+    assert.equal(initialGallery.items[0].file_path, path)
+    assert.equal(initialGallery.items[0].guest_name, null)
+    assert.equal(initialGallery.items[0].bytes, null)
+    const prefix = '10000000-0000-4000-8000-000000000001/10000000-0000-4000-8000-'
+    await rows(`
+      insert into storage.objects(bucket_id, name, created_at, user_metadata, metadata)
+      select 'wedding-snap', $1 || lpad(i::text, 12, '0') ||
+          case i when 22 then '.mp4' when 23 then '.mov' when 24 then '.webm' when 25 then '.m4v' else '.jpg' end,
+        now() + case when i = 25 then interval '2 hours' else interval '1 hour' end,
+        jsonb_build_object('name',case when i = 25 then 'Kim%_' else '김 Kim' end,
+          'message','축하합니다', 'originalName','축하.m4v'),
+        jsonb_build_object('size',i)
+      from generate_series(1,25) as i
+    `, [prefix])
+    await rows("insert into storage.objects(bucket_id,name) values ('other',$1),('wedding-snap','invalid.jpg')", [path])
+    const video = await gallery('video', 'kim')
+    assert.equal(video.photos, 21)
+    assert.equal(video.videos, 4)
+    assert.equal(video.total, 4)
+    assert.deepEqual(video.items.map(item => item.bytes), [25, 22, 23, 24])
+    assert.deepEqual(await gallery('all', '%_'), {
+      photos: 0, videos: 1, total: 1, items: [{
+        created_at: video.items[0].created_at, file_path: prefix + '000000000025.m4v', bytes: 25,
+        guest_name: 'Kim%_', message: '축하합니다', original_name: '축하.m4v',
+      }],
+    })
+    assert.ok(Number.isFinite(Date.parse(video.items[0].created_at)))
+    assert.equal((await gallery('photo', '김')).items.length, 21)
+    assert.deepEqual(await gallery('all', '없음'), { photos: 0, videos: 0, total: 0, items: [] })
+    const firstPage = await gallery()
+    const secondPage = await gallery('all', '', 24)
+    assert.equal(firstPage.photos, 22)
+    assert.equal(firstPage.items.length, 24)
+    assert.equal(secondPage.total, 26)
+    assert.deepEqual(secondPage.items.map(item => item.bytes), [24, null])
+    assert.equal(new Set([...firstPage.items, ...secondPage.items].map(item => item.file_path)).size, 26)
+    assert.deepEqual((await gallery('all', '', 48)).items, [])
+    for (const bad of [['audio'], ['all', '가'.repeat(61)], ['video', '', -1]]) {
+      await assert.rejects(gallery(...bad), { code: '22023' })
+    }
+    assert.deepEqual(await asRole('authenticated', 'select distinct bucket_id from storage.objects'), [
+      { bucket_id: 'wedding-snap' },
+    ])
+    assert.equal((await asRole('authenticated', 'select * from storage.objects')).length, 26)
+    assert.deepEqual(await asRole('anon', 'select * from storage.objects'), [])
+    assert.deepEqual(await asRole('authenticated', 'delete from storage.objects returning name'), [])
+    await db.exec("select set_config('request.jwt.claim.sub','',false)")
+    await noGallery()
+    await rows("select set_config('request.jwt.claim.sub',$1,false)", [id])
     const prep = {
       version: 1, checked: ['example'], skipped: ['extra'], studio: '', guarantee: null,
       notes: { example: '테스트 메모' },
@@ -311,12 +379,18 @@ async function check(upgrade) {
     assert.deepEqual(await getPlan(), saved)
     const windows = await rows('select * from public.invitation_windows order by kind')
     const uploads = await rows('select * from storage.objects order by name')
+    if (upgrade) {
+      const result = await db.exec(galleryPatch)
+      assert.deepEqual(result.at(-1).rows, [{ gallery: 'OK', wedding_snap: 'PRIVATE', admins: 1 }])
+      assert.deepEqual(await gallery(), firstPage)
+    }
     await db.exec(setup)
     assert.deepEqual(await rows('select * from storage.objects order by name'), uploads)
     // Both admins see the same snapshot, and a stale save cannot undo a partner's update.
     const [partner] = await rows('insert into auth.users values (gen_random_uuid()) returning id')
     await rows('insert into public.rsvp_admins(user_id) values ($1)', [partner.id])
     await rows("select set_config('request.jwt.claim.sub',$1,false)", [partner.id])
+    assert.deepEqual(await gallery(), firstPage)
     assert.deepEqual(await getPlan(), saved)
     // RSVP edits, sheet imports and re-running setup leave shared preparation data intact.
     assert.deepEqual(await getPrep(), savedPrep)
@@ -346,6 +420,7 @@ async function check(upgrade) {
     assert.deepEqual(await list(), snapshot)
     assert.deepEqual(await rows('select * from public.invitation_windows order by kind'), windows)
     await rows('delete from auth.users where id=$1', [id])
+    await noGallery()
     await assert.rejects(list(), /rsvp_forbidden/)
     await assert.rejects(getPlan(), /rsvp_forbidden/)
     await assert.rejects(savePlan(cleared.revision, plan), /rsvp_forbidden/)

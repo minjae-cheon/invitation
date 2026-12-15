@@ -28,7 +28,12 @@ export function renderCosts(plan: WeddingPlan | null) {
   const { venue, date, guarantee, adultPrice, childPrice, includeChildren, extraCopies } = plan.contract
   const rule = includeChildren === null ? '소인 포함 여부 미정' : includeChildren ? '소인 포함' : '소인 제외'
   set('cost-venue', [venue, date].filter(Boolean).join(' · '))
-  set('cost-rates', '보증 ' + people(guarantee) + ' (' + rule + ') · 대인 ' + money(adultPrice) + ' · 소인 ' + money(childPrice))
+  const rates = document.getElementById('cost-rates')!
+  for (const text of ['보증 ' + people(guarantee) + ' (' + rule + ')', '대인 ' + money(adultPrice), '소인 ' + money(childPrice)]) {
+    const item = document.createElement('span')
+    item.textContent = text
+    rates.append(item)
+  }
   const results = [forecast, actual]
   panel.querySelectorAll<HTMLElement>('.summary > div').forEach((block, i) => {
     const { fees, reason } = results[i]

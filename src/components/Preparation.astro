@@ -12,7 +12,7 @@ const icons: Record<string, typeof Camera> = {
   tasting: Utensils, family: Brush, flowers: Flower2, hair: Scissors, snap: Smartphone,
 }
 ---
-<section id="prep-panel" aria-label="결혼 준비" hidden>
+<section id="prep-panel" aria-label="결혼 준비">
   <header>
     <div><h2>결혼 준비</h2><p id="prep-profile"></p></div>
     <button id="prep-settings" aria-controls="prep-config" aria-expanded="false"><Settings2 size={16}/>준비 설정</button>
@@ -107,7 +107,7 @@ const icons: Record<string, typeof Camera> = {
   #prep-config input { margin-top: 3px; }
   form button { background: #5b423c; color: white; border-radius: 7px; min-height: 44px; flex-shrink: 0; padding: 0 13px; }
   .prep-layout { display: grid; grid-template-columns: 30% minmax(0, 1fr); align-items: start; gap: clamp(20px, 4vw, 44px); }
-  .summary { position: sticky; top: 22px; border-radius: 13px; overflow: hidden; border: 1px solid var(--line); background: #fff; }
+  .summary { position: sticky; top: 74px; border-radius: 13px; overflow: hidden; border: 1px solid var(--line); background: #fff; }
   .progress { padding: 15px 18px; background: #f5f1ea; }
   .progress-title b { color: var(--wine); font: 500 24px/1.25 var(--sans); }
   .progress-title span:last-child { font-variant-numeric: tabular-nums; }
@@ -126,7 +126,7 @@ const icons: Record<string, typeof Camera> = {
   .filters button[aria-pressed=true] { color: var(--wine); background: white; font-weight: 550; box-shadow: 0 1px 3px #68532f12; border-radius: 7px; }
   h3 { font: 400 19px/1.45 var(--serif); margin: 23px 0 10px; }
   h3 small { font: 400 13px var(--sans); color: var(--subtle); }
-  details { background: white; border: 1px solid var(--line); }
+  details { background: white; border: 1px solid var(--line); scroll-margin-top: 80px; }
   details + details { margin-top: 7px; }
   details, summary { border-radius: 10px; }
   summary { padding: 15px 14px; list-style: none; gap: 12px; scroll-margin-top: 20px; }

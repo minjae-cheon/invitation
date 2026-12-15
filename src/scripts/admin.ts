@@ -3,7 +3,8 @@ import {
   type AdminRow, type Review, readSnapshot, saveSnapshot, type PlanSnapshot,
 } from '../lib/rsvp-admin'
 
-import { renderBoard, switchPanel } from './plan-board'
+import { renderBoard } from './plan-board'
+import { setupGallery } from './admin-gallery'
 import { setupPreparation, loadPreparation, clearPreparation, setContractCount, setPrepBusy } from './preparation'
 import { setupSource, closeSource, sourceError } from './plan-source'
 import { normalizeName as normal } from '../lib/wedding-plan'
@@ -30,6 +31,35 @@ let current: AdminRow | undefined
 let busy = false
 let timeout: number
 
+const panels = [...dashboard.querySelectorAll<HTMLButtonElement>('button[data-panel]')]
+const gallery = setupGallery(() => {
+  lock()
+  notify('갤러리 접근 권한을 확인할 수 없어요. 관리자 계정으로 다시 로그인해 주세요.')
+  void signOut()
+})
+
+function switchPanel(id: string, updateUrl = false) {
+  if (dashboard.dataset.view === 'gallery-panel' && id !== 'gallery-panel') gallery.clear()
+  dashboard.dataset.view = id
+  for (const button of panels) {
+    const active = button.dataset.panel === id
+    button.setAttribute('aria-pressed', String(active))
+    get(button.dataset.panel!).hidden = !active
+  }
+  if (updateUrl) history.replaceState(null, '', '#' + id.replace(/-panel$/, ''))
+  if (id === 'gallery-panel') void gallery.load()
+  if (window.scrollY > dashboard.offsetTop) window.scrollTo(0, dashboard.offsetTop)
+}
+
+function openRequestedPanel() {
+  const requested = location.hash.slice(1) + '-panel'
+  switchPanel(panels.some(b => b.dataset.panel === requested) ? requested : 'prep-panel')
+}
+for (const button of panels) button.onclick = () => {
+  if (button.dataset.panel !== dashboard.dataset.view) switchPanel(button.dataset.panel!, true)
+}
+window.addEventListener('hashchange', () => { if (!dashboard.hidden) openRequestedPanel() })
+
 function notify(message: string, success = false) {
   window.clearTimeout(timeout)
   get('notice').textContent = message
@@ -50,13 +80,13 @@ function lock() {
   closeSource()
   clearPreparation()
   renderBoard(null, [], openReview, true)
-  switchPanel('plan-panel')
+  switchPanel('prep-panel')
   dialog.close()
   clearDetail()
   list.replaceChildren()
   search.value = side.value = status.value = ''
   for (const id of ['responses', 'headcount', 'meals', 'suspected', 'count']) get(id).textContent = ''
-  dashboard.hidden = get('logout').hidden = true
+  dashboard.hidden = get('admin-tools').hidden = true
   login.reset()
   login.hidden = false
   notify('')
@@ -149,10 +179,8 @@ async function refresh({ loadPlan = false, reset = false } = {}) {
       warning = error instanceof Error ? error.message : '기준 명단을 불러오지 못했어요.'
     }
   }
-  if (dashboard.hidden) {
-    if (location.hash === '#prep') switchPanel('prep-panel')
-    await loadPreparation()
-  }
+  const firstLoad = dashboard.hidden
+  if (firstLoad) await loadPreparation()
   setContractCount(demo && !snapshot?.revision ? null : snapshot?.plan?.contract.guarantee ?? null)
   rows = nextRows
   rows.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
@@ -164,9 +192,11 @@ async function refresh({ loadPlan = false, reset = false } = {}) {
   showRows()
   login.hidden = true
   dashboard.hidden = false
+  get('admin-tools').hidden = false
   get('demo').hidden = !demo
   get('logout').hidden = demo
   renderBoard(snapshot, rows, openReview, reset)
+  if (firstLoad) openRequestedPanel()
   if (warning) notify(warning)
   return !warning
 }
@@ -240,20 +270,23 @@ dialog.onclose = () => { if (!dialog.open) clearDetail() }
 
 search.oninput = side.onchange = status.onchange = showRows
 setupPreparation(run)
-get('refresh').onclick = () => run(async () => {
-  if (!get('prep-panel').hidden) {
-    await loadPreparation()
-    return
-  }
-  if (await refresh({ loadPlan: true })) notify(demo ? '이 탭의 응답을 새로고침했어요.' : '저장한 명단과 응답을 불러왔어요.', true)
-})
+get('refresh').onclick = () => {
+  if (dashboard.dataset.view === 'gallery-panel') return void gallery.load()
+  void run(async () => {
+    if (!get('prep-panel').hidden) {
+      await loadPreparation()
+      return
+    }
+    if (await refresh({ loadPlan: true })) notify(demo ? '이 탭의 응답을 새로고침했어요.' : '저장한 명단과 응답을 불러왔어요.', true)
+  })
+}
 get('reset').onclick = () => run(async () => {
   if (snapshot?.revision && !window.confirm('불러온 명단을 닫고 예시로 돌아갈까요?')) return
   resetSamples()
   snapshot = null
   search.value = side.value = status.value = ''
   await refresh({ loadPlan: true, reset: true })
-  switchPanel('plan-panel')
+  switchPanel('plan-panel', true)
   notify('예시 명단과 응답으로 돌아왔어요.', true)
 })
 login.onsubmit = event => {

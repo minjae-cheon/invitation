@@ -88,9 +88,19 @@ set opens_at = '2027-06-05 00:00+09', closes_at = '2027-06-27 00:00+09', enabled
 where kind = 'snap';
 ```
 
+## 하객 스냅 갤러리
+
+최신 `setup.sql`에는 갤러리 권한이 포함되어 있습니다. 기존 관리 화면에서 갤러리만 추가하는 경우 다음 순서로 진행하세요.
+
+1. 청첩장 프로젝트의 **SQL Editor**에서 [enable-snap-gallery.sql](./enable-snap-gallery.sql) 전체를 한 번 실행합니다. 기존 파일, 관리자 명단, 응답과 업로드 기간은 유지됩니다.
+2. 결과에서 `gallery`가 `OK`, `wedding_snap`이 `PRIVATE`인지 확인합니다. `admins`가 0이면 [관리자 등록](#참석-응답-관리-설정)의 2~3단계를 진행하세요.
+3. [관리자 갤러리](https://minjae-cheon.github.io/invitation/admin/#gallery)에 로그인합니다. 이미 열어 둔 경우 **다시 불러오기**를 누릅니다. 보낸 분 이름과 사진·영상 종류로 검색할 수 있고, 한 페이지에 최신순으로 24개씩 표시됩니다.
+
+`list_wedding_snaps`와 Storage의 `invitation_gallery_read` 정책은 등록된 관리자만 목록과 원본을 읽도록 허용합니다. 영상 재생용 임시 주소는 발급 후 5분 동안 유효하므로 공유하지 마세요. 기기에서 미리보기를 지원하지 않으면 **원본 저장**으로 받아서 확인합니다.
+
 ## 권한과 관리
 
-- 하객은 로그인 없이 접수 기간에만 `save_rsvp`와 `read_rsvp`로 자신의 응답을 작성하고 확인합니다. 관리 화면의 전체 조회와 분류는 `rsvp_admins`에 등록한 계정만 가능합니다. 하객 스냅은 Supabase Dashboard에서 관리합니다.
+- 하객은 로그인 없이 접수 기간에만 `save_rsvp`와 `read_rsvp`로 자신의 응답을 작성하고 확인합니다. 관리 화면의 전체 조회와 분류는 `rsvp_admins`에 등록한 계정만 가능합니다. 하객 스냅은 관리자 갤러리에서 확인하고 삭제는 Supabase Dashboard에서 진행합니다.
 - `rsvp_review`는 응답별 상태, `rsvp_summary`는 양측별 집계와 합계입니다. `responses`는 유효 응답 건수, `declines`는 불참 건수, `headcount`는 본인 포함 참석 인원, `meals`는 식사 신청 인원, `suspected`는 중복 의심 응답 건수입니다. 한 팀의 식사 여부는 팀 전체에 적용되며 제외한 응답은 모든 합계에서 빠집니다.
 - `wedding-snap`은 비공개 버킷입니다. 하객에게 파일 목록, 다운로드, 수정, 삭제 권한을 주지 않습니다. 공개 키만으로 초대받은 사람인지 구분하거나 1인당 누적 업로드 수를 제한할 수는 없습니다. 운영 중 Dashboard → Usage에서 사용량을 확인하고 필요하면 `snap`을 닫으세요.
 - 한 번에 올린 파일은 임의의 폴더 하나에 묶입니다. `snap_uploads`에서 폴더, 파일 경로, 원본명, 선택 입력한 이름과 메시지를 함께 확인할 수 있습니다. 6MB를 넘으면 [TUS](https://supabase.com/docs/guides/storage/uploads/resumable-uploads)로 통신 오류 시 같은 화면에서 자동 재시도합니다. 화면을 닫은 뒤에는 파일을 다시 선택해야 합니다.

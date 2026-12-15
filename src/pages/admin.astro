@@ -1,11 +1,19 @@
 ---
-import { ChevronRight, LogOut, MessageSquareText, RefreshCw, RotateCcw, Search, X } from '@lucide/astro'
+import { ChevronRight, LogOut, MessageSquareText, RefreshCw, RotateCcw, Search, X, ListChecks, UsersRound, Wallet, Images } from '@lucide/astro'
+import AdminGallery from '../components/AdminGallery.astro'
 import PlanCosts from '../components/PlanCosts.astro'
 import Preparation from '../components/Preparation.astro'
 import PlanBoard from '../components/PlanBoard.astro'
 import Layout from '../layouts/Layout.astro'
 import { names, wedding } from '../data/wedding'
 
+const sections = [
+  { id: 'prep', title: '결혼 준비', icon: ListChecks },
+  { id: 'plan', title: '기준 명단', icon: UsersRound },
+  { id: 'reply', title: '하객 응답', icon: MessageSquareText },
+  { id: 'cost', title: '비용·정산', icon: Wallet },
+  { id: 'gallery', title: '갤러리', icon: Images },
+]
 const totals = [
   ['responses', '전체 응답', '건'],
   ['headcount', '참석 응답', '명'],
@@ -20,36 +28,36 @@ const totals = [
         <p class="couple">{names} <span>{wedding.date.replaceAll('-', '. ')}</span></p>
         <h1>결혼식 관리</h1>
       </div>
-      <button id="logout" class="quiet" hidden><LogOut size={16}/>로그아웃</button>
+      <div class="tools" id="admin-tools" hidden>
+        <button class="quiet" id="refresh" aria-label="현재 메뉴 새로고침" title="새로고침" data-request><RefreshCw size={17}/><span>새로고침</span></button>
+        <button id="logout" class="quiet"><LogOut size={16}/>로그아웃</button>
+      </div>
     </header>
     <noscript>응답을 보려면 자바스크립트를 켜 주세요.</noscript>
 
     <form id="login" method="post" hidden>
       <h2>관리자 로그인</h2>
-      <p>관리자로 등록된 계정만 응답을 볼 수 있어요.</p>
+      <p>등록한 계정으로 로그인해 결혼 준비와 하객 소식을 확인하세요.</p>
       <label>이메일<input id="email" type="email" autocomplete="username" required /></label>
       <label>비밀번호<input id="password" type="password" autocomplete="current-password" required /></label>
       <button type="submit" class="solid" data-request>로그인</button>
     </form>
     <p id="notice" role="status" aria-live="polite"></p>
 
-    <section id="dashboard" aria-label="결혼식 관리 화면" hidden>
+    <section id="dashboard" aria-label="결혼식 관리 화면" data-view="prep-panel" hidden>
+      <nav aria-label="결혼식 관리">
+        {sections.map(({ id, title, icon: Icon }) => (
+          <button type="button" data-panel={id + '-panel'} aria-controls={id + '-panel'} aria-pressed={id === 'prep' ? 'true' : 'false'}>
+            <Icon size={19} stroke-width={1.65} aria-hidden="true"/><span>{title}</span>
+          </button>
+        ))}
+      </nav>
       <aside id="demo" hidden>
         <p><strong>미리보기</strong><span id="demo-text">가상 명단과 예시 응답을 보고 있어요.</span></p>
         <button id="reset" class="quiet" data-request><RotateCcw size={15}/>초기화</button>
       </aside>
-      <div class="navigation">
-        <nav aria-label="결혼식 관리">
-          <button data-panel="plan-panel" aria-controls="plan-panel" aria-pressed="true">기준 명단</button>
-          <button data-panel="reply-panel" aria-controls="reply-panel" aria-pressed="false">하객 응답</button>
-          <button data-panel="cost-panel" aria-controls="cost-panel" aria-pressed="false">비용·정산</button>
-          <button data-panel="prep-panel" aria-controls="prep-panel" aria-pressed="false">결혼 준비</button>
-        </nav>
-        <button class="quiet" id="refresh" aria-label="저장한 내용 새로고침" title="저장한 내용 새로고침" data-request><RefreshCw size={16}/><span>새로고침</span></button>
-      </div>
-      <PlanBoard />
-      <PlanCosts />
       <Preparation />
+      <PlanBoard />
       <section id="reply-panel" aria-label="하객 응답" hidden>
         <dl class="totals">
           {totals.map(([id, title, unit]) => (
@@ -59,7 +67,7 @@ const totals = [
             </div>
           ))}
         </dl>
-        <p class="hint">하객이 직접 보낸 응답이에요. 중복 의심 건도 제외 전까지 이 탭에만 합산돼요.</p>
+        <p class="hint">하객이 직접 보낸 응답이에요. 중복으로 의심되는 응답도 직접 제외하기 전까지 집계에 포함돼요.</p>
 
         <header class="list-heading">
           <h2>응답 목록 <span id="count" aria-live="polite"></span></h2>
@@ -91,6 +99,8 @@ const totals = [
         <ul id="responses-list"></ul>
         <p id="empty" hidden></p>
       </section>
+      <PlanCosts />
+      <AdminGallery />
     </section>
 
     <template id="entry">
@@ -158,18 +168,31 @@ const totals = [
   [hidden] { display: none !important; }
   header, aside, .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .masthead { margin-bottom: 22px; }
-  #dashboard[data-view="prep-panel"] #demo { display:none; }
-  .navigation, nav { display: flex; align-items: center; }
-  .navigation { border-bottom: 1px solid var(--line); justify-content: space-between; margin-bottom: 24px; }
-  nav { gap: clamp(14px,4vw,36px); }
-  nav button { padding: 10px 0 13px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--subtle); }
-  nav button[aria-pressed=true] { color: var(--wine); border-color: currentColor; font-weight: 600; }
-  #refresh { min-width: 40px; justify-content: center; }
-  @media(max-width:560px) {
+  #dashboard:is([data-view="prep-panel"],[data-view="gallery-panel"]) #demo { display: none; }
+  .tools { display: flex; align-items: center; gap: clamp(10px, 2.5vw, 26px); }
+  #refresh { min-width: 42px; justify-content: center; }
+  nav {
+    z-index: 2; position: sticky; top: 0; background: #faf9f6;
+    display: grid; grid-template-columns: repeat(5,minmax(0,1fr));
+    border-bottom: 1px solid var(--line); margin-bottom: 26px;
+  }
+  nav button {
+    display: flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 0;
+    margin-bottom: -1px; color: var(--subtle); white-space: nowrap;
+    border-bottom: 2px solid transparent; border-radius: 8px 8px 0 0;
+  }
+  nav button[aria-pressed=true] { background: #f3eee9; color: var(--wine); border-color: currentColor; font-weight: 600; }
+  @media (hover:hover) { nav button:hover { color: var(--wine); background: #f6f2ee; } }
+  @media(max-width:640px) {
+    .masthead { margin-bottom: 14px; }
     #refresh span { display: none; }
-    nav { font-size: clamp(12px, 3.65vw, 14px); gap: clamp(8px, 3vw, 16px); }
-    #refresh { min-width: 34px; }
-    .navigation { gap: 4px; margin-bottom: 18px; }
+    nav { margin: 0 -6px 20px; font-size: clamp(12px,3.5vw,14px); }
+    nav button { flex-direction: column; gap: 4px; padding: 10px 0 8px; letter-spacing: -.025em; }
+  }
+  @media(max-width:380px) {
+    .tools { gap: 2px; }
+    #logout { font-size: 13px; gap: 4px; }
+    .masthead .couple span { display: block; margin-left: 0; }
   }
   .couple { color: var(--subtle); font-size: 13px; }
   .couple span { margin-left: 10px; letter-spacing: .04em; }
@@ -192,7 +215,7 @@ const totals = [
   #login input { margin-top: 6px; }
   #login button { margin-top: 26px; width: 100%; }
   #notice:not(:empty), #detail-error:not(:empty) { padding: 12px; border-radius: 7px; text-align: center; color: var(--wine); background: #f5ece5; margin-bottom: 15px; }
-  #notice:not(:empty) { position: sticky; top: 8px; z-index: 1; }
+  #notice:not(:empty) { position: sticky; top: 70px; z-index: 3; }
   aside { color: #765044; background: #f5ede5; padding: 4px 18px; border-radius: 8px; font-size: 14px; margin-bottom: 16px; }
   aside strong { font-weight: 600; margin-right: 12px; }
   .totals { display: grid; grid-template-columns: repeat(4,1fr); padding: 23px 0; border: 1px solid var(--line); background: white; border-radius: 12px; }
@@ -277,7 +300,6 @@ const totals = [
   @media(max-width:390px) {
     .filters { grid-template-columns: .86fr 1.14fr; }
     .filters select { padding-inline: 4px; }
-    .couple span { margin-left: 6px; }
     .grid-row.item { padding-inline: 12px; }
   }
   @media(max-height:640px) {

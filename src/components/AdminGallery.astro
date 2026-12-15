@@ -1,0 +1,157 @@
+---
+import { ArrowUpRight, Camera, ChevronLeft, ChevronRight, Copy, Download, Film, Images, Search, X } from '@lucide/astro'
+
+const base = import.meta.env.BASE_URL
+const project = import.meta.env.PUBLIC_SUPABASE_URL?.trim()
+const projectRef = project && new URL(project).hostname.split('.')[0]
+const sqlEditor = projectRef ? 'https://supabase.com/dashboard/project/' + projectRef + '/sql/new' : 'https://supabase.com/dashboard'
+const filters = [['all','전체'], ['photo','사진'], ['video','영상']]
+---
+<section id="gallery-panel" aria-label="갤러리" hidden>
+  <header>
+    <h2>하객 스냅</h2>
+    <a href={base + 'snap/'} target="_blank" rel="noopener">하객용 업로드 페이지<ArrowUpRight size={16}/></a>
+  </header>
+  <p class="caption" id="gallery-caption">하객이 보내준 사진과 영상은 등록된 관리자만 볼 수 있어요.</p>
+
+  <div id="gallery-setup" class="state" hidden>
+    <Camera size={30} stroke-width={1.4}/>
+    <h3>갤러리 권한 설정</h3>
+    <p>설정 SQL을 복사해 Supabase SQL Editor에 붙여넣고 한 번만 실행해 주세요.<br/>스냅은 계속 비공개로 보관돼요.</p>
+    <button id="gallery-copy" class="action"><Copy size={16}/>설정 SQL 복사</button>
+    <p id="gallery-copied" role="status"></p>
+    <div class="links">
+      <a href="https://raw.githubusercontent.com/minjae-cheon/invitation/main/supabase/enable-snap-gallery.sql" target="_blank" rel="noopener noreferrer">설정 SQL 보기<ArrowUpRight size={15}/></a>
+      <a href={sqlEditor} target="_blank" rel="noopener noreferrer">SQL Editor 열기<ArrowUpRight size={15}/></a>
+    </div>
+    <button id="gallery-reload" class="action">다시 불러오기</button>
+  </div>
+  <div class="filter-bar" id="gallery-tools">
+    <div class="choices" role="group" aria-label="파일 종류">
+      {filters.map(([key,title]) => (
+        <button type="button" data-kind={key} aria-pressed={key === 'all' ? 'true' : 'false'}>{title} <span></span></button>
+      ))}
+    </div>
+    <label>
+      <Search size={17} aria-hidden="true"/>
+      <input type="search" id="gallery-search" autocomplete="off" maxlength="60" placeholder="보낸 분 이름 검색" aria-label="보낸 분 이름 검색"/>
+    </label>
+  </div>
+  <p id="gallery-status" role="status" aria-live="polite"></p>
+  <div id="gallery-empty" class="state" hidden>
+    <Images stroke-width={1.4} size={32}/>
+    <h3></h3><p></p>
+    <button id="gallery-reset" class="action" hidden>전체 보기</button>
+    <a id="gallery-qr" href={base + 'snap-qr.svg'} target="_blank" rel="noopener">업로드 QR 코드 보기<ArrowUpRight size={16}/></a>
+  </div>
+  <div id="gallery-grid"></div>
+  <div class="pager" id="gallery-pages" hidden>
+    <button id="gallery-back" class="action"><ChevronLeft size={16}/>이전</button>
+    <span id="gallery-page"></span>
+    <button id="gallery-more" class="action">다음<ChevronRight size={16}/></button>
+  </div>
+
+  <template id="gallery-tile">
+    <button type="button" class="tile" aria-haspopup="dialog">
+      <span class="frame">
+        <span class="placeholder"><Camera size={24} stroke-width={1.4}/><span></span></span>
+        <span class="video" hidden><Film size={26} stroke-width={1.5}/>영상</span>
+        <img hidden alt="" decoding="async"/>
+      </span>
+      <span class="sender"><bdi></bdi><time></time></span>
+    </button>
+  </template>
+  <dialog id="gallery-viewer" aria-labelledby="gallery-sender">
+    <div class="viewer-top">
+      <span id="gallery-index"></span>
+      <button id="gallery-close" aria-label="닫기" autofocus><X size={22}/></button>
+    </div>
+    <div class="media">
+      <div id="gallery-media"></div>
+      <p id="gallery-media-status" role="status"></p>
+      <button id="gallery-prev" aria-label="이전 스냅"><ChevronLeft size={24}/></button>
+      <button id="gallery-next" aria-label="다음 스냅"><ChevronRight size={24}/></button>
+    </div>
+    <div class="viewer-bottom">
+      <div class="info">
+        <div><h3 id="gallery-sender" dir="auto"></h3><p id="gallery-info"></p></div>
+        <button id="gallery-download" class="action"><Download size={16}/><span>원본 저장</span></button>
+      </div>
+      <p id="gallery-message" dir="auto"></p>
+      <p id="gallery-error" role="alert"></p>
+    </div>
+  </dialog>
+</section>
+<style>
+  [hidden] { display: none !important; }
+  section { font-size: 14px; --soft: #f1ede7; }
+  header, .filter-bar, .info, .viewer-top, .sender { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+  h2 { font: 400 25px/1.45 var(--serif); }
+  a, .action, .pager, .links { display: inline-flex; align-items: center; gap: 5px; justify-content: center; }
+  a { min-height: 42px; color: var(--wine); }
+  a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  button { min-height: 44px; }
+  button:disabled { opacity: .5; }
+  .caption, #gallery-info, time, #gallery-status, .pager, .state p { color: var(--subtle); font-size: 13px; }
+  .caption { margin: 6px 0 20px; }
+  .filter-bar { flex-wrap: wrap; margin-bottom: 18px; }
+  .choices { display: flex; flex: 1 1 300px; max-width: 440px; border-radius: 10px; background: #eeeae4; padding: 3px; }
+  .choices button { flex: 1; color: var(--subtle); min-height: 39px; border-radius: 7px; }
+  .choices span { font-size: 12px; font-variant-numeric: tabular-nums; }
+  .choices [aria-pressed=true] { background: white; color: var(--wine); font-weight: 550; box-shadow: 0 1px 3px #68532f12; }
+  label { position: relative; flex: 0 1 276px; min-width: 0; }
+  label :global(svg) { color: var(--subtle); position: absolute; top: calc(50% - 8px); left: 14px; }
+  input { width: 100%; min-height: 45px; font-size: 16px; padding: 8px 12px 8px 40px; background: white; border-radius: 8px; border: 1px solid var(--line); }
+  .state { text-align: center; background: white; padding: 44px 16px; border: 1px solid var(--line); border-radius: 13px; }
+  .state > :global(svg) { margin: 0 auto 16px; color: var(--wine); }
+  .state h3 { font: 400 20px/1.45 var(--serif); }
+  .state p { margin: 8px 0 14px; }
+  #gallery-copied:empty { margin: 8px 0 0; }
+  #gallery-copy { background: var(--wine); border-color: var(--wine); color: white; }
+  .links { display: flex; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
+  .action { background: #fff; color: var(--wine); border: 1px solid var(--line); border-radius: 8px; padding: 0 13px; flex-shrink: 0; }
+  .action:enabled:hover { background: var(--soft); }
+  #gallery-status:not(:empty) { padding: 28px 0; text-align: center; }
+  #gallery-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 24px 16px; scroll-margin-top: 84px; }
+  .tile { display: block; min-width: 0; text-align: left; align-self: start; }
+  .frame, #gallery-media { grid-template: minmax(0,1fr) / minmax(0,1fr); overflow: hidden; }
+  .frame { display: grid; place-items: center; aspect-ratio: 1; background: var(--soft); color: #88756b; border-radius: 10px; overflow: hidden; }
+  .frame > * { grid-area: 1 / 1; }
+  .frame img { width: 100%; height: 100%; min-height: 0; min-width: 0; object-fit: cover; }
+  .placeholder, .video { display: grid; justify-items: center; gap: 6px; font-size: 12px; }
+  .video { color: #65534d; }
+  .sender { margin-top: 8px; gap: 6px; }
+  bdi { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  time { flex: none; font-size: 12px; }
+  .pager { display: flex; gap: 20px; margin-top: 28px; font-variant-numeric: tabular-nums; }
+  dialog { width: min(760px,96vw); max-height: 94dvh; overflow: auto; overscroll-behavior: contain; border-radius: 14px; background: #fffefb; color: var(--ink); }
+  .viewer-top, .media { background: #241f1d; color: white; }
+  .viewer-top { padding: 2px 8px 2px 20px; font-variant-numeric: tabular-nums; }
+  .viewer-top button, .media button { display: grid; place-items: center; width: 44px; }
+  .media, #gallery-media { display: grid; place-items: center; }
+  .media { position: relative; }
+  #gallery-media, #gallery-media-status { grid-area: 1 / 1; }
+  #gallery-media { width: 100%; height: min(58dvh,620px); min-width: 0; }
+  #gallery-media :global(img), #gallery-media :global(video) { width: 100%; height: 100%; min-height: 0; min-width: 0; object-fit: contain; }
+  #gallery-media-status { margin: 0 56px; text-align: center; color: #f2eae4; pointer-events: none; }
+  .media button { position: absolute; top: calc(50% - 22px); border-radius: 50%; background: #241f1d88; }
+  #gallery-prev { left: 6px; }
+  #gallery-next { right: 6px; }
+  .viewer-bottom { padding: 16px 20px; }
+  .info h3 { font-size: 17px; font-weight: 550; }
+  #gallery-info { margin-top: 4px; }
+  #gallery-message:not(:empty) { white-space: pre-wrap; border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+  #gallery-error:not(:empty) { color: var(--wine); margin-top: 10px; }
+  @media (max-width:780px) {
+    #gallery-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px 12px; }
+  }
+  @media (max-width:640px) {
+    .choices, label { max-width: none; flex-basis: 100%; }
+    .filter-bar { gap: 10px; }
+    #gallery-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .sender { gap: 4px; }
+    .viewer-bottom { padding: 14px; }
+    #gallery-media { height: min(54dvh,96vw); }
+    header a { font-size: 13px; }
+  }
+</style>

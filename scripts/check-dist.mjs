@@ -41,13 +41,21 @@ const snap = checkPage('snap/')
 const admin = checkPage('admin/')
 assert.match(admin, /<form\b[^>]*id="login"[^>]*hidden/)
 assert.match(admin, /<section\b[^>]*id="dashboard"[^>]*hidden/)
+const panels = ['prep-panel', 'plan-panel', 'reply-panel', 'cost-panel', 'gallery-panel']
+assert.deepEqual([...admin.matchAll(/data-panel="([^"]+)"/g)].map(match => match[1]), panels)
+assert.match(admin, /<button\b[^>]*data-panel="prep-panel"[^>]*aria-pressed="true"/)
+assert.match(admin, /<section\b[^>]*id="gallery-panel"[^>]*hidden/)
+assert(admin.includes('href="/invitation/snap/"') && admin.includes('href="/invitation/snap-qr.svg"'))
 for (const id of ['responses', 'headcount', 'meals', 'suspected', 'exclude', 'distinct', 'undo',
-  'plan-panel', 'reply-panel', 'cost-panel', 'prep-panel', 'prep-config', 'prep-progress', 'plan-file', 'plan-url', 'plan-apply', 'plan-list', 'plan-checks']) {
+  ...panels, 'prep-config', 'prep-progress', 'plan-file', 'plan-url', 'plan-apply', 'plan-list', 'plan-checks',
+  'gallery-setup', 'gallery-copy', 'gallery-grid', 'gallery-search', 'gallery-viewer', 'gallery-download']) {
   assert(admin.includes(`id="${id}"`), 'Missing admin control: ' + id)
 }
-assert(!home.includes('href="/invitation/admin/"'), 'Keep admin separate from the invitation')
 assert.doesNotMatch(admin, /docs\.google\.com\/spreadsheets\/d\/[-_A-Za-z0-9]+/, 'Do not publish a source sheet link')
-assert.doesNotMatch(home, /id="(?:plan-panel|plan-file|cost-panel|plan-dialog|prep-panel)"/, 'Do not render admin tools on the guest page')
+for (const page of [home, snap]) {
+  assert(!page.includes('href="/invitation/admin/'), 'Keep admin separate from the invitation and guest uploads')
+  assert.doesNotMatch(page, /id="(?:plan-panel|plan-file|cost-panel|plan-dialog|prep-panel|reply-panel|gallery-panel|gallery-download)"/, 'Do not render admin tools on guest pages')
+}
 assert.equal(admin.match(/<details\b[^>]*data-task=/g)?.length, 18, 'Missing preparation tasks')
 assert.equal(admin.match(/<button\b[^>]*data-jump=/g)?.length, 2, 'Missing preparation deadlines')
 const legacyMinimal = checkPage('minimal/')
