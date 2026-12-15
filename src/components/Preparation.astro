@@ -2,7 +2,7 @@
 import {
   Camera, Ribbon, Sparkles, Footprints, Plane, HandHeart, House, Users, Mail, Shirt, Flower, ContactRound,
   Mic, Utensils, Brush, Flower2, Scissors, Smartphone, ChevronDown, ChevronRight, Notebook, Check, Plus,
-  Pencil, Trash, Church, ListChecks, FileText, Paperclip,
+  Pencil, Trash, Church, RotateCcw, FileText, Paperclip,
 } from '@lucide/astro'
 import { phases, tasks } from '../data/preparation'
 import DocumentShelf from './DocumentShelf.astro'
@@ -60,26 +60,43 @@ const icons: Record<string, typeof Camera> = {
               <span class="count"></span>
               <ChevronDown size={17} class="angle"/>
             </summary>
-            <fieldset data-prep-form disabled>
-              <legend class="sr-only">{task.title} 기록</legend>
-              <form data-fields autocomplete="off">
-                <div class="fields">
-                  {task.fields.map(({key, label, type = 'text', placeholder}) => (
-                    <label>{label}
-                      <input name={key} type={type} placeholder={placeholder}
-                        maxlength={type === 'text' ? (key === 'studio' ? 40 : 200) : undefined}
-                        min={type === 'number' ? 0 : undefined} max={key === 'guarantee' ? 99999 : undefined}
-                        inputmode={type === 'number' ? 'numeric' : undefined}/>
-                    </label>
-                  ))}
-                </div>
-                <div class="save">
-                  {task.id === 'venue' && <button type="button" id="venue-contract" aria-haspopup="dialog" data-request><FileText size={16}/>계약 정보</button>}
-                  {task.id === 'guests' && <small>정산에는 계약 정보에 적은 보증 인원을 사용해요.</small>}
-                  <button type="submit" class="solid">정보 저장</button>
-                </div>
-              </form>
-            </fieldset>
+            <div class="preparation">
+              <fieldset data-prep-form data-inline={task.id} disabled>
+                <legend class="sr-only">{task.title} 할 일</legend>
+                <header>
+                  <h4>할 일 <span data-remaining></span></h4>
+                  <button type="button" data-inline-add aria-label={task.title + ' 할 일 추가'} aria-haspopup="dialog"><Plus size={16}/>할 일 추가</button>
+                </header>
+                <ul data-inline-list></ul>
+                <p data-inline-empty hidden>아직 등록한 할 일이 없어요.</p>
+                <button type="button" data-inline-recover hidden><RotateCcw size={15}/>기본 할 일 복원</button>
+                {task.id === 'venue' && (
+                  <button type="button" data-arrival hidden>본식 동선에서 도착 시각 확인<ChevronRight size={15}/></button>
+                )}
+                {phase === 3 && <button type="button" data-skip={task.id}>이번엔 생략</button>}
+                <p data-inline-error role="alert"></p>
+              </fieldset>
+              <fieldset data-prep-form disabled>
+                <legend class="sr-only">{task.title} 기록</legend>
+                <form data-fields autocomplete="off">
+                  <div class="fields">
+                    {task.fields.map(({key, label, type = 'text', placeholder}) => (
+                      <label>{label}
+                        <input name={key} type={type} placeholder={placeholder}
+                          maxlength={type === 'text' ? (key === 'studio' ? 40 : 200) : undefined}
+                          min={type === 'number' ? 0 : undefined} max={key === 'guarantee' ? 99999 : undefined}
+                          inputmode={type === 'number' ? 'numeric' : undefined}/>
+                      </label>
+                    ))}
+                  </div>
+                  <div class="save">
+                    {task.id === 'venue' && <button type="button" id="venue-contract" aria-haspopup="dialog" data-request><FileText size={16}/>계약 정보</button>}
+                    {task.id === 'guests' && <small>정산에는 계약 정보에 적은 보증 인원을 사용해요.</small>}
+                    <button type="submit" class="solid">정보 저장</button>
+                  </div>
+                </form>
+              </fieldset>
+            </div>
             <DocumentShelf scope={task.id} />
             <fieldset data-prep-form disabled>
               <legend class="sr-only">{task.title} 메모</legend>
@@ -90,10 +107,6 @@ const icons: Record<string, typeof Camera> = {
                   <textarea rows="1" maxlength="500" required placeholder="남겨 둘 내용" aria-label={task.title + ' 메모'}></textarea>
                   <button type="submit" aria-label="메모 추가"><Plus size={16}/>추가</button>
                 </form>
-              </div>
-              <div class="task-links">
-                <button type="button" data-todos={task.id}><ListChecks size={17}/><span>할 일 보기</span><ChevronRight size={15}/></button>
-                {phase === 3 && <button type="button" data-skip={task.id}>이번엔 생략</button>}
               </div>
               <p data-feedback role="status"></p>
             </fieldset>
@@ -125,7 +138,7 @@ const icons: Record<string, typeof Camera> = {
 </section>
 
 <style>
-  header, .progress > div, .toolbar, .task-links, .save, #prep-edit form > div {
+  header, .progress > div, .toolbar, .save, #prep-edit form > div {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
   }
   header { margin-bottom: 20px; }
@@ -210,8 +223,17 @@ const icons: Record<string, typeof Camera> = {
   .fields input { margin-top: 5px; }
   textarea { resize: vertical; field-sizing: content; max-height: 28dvh; }
   .save { justify-content: end; margin-top: 16px; }
-  .task-links { margin: 18px 24px 0; border-top: 1px solid var(--line); padding-top: 8px; }
-  #venue-contract, .task-links button { display: inline-flex; align-items: center; gap: 6px; color: var(--wine); font-size: 14px; min-height: 44px; }
+  #prep-panel { container-type: inline-size; }
+  [data-inline] { margin: 0 24px 22px; }
+  [data-inline] header { margin: 0; }
+  [data-remaining], [data-inline-empty] { color: var(--subtle); font-size: 13px; font-weight: 400; }
+  [data-remaining] { margin-left: 5px; }
+  [data-inline-empty] { margin: 8px 0; }
+  [data-inline-list] { border-top: 1px solid var(--line); }
+  [data-inline] button:not([data-inline-add]) { font-size: 13px; margin-right: 10px; }
+  [data-inline] [data-arrival] { color: var(--subtle); }
+  [data-inline-error]:not(:empty) { color: #a03521; font-size: 14px; margin-top: 6px; }
+  #venue-contract, [data-inline] button { display: inline-flex; align-items: center; gap: 6px; color: var(--wine); font-size: 14px; min-height: 44px; }
   #venue-contract { margin-right: auto; }
   .save button { flex-shrink: 0; min-width: 102px; }
   .save small { margin-right: auto; }
@@ -231,6 +253,12 @@ const icons: Record<string, typeof Camera> = {
   #prep-edit button { flex: 1; }
   #prep-quote { max-height: 36dvh; overflow: auto; }
   #prep-error:not(:empty), [data-feedback]:not(:empty) { margin-top: 14px; color: #a03521; font-size: 14px; }
+  @container (min-width: 785px) {
+    .preparation { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 24px; }
+    .fields:has(> label:nth-child(5)) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    [data-fields] { padding: 18px; }
+    [data-inline] { margin: 2px 0 24px 10px; }
+  }
   @media (max-width:720px) {
     .overview { grid-template-columns: 1fr 1.1fr; row-gap: 16px; padding: 14px 0; }
     .overview > * { padding-inline: 14px; }
@@ -253,7 +281,7 @@ const icons: Record<string, typeof Camera> = {
     [data-fields] { padding: 14px; }
     .fields { gap: 10px; }
     .fields input:not([type=checkbox]) { padding-inline: 7px; }
-    .entries, .task-links { margin-inline: 0; }
+    .entries, [data-inline] { margin-inline: 0; }
     .overview:has([data-jump][hidden]) { grid-template-columns: 1fr; }
     .overview:has([data-jump][hidden]) [data-jump] { min-height: 44px; }
     [data-add] button { width: 74px; }

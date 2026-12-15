@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { tasks } from '../src/data/preparation.ts'
+import { phases, tasks } from '../src/data/preparation.ts'
 import { wedding } from '../src/data/wedding.ts'
 import {
   checkTodo, describe, dueText, fieldValue, initialPrep, progress, removeMemo, removeTodo,
@@ -14,6 +14,11 @@ for (const key of ['venue', 'hall', 'date', 'time']) {
 }
 assert.equal(new Set(tasks.map(t => t.id)).size, tasks.length)
 assert.deepEqual(tasks.filter(t => t.phase === 3).map(t => t.id), ['hair', 'snap'])
+const route = tasks.find(t => t.id === 'route')
+assert.equal(phases[2], '본식 전 최종 확인')
+assert.equal(tasks.filter(t => t.phase === 2).at(-1), route)
+assert.deepEqual(route.fields.map(f => f.key), ['changing', 'transport', 'departure', 'arrival'])
+assert.deepEqual(route.steps.map(([key]) => key), ['arrival', 'change', 'finish'])
 assert.deepEqual(tasks.filter(t => t.due).map(t => t.due), ['05-12', '05-15'])
 const keys = tasks.flatMap(t => t.steps.map(([step]) => stepKey(t, step)))
 assert.equal(new Set(keys).size, keys.length)
@@ -132,11 +137,38 @@ assert.deepEqual(progress(JSON.parse(JSON.stringify(draft))), progress(draft))
 assert.deepEqual(item(guests).memos, [])
 assert.deepEqual(old.notes, { studio: '남긴 메모' })
 
+// Moving a whole category and changing the suggested sequence must preserve
+// notes, edits, hidden steps, custom times and explicit v1 null overrides by id.
+const previousRoute = {
+  ...old, checked: ['route.arrival', 'route.change'], notes: { route: '동선 확인' },
+  details: { route: {
+    fields: { changing: '드레스숍', transport: '택시', departure: '08:45', arrival: '09:30' },
+    edits: { 'route.arrival': '도착 장소 재확인', 'route.change': '피팅실 문의' },
+    schedules: { 'route.arrival': null, 'route.change': { date: '2027-04-07', time: '15:00' } },
+    removed: ['route.finish'], todos: [{ id: 'route.saved', text: '픽업 문의' }],
+  } },
+}
+const routeDraft = structuredClone(previousRoute)
+const routeEntry = id => timeline(routeDraft).find(row => row.todo.id === id)?.todo
+assert.equal(routeEntry('route.arrival').text, '도착 장소 재확인')
+assert(routeEntry('route.arrival').checked && routeEntry('route.change').checked)
+assert.equal(routeEntry('route.arrival').when, undefined)
+assert.equal(routeEntry('route.change').date, '2027-04-07')
+assert.equal(routeEntry('route.change').time, '15:00')
+assert.equal(routeEntry('route.change').when, undefined)
+assert.equal(routeEntry('route.change').text, '피팅실 문의')
+assert.equal(routeEntry('route.finish'), undefined)
+assert.equal(routeEntry('route.saved').text, '픽업 문의')
+assert.equal(fieldValue(routeDraft, route, 'arrival'), '09:30')
+assert.equal(progress(routeDraft).items.find(row => row.task === route).memos[0].text, '동선 확인')
+assert.deepEqual(routeDraft, previousRoute)
+
 // Exact appointments and loose planning windows share one list, including old check marks.
 const schedule = structuredClone(old)
 const tasting = tasks.find(task => task.id === 'tasting')
 const entry = id => timeline(schedule).find(({ todo }) => todo.id === id)
 const sequence = () => timeline(schedule).map(({ todo }) => todo.id)
+const inOrder = (...ids) => assert.deepEqual(sequence().filter(id => ids.includes(id)), ids)
 const defaults = timeline(schedule)
 assert.deepEqual(defaults.filter(row => row.todo.date).map(({ todo }) => [todo.id, todo.date]), [
   ['tasting.visit', '2027-05-12'], ['family.apply', '2027-05-15'],
@@ -145,6 +177,18 @@ assert.equal(entry('studio.schedule').todo.checked, true)
 assert.equal(entry('hair.visit').skipped, true)
 assert.equal(entry('snap.decide').skipped, false)
 assert.equal(defaults[0].todo.when, '지금')
+inOrder('venue.contract', 'route.arrival', 'makeup.reserve', 'dress.alter', 'route.change', 'route.finish')
+inOrder('studio.schedule', 'studio.rush', 'studio.jpg', 'studio.finish', 'cards.send')
+inOrder('dress.reserve', 'dress.fitting', 'dress.alter')
+inOrder('tasting.reserve', 'tasting.visit', 'family.replace', 'family.time', 'family.apply')
+assert.equal(entry('route.arrival').todo.when, '지금')
+assert.equal(entry('route.change').todo.when, '4월 말~5월 중순')
+assert.equal(entry('route.finish').todo.when, '4월 말~5월 중순')
+assert.equal(entry('tasting.reserve').todo.when, '시식 전')
+assert.equal(entry('family.replace').todo.when, '신청 전')
+assert.equal(entry('family.time').todo.when, '신청 전')
+assert.equal(todoMonth(entry('tasting.reserve').todo), '2027-05')
+assert.equal(todoMonth(entry('family.time').todo), '2027-05')
 assert.equal(todoMonth(entry('dress.alter').todo), '2027-04')
 assert.equal(todoMonth(entry('venue.contract').todo), '')
 for (const { todo } of defaults) {
@@ -158,20 +202,31 @@ setTodoSchedule(schedule, venue, event, '2027-05-12', '16:30')
 setTodoSchedule(schedule, studio, 'studio.schedule', '2027-05-12', '09:05')
 setTodoSchedule(schedule, venue, 'venue.contract', '2026-12-31', '')
 setTodoSchedule(schedule, venue, 'venue.parking', '2027-02-01', '')
-assert.deepEqual(sequence().slice(1, 3), ['venue.contract', 'venue.parking'])
-const midday = sequence().indexOf('tasting.visit')
-assert.deepEqual(sequence().slice(midday - 1, midday + 5),
-  ['studio.jpg', 'tasting.visit', 'studio.schedule', event, 'studio.finish', 'family.apply'])
+inOrder('route.arrival', 'venue.contract', 'venue.parking', 'meeting.date')
+inOrder('studio.jpg', 'tasting.reserve', 'tasting.visit', 'studio.schedule', event, 'studio.finish', 'family.apply')
 assert.equal(entry('studio.schedule').todo.checked, true)
 assert.equal(entry('studio.schedule').todo.edited, false)
 assert.deepEqual(schedule.notes, old.notes)
 setTodoSchedule(schedule, tasting, 'tasting.visit', '2027-04-19', '11:30')
 assert.equal(todoMonth(entry('tasting.visit').todo), '2027-04')
 assert.equal(entry('tasting.visit').todo.when, undefined)
+assert.equal(todoMonth(entry('tasting.reserve').todo), '2027-04')
+assert.equal(entry('tasting.reserve').todo.date, undefined)
+inOrder('tasting.reserve', 'tasting.visit', 'studio.jpg')
 setTodoSchedule(schedule, tasting, 'tasting.visit', '', '')
 assert.equal(entry('tasting.visit').todo.date, undefined)
 assert.equal(entry('tasting.visit').todo.time, undefined)
 assert.equal(entry('tasting.visit').todo.when, undefined)
+assert.equal(entry('tasting.reserve').todo.when, undefined)
+assert.equal(todoMonth(entry('tasting.reserve').todo), '')
+const family = tasks.find(task => task.id === 'family')
+setTodoSchedule(schedule, family, 'family.replace', '2027-03-07', '12:15')
+setTodoSchedule(schedule, family, 'family.time', '', '')
+setTodoSchedule(schedule, family, 'family.apply', '2027-04-20', '')
+assert.equal(entry('family.replace').todo.date, '2027-03-07')
+assert.equal(entry('family.replace').todo.time, '12:15')
+assert.equal(entry('family.time').todo.when, undefined)
+assert.equal(todoMonth(entry('family.time').todo), '')
 setTodoSchedule(schedule, studio, 'studio.jpg', '', '')
 assert.equal(entry('studio.jpg').todo.when, undefined)
 const cleared = timeline(schedule)

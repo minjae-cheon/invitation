@@ -48,35 +48,36 @@ const filters = [['open','남은 일'], ['done','완료'], ['all','전체']]
       <button type="button" data-delete aria-haspopup="dialog"><Trash size={16}/></button>
     </li>
   </template>
-
-  <dialog id="todo-editor" aria-labelledby="todo-title">
-    <form autocomplete="off">
-      <h2 id="todo-title"></h2>
-      <p id="todo-quote" hidden></p>
-      <fieldset>
-        <label>준비 항목
-          <select id="todo-task">{tasks.map(t => <option value={t.id}>{t.title}</option>)}</select>
-        </label>
-        <label>할 일
-          <input id="todo-text" required maxlength="200" placeholder="예식장에 주차 시간 확인하기" />
-        </label>
-        <div class="when">
-          <label>날짜<input id="todo-date" type="date" /></label>
-          <label>시간<input id="todo-time" type="time" /></label>
-        </div>
-        <div class="tips">
-          <p id="todo-hint"></p>
-          <button type="button" id="todo-clear-date">날짜 지우기</button>
-        </div>
-      </fieldset>
-      <p id="todo-error" role="alert"></p>
-      <footer>
-        <button type="button" id="todo-cancel" class="muted">취소</button>
-        <button type="submit" id="todo-save" class="solid">저장</button>
-      </footer>
-    </form>
-  </dialog>
 </section>
+
+<dialog id="todo-editor" aria-labelledby="todo-title">
+  <form autocomplete="off">
+    <h2 id="todo-title"></h2>
+    <p id="todo-quote" hidden></p>
+    <fieldset>
+      <label>준비 항목
+        <select id="todo-task">{tasks.map(t => <option value={t.id}>{t.title}</option>)}</select>
+      </label>
+      <label>할 일
+        <input id="todo-text" required maxlength="200" placeholder="예식장에 주차 시간 확인하기" />
+      </label>
+      <div class="when">
+        <label>날짜<input id="todo-date" type="date" /></label>
+        <label>시간<input id="todo-time" type="time" /></label>
+      </div>
+      <div class="tips">
+        <p id="todo-hint"></p>
+        <button type="button" id="todo-clear-date">날짜 지우기</button>
+      </div>
+    </fieldset>
+    <p id="todo-error" role="alert"></p>
+    <footer>
+      <button type="button" id="todo-cancel" class="muted">취소</button>
+      <button type="submit" id="todo-save" class="solid">저장</button>
+    </footer>
+  </form>
+</dialog>
+
 <style>
   header, .bar, .views, .tools, h3, [data-todo] label, button, summary, .tips, footer {
     display: flex; align-items: center; gap: 8px;
@@ -130,6 +131,18 @@ const filters = [['open','남은 일'], ['done','완료'], ['all','전체']]
   #todo-error:not(:empty), #todo-failure:not(:empty) { color: #963f2e; margin-top: 12px; font-size: 14px; }
   footer { margin-top: 20px; }
   footer button { flex: 1; }
+  /* The same task controls fit beside a preparation form or above it on phones. */
+  [data-todo].inline {
+    grid-template-columns: minmax(0,1fr) 40px 40px; column-gap: 0;
+    padding: 4px 0; font-size: 14px;
+  }
+  [data-todo].inline label { grid-column: 1; gap: 10px; padding: 7px 6px 7px 0; align-items: flex-start; }
+  [data-todo].inline input { margin-top: 3px; }
+  [data-todo].inline:focus-within { background: var(--soft); }
+  .inline [data-edit], .inline [data-delete] { justify-content: center; padding: 0; min-width: 0; }
+  .inline .timing { display: flex; align-items: start; flex-direction: row; flex-wrap: wrap; gap: 0 5px; font-size: 12px; color: var(--wine); }
+  .inline .timing[data-urgent] { color: #a03521; }
+  .inline [data-step]:checked + span .timing { color: var(--subtle); }
   @media(hover:hover) {
     [data-todo]:hover { background: var(--soft); }
     [data-todo] button:hover, .views button:hover { color: var(--wine); }

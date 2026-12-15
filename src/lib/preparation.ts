@@ -3,7 +3,14 @@ import { year } from '../data/wedding.ts'
 
 export type PrepMemo = { id: string; text: string }
 type Schedule = { date: string; time?: string }
-export type PrepTodo = PrepMemo & Partial<Schedule> & { when?: string; builtin: boolean; edited: boolean; checked: boolean }
+export type PrepTodo = PrepMemo & Partial<Schedule> & {
+  when?: string
+  // A related deadline used for sorting only. This is never saved as an appointment.
+  before?: string
+  builtin: boolean
+  edited: boolean
+  checked: boolean
+}
 type TaskDetails = {
   fields?: Record<string, string>
   todos?: PrepMemo[]
@@ -95,6 +102,17 @@ function taskTodos(data: Preparation, task: PrepTask): PrepTodo[] {
     const suggested = task.due && task.dueStep === key ? { date: year + '-' + task.due } : { when }
     const schedule = override === undefined ? suggested : override
     todos.push({ id, text: edit ?? template, ...schedule, builtin: true, edited: edit !== undefined, checked: data.checked.includes(id) })
+  }
+  // Follow a rescheduled visit/application without assigning its date to the
+  // preparatory work. Explicit dates and intentionally cleared hints take priority.
+  if (task.dueStep) {
+    const dueId = stepKey(task, task.dueStep)
+    const deadline = todos.find(todo => todo.id === dueId)?.date
+    for (const todo of todos) {
+      if (todo.when !== '시식 전' && todo.when !== '신청 전') continue
+      if (deadline) todo.before = deadline
+      else delete todo.when
+    }
   }
   for (const todo of extra?.todos ?? []) {
     todos.push({ ...todo, ...extra?.schedules?.[todo.id], builtin: false, edited: false, checked: data.checked.includes(todo.id) })
@@ -223,23 +241,32 @@ const windows: Record<string, [month: string, rank: number]> = {
 }
 
 export function todoMonth(todo: PrepTodo) {
-  if (todo.date) return todo.date.slice(0, 7)
+  const anchor = todo.date ?? todo.before
+  if (anchor) return anchor.slice(0, 7)
   const month = todo.when && windows[todo.when]?.[0]
   return month ? year + '-' + month : ''
 }
 
 function order(todo: PrepTodo) {
-  if (todo.date) return todo.date + (todo.time ?? '')
+  if (todo.before) return todo.before
+  if (todo.date) return todo.date + 'T' + (todo.time ?? '')
   if (todo.when === '지금') return ''
   const period = todo.when && windows[todo.when]
   if (!period) return 'undated'
   return year + '-' + period[0] + '-' + String(period[1]).padStart(2, '0')
 }
 
+// The wedding-day itinerary belongs with the final arrangements, but the hall's
+// required arrival time is needed before booking the morning appointment.
+const firstChecks: Record<string, number> = { 'venue.contract': 0, 'route.arrival': 1, 'makeup.reserve': 2 }
+
 export function timeline(data: Preparation) {
   return progress(data).items.flatMap(({ task, todos, skipped }) =>
     todos.map(todo => ({ task, todo, skipped }))
-  ).sort((a, b) => order(a.todo).localeCompare(order(b.todo)))
+  ).sort(({ todo: a }, { todo: b }) => {
+    if (a.when === '지금' && b.when === '지금') return (firstChecks[a.id] ?? 3) - (firstChecks[b.id] ?? 3)
+    return order(a).localeCompare(order(b))
+  })
 }
 
 export function describe(text: string, data: Preparation, venue: string) {

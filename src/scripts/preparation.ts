@@ -47,12 +47,18 @@ export function setContractCount(count: number | null) {
   if (saved) updateWarning(saved.prep ?? preset)
 }
 
-function filterList() {
+function filterList(keepOpen = false) {
   filters.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.filter === selected)))
   let visible = 0
   for (const phase of panel.querySelectorAll<HTMLElement>('[data-phase]')) {
     let count = 0
     for (const row of phase.querySelectorAll<HTMLDetailsElement>('details[data-task]')) {
+      // Finishing the last task shouldn't hide an open form under the user's hand.
+      // Apply the filter again when the section closes or a filter is selected.
+      if (keepOpen && row.open && !row.hidden) {
+        count++
+        continue
+      }
       row.hidden = selected !== 'all' && (selected === 'optional' ? phase.dataset.phase !== '3' : row.dataset.state !== selected)
       if (!row.hidden) count++
     }
@@ -94,8 +100,8 @@ function fillFields({task, inputs, submit}: View, data: Preparation) {
   submit.textContent = '정보 저장'
 }
 
-function nextDates(data: Preparation, today: string) {
-  const upcoming = timeline(data).filter(e => !e.skipped && !e.todo.checked && e.todo.date)
+function nextDates(data: Preparation, today: string, agenda: ReturnType<typeof timeline>) {
+  const upcoming = agenda.filter(e => !e.skipped && !e.todo.checked && e.todo.date)
   panel.querySelectorAll<HTMLButtonElement>('[data-jump]').forEach((button, index) => {
     const entry = upcoming[index]
     const date = entry?.todo.date
@@ -111,6 +117,7 @@ function nextDates(data: Preparation, today: string) {
 
 function paint(data: Preparation, reload = false) {
   const { completed, total, items } = progress(data)
+  const agenda = timeline(data)
   const today = todayInSeoul.format(new Date())
   const diff = (Date.parse(wedding.date) - Date.parse(today)) / 86400000
   get('prep-countdown').textContent = diff === 0 ? 'D-Day' : 'D' + (diff > 0 ? '−' : '+') + Math.abs(diff)
@@ -122,16 +129,18 @@ function paint(data: Preparation, reload = false) {
   for (const [index, { task, done, skipped, count, todos, memos }] of items.entries()) {
     const view = views[index]
     const { row } = view
-    const next = todos.find(todo => !todo.checked)
+    const next = agenda.find(e => e.task === task && !e.todo.checked)?.todo
     row.dataset.state = skipped ? 'skipped' : done ? 'done' : 'todo'
     row.querySelector('.count')!.textContent = skipped ? '생략' : done ? '완료' : count + ' / ' + todos.length
     const details = task.fields.map(field => fieldValue(data, task, field.key)).filter(Boolean)
     if (task.id === 'venue' && !details.length) details.push(wedding.venue, wedding.hall)
-    const hint = next ? (next.when ? next.when + ' · ' : '') + todoText(next, data) :
+    const when = next?.date ? [next.date.slice(5).replace('-', '.'), next.time].filter(Boolean).join(' ') : next?.when
+    const hint = next ? (when ? when + ' · ' : '') + todoText(next, data) :
       done ? '할 일을 모두 마쳤어요.' : '할 일을 추가해 주세요.'
     row.querySelector('.next')!.textContent = skipped ? '이번에는 진행하지 않아요' :
       details.join(' · ') || memos[0]?.text || hint
-    row.querySelector('[data-todos] span')!.textContent = '할 일 보기 · ' + count + ' / ' + todos.length + ' 완료'
+    row.querySelector('[data-remaining]')!.textContent = skipped ? '생략' : done ? '모두 완료' :
+      todos.length ? (todos.length - count) + '개 남음' : ''
     const skip = row.querySelector('button[data-skip]')
     if (skip) skip.textContent = skipped ? '다시 검토하기' : '이번엔 생략'
     row.querySelector<HTMLElement>('[data-has-note]')!.hidden = !memos.length
@@ -142,10 +151,12 @@ function paint(data: Preparation, reload = false) {
     }
     renderMemos(row, memos)
   }
+  panel.querySelector<HTMLButtonElement>('[data-arrival]')!.hidden =
+    !items.some(item => item.todos.some(t => t.id === 'route.arrival' && !t.checked))
   updateWarning(data)
-  nextDates(data, today)
-  filterList()
-  board.paint(saved ? data : null)
+  nextDates(data, today, agenda)
+  filterList(!reload)
+  board.paint(saved ? data : null, agenda)
 }
 
 function syncStatus(message?: string) {
@@ -237,16 +248,20 @@ export function setupPreparation(run: (action: () => Promise<void>) => Promise<v
     return ok && ticket === serial
   }
 
-  board = setupTodoBoard(save, id => {
+  function openTask(id: string, todoId?: string) {
     const view = views.find(v => v.task.id === id)
     if (!view) return
     selected = 'all'
     filterList()
-    switchPanel('prep-panel')
+    if (panel.hidden) switchPanel('prep-panel')
     view.row.open = true
-    view.row.querySelector('summary')!.focus({ preventScroll: true })
-    view.row.scrollIntoView({ block: 'start' })
-  })
+    const linked = todoId && [...view.row.querySelectorAll<HTMLElement>('[data-todo]')].find(el => el.dataset.todo === todoId)
+    const target = linked ? linked.querySelector<HTMLButtonElement>('[data-edit]')! : view.row.querySelector('summary')!
+    target.focus({ preventScroll: true })
+    if (linked) linked.scrollIntoView({ block: 'center' })
+    else view.row.scrollIntoView({ block: 'start' })
+  }
+  board = setupTodoBoard(save, openTask)
 
   async function commit(view: View, change: (data: Preparation) => void, after?: (data: Preparation) => void) {
     const ticket = serial
@@ -278,6 +293,9 @@ export function setupPreparation(run: (action: () => Promise<void>) => Promise<v
 
   for (const view of views) {
     const { task, row, form, inputs, submit } = view
+    row.ontoggle = () => {
+      if (!row.open && (selected === 'todo' || selected === 'done')) filterList(true)
+    }
     form.oninput = () => {
       submit.textContent = '변경 저장'
     }
@@ -301,9 +319,8 @@ export function setupPreparation(run: (action: () => Promise<void>) => Promise<v
       if (!button) return
       if (button.hasAttribute('data-skip')) {
         void commit(view, data => { data.skipped = toggle(data.skipped, task.id, !data.skipped.includes(task.id)) })
-      } else if (button.hasAttribute('data-todos')) {
-        switchPanel('todo-panel')
-        board.show(task.id)
+      } else if (button.hasAttribute('data-arrival')) {
+        openTask('route', 'route.arrival')
       } else if (button.matches('[data-edit], [data-delete]')) {
         const item = button.closest<HTMLElement>('[data-item]')
         if (!item) return
@@ -343,9 +360,6 @@ export function setupPreparation(run: (action: () => Promise<void>) => Promise<v
   }
   for (const button of filters) button.onclick = () => { selected = button.dataset.filter!; filterList() }
   for (const button of panel.querySelectorAll<HTMLButtonElement>('[data-jump]')) {
-    button.onclick = () => {
-      switchPanel('todo-panel')
-      board.show(button.dataset.jump!, button.dataset.id)
-    }
+    button.onclick = () => openTask(button.dataset.jump!, button.dataset.id)
   }
 }

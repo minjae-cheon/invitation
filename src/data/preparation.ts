@@ -1,6 +1,6 @@
 import { wedding } from './wedding.ts'
 
-export const phases = ['먼저 확인할 일', '3월부터 4월까지', '5월 마무리', '선택 사항'] as const
+export const phases = ['먼저 확인할 일', '3월부터 4월까지', '본식 전 최종 확인', '선택 사항'] as const
 export type PrepField = {
   key: string
   label: string
@@ -30,7 +30,7 @@ export const tasks: PrepTask[] = [
       { key: 'arrangements', label: '홀 이용 안내', placeholder: '연회장 위치, 주차 등' },
     ],
     steps: [
-      ['contract', '계약서에서 예식 일시와 홀, 예약 변경 조건 확인하기'],
+      ['contract', '계약서에서 예식 일시와 홀, 예약 변경 조건 확인하기', '지금'],
       ['options', '홀 장식과 음향 등 기본 제공 항목 확인하기'],
       ['parking', '하객 주차와 연회장 이용 방법 확인하기'],
     ],
@@ -46,8 +46,8 @@ export const tasks: PrepTask[] = [
       { key: 'retouchDate', label: '보정본 수령일', type: 'date' },
     ],
     steps: [
-      ['schedule', '{studio} 촬영일과 사진 셀렉일 확인하기'],
-      ['rush', '청첩장용 보정본 3~5장을 먼저 받을 수 있는지 문의하기'],
+      ['schedule', '{studio} 촬영일과 사진 셀렉일 확인하기', '지금'],
+      ['rush', '청첩장용 보정본 3~5장을 먼저 받을 수 있는지 문의하기', '지금'],
       ['jpg', '원본 JPG 파일 받기', '5월 초까지'],
       ['finish', '청첩장용 사진 완성하기. 미리 받기 어렵다면 외부 보정 맡기기', '5월 중순 발송 전'],
     ],
@@ -63,7 +63,7 @@ export const tasks: PrepTask[] = [
       { key: 'alterTime', label: '가봉 시간', type: 'time' },
     ],
     steps: [
-      ['reserve', '{studio} 제휴 드레스숍에 본식일 예약이 가능한지 확인하기'],
+      ['reserve', '{studio} 제휴 드레스숍에 본식일 예약이 가능한지 확인하기', '지금'],
       ['fitting', '피팅하고 드레스숍 결정하기', '지금'],
       ['alter', '본식 드레스 가봉하기', '4월 말~5월 중순'],
     ],
@@ -77,21 +77,7 @@ export const tasks: PrepTask[] = [
       { key: 'finish', label: '종료 예정 시간', type: 'time' },
     ],
     steps: [
-      ['reserve', '{studio} 제휴 숍에 6월 12일 오전 예약이 가능한지 확인하기'],
-    ],
-  },
-  {
-    id: 'route', title: '본식 동선', phase: 0,
-    fields: [
-      { key: 'changing', label: '드레스 착용 장소' },
-      { key: 'transport', label: '이동 수단', placeholder: '예식장까지 타고 갈 차' },
-      { key: 'departure', label: '출발 시간', type: 'time' },
-      { key: 'arrival', label: '예식장 도착 시간', type: 'time' },
-    ],
-    steps: [
-      ['arrival', '{venue}에 몇 시까지 도착해야 하는지 확인하기'],
-      ['finish', '이동 시간을 고려해 헤어·메이크업 종료 시각 정하기'],
-      ['change', '본식 드레스를 어디에서 입을지 정하기'],
+      ['reserve', '{studio} 제휴 숍에 6월 12일 오전 예약이 가능한지 확인하기', '지금'],
     ],
   },
   {
@@ -105,7 +91,7 @@ export const tasks: PrepTask[] = [
       { key: 'inbound', label: '오는 항공편' },
     ],
     steps: [
-      ['place', '여행지와 날짜 정하기'], ['passport', '두 사람의 여권과 유효기간 확인하기'],
+      ['place', '여행지와 날짜 정하기', '지금'], ['passport', '두 사람의 여권과 유효기간 확인하기', '지금'],
       ['flight', '항공편 확인하기'], ['stay', '숙소 확인하기'],
     ],
   },
@@ -130,7 +116,7 @@ export const tasks: PrepTask[] = [
       { key: 'goods', label: '필요한 가전·가구' },
     ],
     steps: [
-      ['move', '이사할지 먼저 결정하기'],
+      ['move', '이사할지 먼저 결정하기', '지금'],
     ],
   },
   {
@@ -143,7 +129,7 @@ export const tasks: PrepTask[] = [
     ],
     steps: [
       ['lists', '양가 하객 명단 정리하기', '3월부터'],
-      ['guarantee', '{venue}에 성인 보증 인원{guarantee}과 최종 변경·전달 기한 확인하기'],
+      ['guarantee', '{venue}에 성인 보증 인원{guarantee}과 최종 변경·전달 기한 확인하기', '3월부터'],
     ],
   },
   {
@@ -197,7 +183,7 @@ export const tasks: PrepTask[] = [
       { key: 'pickup', label: '수령일', type: 'date' },
     ],
     steps: [
-      ['tailor', '맞춤 정장이 필요한지 미리 여쭙고, 맞추신다면 일찍 예약하기'],
+      ['tailor', '맞춤 정장이 필요한지 미리 여쭙고, 맞추신다면 일찍 예약하기', '3월'],
       ['check', '아버님이 입으실 기존 정장 확인하기', '4월쯤'],
     ],
   },
@@ -225,7 +211,7 @@ export const tasks: PrepTask[] = [
       { key: 'place', label: '시식 장소' },
     ],
     steps: [
-      ['reserve', '{venue} 시식 미리 예약하기'], ['visit', '시식 다녀오기'],
+      ['reserve', '{venue} 시식 미리 예약하기', '시식 전'], ['visit', '시식 다녀오기'],
     ],
   },
   {
@@ -239,8 +225,9 @@ export const tasks: PrepTask[] = [
       { key: 'brideTime', label: '신부 측 예약 시간', type: 'time' },
     ],
     steps: [
-      ['replace', '혼주 1명을 다른 분으로 대체할 수 있는지 확인하기'],
-      ['time', '받으실 분과 시간 정하기'], ['apply', '혼주 헤어·메이크업 신청하기'],
+      ['replace', '혼주 1명을 다른 분으로 대체할 수 있는지 확인하기', '신청 전'],
+      ['time', '혼주 헤어·메이크업을 받을 분과 시간 정하기', '신청 전'],
+      ['apply', '혼주 헤어·메이크업 신청하기'],
     ],
   },
   {
@@ -253,6 +240,20 @@ export const tasks: PrepTask[] = [
     ],
     steps: [
       ['choose', '본식 드레스에 맞춰 예식장 옵션과 외부 주문 중 결정하기', '5월 중순 이후'],
+    ],
+  },
+  {
+    id: 'route', title: '본식 동선', phase: 2,
+    fields: [
+      { key: 'changing', label: '드레스 착용 장소' },
+      { key: 'transport', label: '이동 수단', placeholder: '예식장까지 타고 갈 차' },
+      { key: 'departure', label: '출발 시간', type: 'time' },
+      { key: 'arrival', label: '예식장 도착 시간', type: 'time' },
+    ],
+    steps: [
+      ['arrival', '{venue}에 몇 시까지 도착해야 하는지 확인하기', '지금'],
+      ['change', '본식 드레스를 어디에서 입을지 정하기', '4월 말~5월 중순'],
+      ['finish', '이동 시간을 고려해 헤어·메이크업 종료 시각 정하기', '4월 말~5월 중순'],
     ],
   },
   {

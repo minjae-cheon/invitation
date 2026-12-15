@@ -79,14 +79,21 @@ for (const task of tasks) {
   }
   assert(body.includes('data-add="memo"') && body.includes('data-list="memo"'), 'Missing memo list: ' + task.id)
   assert(body.includes(`data-doc-scope="${task.id}"`), 'Missing document shelf: ' + task.id)
-  assert(body.includes(`data-todos="${task.id}"`), 'Missing link to timeline: ' + task.id)
-  assert.doesNotMatch(body, /data-(?:add|list)="todo"/, 'Manage todos on the separate timeline')
+  assert(body.includes(`data-inline="${task.id}"`), 'Missing inline checklist: ' + task.id)
+  for (const control of ['data-inline-list', 'data-inline-add', 'data-inline-recover', 'data-inline-error']) {
+    assert(body.includes(control), 'Missing inline control: ' + task.id + ' ' + control)
+  }
+  assert(!body.includes('data-todos='), 'Do not require a separate page to check a task')
 }
 // The reader is fetched only after login, when the user opens a PDF.
 const pdfVersion = JSON.parse(readFileSync(new URL('../node_modules/pdfjs-dist/package.json', import.meta.url))).version
 for (const name of ['pdf.min.js', 'pdf.worker.min.js', 'cmaps/Adobe-Korea1-UCS2.bcmap', 'LICENSE']) {
   checkResource('admin/pdf/' + pdfVersion + '/' + name, site)
 }
+assert(admin.includes('data-arrival'), 'Missing direct access to venue arrival time')
+assert.equal(admin.match(/id="todo-editor"/g)?.length, 1, 'Use one task editor for both views')
+assert(admin.indexOf('id="todo-editor"') > admin.indexOf('</section>', admin.indexOf('id="todo-entry"')),
+  'Task editor must remain accessible with the main timeline hidden')
 const taskIds = tasks.map(task => task.id)
 for (const id of ['todo-category', 'todo-task']) {
   const options = admin.split(`id="${id}"`)[1]?.split('</select>')[0] ?? ''
