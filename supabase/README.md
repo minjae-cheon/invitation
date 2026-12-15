@@ -11,7 +11,7 @@
    - `admins`는 등록된 관리자의 수입니다. 0이면 아래 2~3단계로 등록합니다. `rsvp_open`은 현재 참석 응답 접수 여부이고 `snap_start_kst`는 스냅 접수 시작 시각입니다.
 2. **Authentication → Users → Add user → Create new user**에서 관리자용 이메일과 비밀번호로 계정을 만들고 이메일 확인을 완료합니다. 이미 만든 계정은 그대로 사용합니다. 하객은 회원가입이 필요 없습니다.
 3. 위 사용자 목록에서 관리자의 **User UID**를 복사합니다. **Table Editor → rsvp_admins → Insert row**에서 `user_id`에 붙여넣고 저장합니다. 두 분이 각자 로그인하려면 계정마다 한 줄씩 등록하세요. 명단에서 해당 UID를 빼면 다음 조회부터 권한이 사라집니다.
-4. [GitHub 저장소의 Actions 변수](https://github.com/minjae-cheon/invitation/settings/variables/actions)에 프로젝트 주소 `PUBLIC_SUPABASE_URL`과 공개용 키 `PUBLIC_SUPABASE_PUBLISHABLE_KEY`를 설정합니다. 이미 두 값이 연결되어 있다면 바꾸지 않아도 됩니다. [Wedding invitation 워크플로](https://github.com/minjae-cheon/invitation/actions/workflows/pages.yml)에서 **Run workflow → main**으로 재배포합니다. DB 비밀번호, 관리자 로그인 정보, 비공개 키는 저장소에 넣지 마세요.
+4. 공식 청첩장의 `main` 배포에는 [Astro 설정](../astro.config.mjs)의 공개 연결값이 적용됩니다. 관리자 등록 후에는 바로 로그인할 수 있습니다. 프로젝트를 바꾸려면 [GitHub 저장소의 Actions 변수](https://github.com/minjae-cheon/invitation/settings/variables/actions)에 `PUBLIC_SUPABASE_URL`과 `PUBLIC_SUPABASE_PUBLISHABLE_KEY`를 모두 설정하고 [Wedding invitation 워크플로](https://github.com/minjae-cheon/invitation/actions/workflows/pages.yml)에서 **Run workflow → main**으로 재배포합니다. 두 변수를 모두 지우면 다음 배포부터 기본 연결값이 다시 적용됩니다. DB 비밀번호, 관리자 로그인 정보, 비공개 키는 저장소에 넣지 마세요.
 5. [청첩장](https://minjae-cheon.github.io/invitation/#rsvp)에서 미리보기 문구가 사라진 것을 확인하고, [응답 관리](https://minjae-cheon.github.io/invitation/admin/)에서 로그인합니다. 예시 명단이 보이면 아직 데모 상태입니다. 미리보기의 연습 응답은 실제 DB로 이전되지 않습니다.
 
 ### 기준 명단과 정산

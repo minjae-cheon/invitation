@@ -80,6 +80,6 @@ npm run preview
 ## 실제 접수와 배포
 
 1. [Supabase 설정 안내](supabase/README.md)에 따라 전용 프로젝트에 [SQL](supabase/setup.sql)을 적용합니다. 공개 키와 프로젝트 URL은 [.env.example](.env.example)을 참고해 설정하세요. 실운영 전 별도 브라우저에서 참석 응답, 사진, 대용량 영상과 관리자 내려받기를 확인합니다.
-2. GitHub 저장소 **Settings → Pages**에서 **GitHub Actions**를 소스로 선택합니다. 공개용 설정은 **Settings → Secrets and variables → Actions → Variables**에 등록합니다. 설정을 생략하면 배포해도 데모 상태입니다.
+2. GitHub 저장소 **Settings → Pages**에서 **GitHub Actions**를 소스로 선택합니다. `minjae-cheon/invitation`의 `main` 배포에는 [Astro 설정](astro.config.mjs)의 공개 프로젝트 주소와 Publishable key를 사용합니다. 두 값을 **Settings → Secrets and variables → Actions → Variables**에 등록하면 그 설정이 우선합니다. 별도로 연결값을 제공하지 않은 로컬 빌드, 포크와 PR은 데모로 동작합니다.
 3. [배포 워크플로](.github/workflows/pages.yml)는 `main` 대상 풀 리퀘스트에서 타입 검사, 빌드, 경로·이미지·음악·일정·QR 검사를 수행합니다. `main` 푸시 또는 `main`에서 수동 실행할 때는 같은 검사를 거친 후 Pages가 활성화되어 있으면 `dist/`만 게시합니다. Pages를 나중에 켜거나 환경 변수를 수정했다면 **Actions → Wedding invitation → Run workflow**에서 `main`을 선택해 다시 실행하세요.
 4. 실제 예식 전 휴대폰과 카카오톡에서 공유 카드, 지도 이동, 스냅 전송을 확인합니다. 예식 종료 후 사진 원본 백업과 명단 정리는 [운영 안내](supabase/README.md#백업과-삭제)를 따릅니다.
