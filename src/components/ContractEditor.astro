@@ -1,0 +1,76 @@
+---
+import { X } from '@lucide/astro'
+
+const amounts = [
+  ['adultPrice', '대인 식대'], ['childPrice', '소인 식대'],
+  ['rent', '대관료'], ['extras', '기타 비용'],
+  ['discount', '할인액'], ['prepaid', '계약금·기납부액'],
+  ['extraCopies', '청첩장 여분'],
+]
+---
+<dialog id="contract-dialog" aria-labelledby="contract-title">
+  <form id="contract-form" method="dialog" autocomplete="off">
+    <header>
+      <h2 id="contract-title" tabindex="-1" autofocus>예식장 계약 정보</h2>
+      <button type="button" id="contract-close" aria-label="닫기"><X size={21}/></button>
+    </header>
+    <fieldset>
+      <label>예식장 이름<input id="contract-venue" name="venue"/></label>
+      <label>예식 일시<input id="contract-date" name="date"/></label>
+      <label>보증 인원 (명)
+        <input id="contract-guarantee" name="guarantee" inputmode="numeric" data-label="보증 인원"/>
+      </label>
+      <label>보증 인원에 소인 포함
+        <select name="includeChildren" id="contract-includeChildren">
+          <option value="">미정</option>
+          <option value="false">미포함</option>
+          <option value="true">1명으로 포함</option>
+        </select>
+      </label>
+      {amounts.map(([key, label]) => (
+        <label>{label} ({key === 'extraCopies' ? '부' : '원'})
+          <input id={'contract-' + key} name={key} inputmode="numeric" data-label={label}/>
+        </label>
+      ))}
+      <p>청첩장 여분은 실물 청첩장 주문 수량에 더해요.</p>
+    </fieldset>
+    <footer>
+      <p id="contract-error" role="alert"></p>
+      <button type="button" id="contract-cancel">취소</button>
+      <button type="submit" id="contract-save">계약 정보 저장</button>
+    </footer>
+  </form>
+</dialog>
+<style>
+  dialog { width: min(540px, 94vw); max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain;
+    border-radius: 14px; background: #fffefb; font-size: 14px; scroll-padding: 84px 0 120px; }
+  form { padding-inline: clamp(14px, 4vw, 24px); }
+  header, footer { position: sticky; display: flex; align-items: center; background: #fffefb; }
+  header { top: 0; justify-content: space-between; border-bottom: 1px solid var(--line); padding-block: 9px; }
+  h2 { font: 400 23px/1.45 var(--serif); outline: none; }
+  button { min-height: 44px; min-width: 62px; }
+  button:disabled { opacity: .55; }
+  #contract-close { display: grid; place-items: center; min-width: 44px; margin-right: -10px; }
+  fieldset { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px;
+    padding-block: 20px; min-width: 0; align-items: end; }
+  label { font-size: 13px; }
+  input, select { display: block; width: 100%; min-width: 0; min-height: 44px; font-size: 16px;
+    margin-top: 5px; padding: 8px 10px; border: 1px solid #dcd6ce; border-radius: 7px; background: white; }
+  input[inputmode] { text-align: right; font-variant-numeric: tabular-nums; }
+  input[aria-invalid] { border-color: var(--wine); }
+  fieldset p { color: var(--subtle); font-size: 13px; padding-bottom: 3px; }
+  footer { bottom: 0; flex-wrap: wrap; gap: 8px; justify-content: end; border-top: 1px solid var(--line); padding-block: 14px; }
+  #contract-error:not(:empty) { flex-basis: 100%; color: #934023; }
+  #contract-save { border-radius: 8px; padding: 8px 16px; color: white; background: #5b423c; }
+  #contract-save:enabled:hover { background: #442e29; }
+  @media(max-width:440px) {
+    fieldset { gap: 12px 8px; }
+    label:nth-child(-n+2) { grid-column: 1/-1; }
+    input, select { padding-inline: 6px; }
+    fieldset p { font-size: 12px; }
+  }
+  @media(max-height:480px) {
+    header, footer { position: static; }
+    dialog { scroll-padding: 10px 0; }
+  }
+</style>

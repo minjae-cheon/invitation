@@ -48,13 +48,15 @@ assert.match(admin, /<section\b[^>]*id="gallery-panel"[^>]*hidden/)
 assert(admin.includes('href="/invitation/snap/"') && admin.includes('href="/invitation/snap-qr.svg"'))
 for (const id of ['responses', 'headcount', 'meals', 'suspected', 'exclude', 'distinct', 'undo',
   ...panels, 'prep-config', 'prep-progress', 'plan-file', 'plan-url', 'plan-apply', 'plan-list', 'plan-checks',
+  'plan-add', 'plan-sheet', 'plan-results', 'plan-contract', 'plan-approve', 'guest-dialog', 'guest-form', 'guest-save',
+  'guest-delete', 'guest-confirm', 'guest-continue', 'contract-dialog', 'contract-save', 'cost-edit',
   'gallery-setup', 'gallery-copy', 'gallery-grid', 'gallery-search', 'gallery-viewer', 'gallery-download']) {
   assert(admin.includes(`id="${id}"`), 'Missing admin control: ' + id)
 }
 assert.doesNotMatch(admin, /docs\.google\.com\/spreadsheets\/d\/[-_A-Za-z0-9]+/, 'Do not publish a source sheet link')
 for (const page of [home, snap]) {
   assert(!page.includes('href="/invitation/admin/'), 'Keep admin separate from the invitation and guest uploads')
-  assert.doesNotMatch(page, /id="(?:plan-panel|plan-file|cost-panel|plan-dialog|prep-panel|reply-panel|gallery-panel|gallery-download)"/, 'Do not render admin tools on guest pages')
+  assert.doesNotMatch(page, /id="(?:plan-panel|plan-file|cost-panel|plan-dialog|guest-dialog|contract-dialog|prep-panel|reply-panel|gallery-panel|gallery-download)"/, 'Do not render admin tools on guest pages')
 }
 assert.equal(admin.match(/<details\b[^>]*data-task=/g)?.length, 18, 'Missing preparation tasks')
 assert.equal(admin.match(/<button\b[^>]*data-jump=/g)?.length, 2, 'Missing preparation deadlines')

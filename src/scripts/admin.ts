@@ -6,8 +6,11 @@ import {
 import { renderBoard } from './plan-board'
 import { setupGallery } from './admin-gallery'
 import { setupPreparation, loadPreparation, clearPreparation, setContractCount, setPrepBusy } from './preparation'
-import { setupSource, closeSource, sourceError } from './plan-source'
-import { normalizeName as normal } from '../lib/wedding-plan'
+import { captureTransfer, setupSource, closeSource, sourceError } from './plan-source'
+import { setupGuestEditor } from './guest-editor'
+import { setupContractEditor } from './contract-editor'
+import { emptyPlan, changeGuest } from '../lib/plan-edit'
+import { normalizeName as normal, type PlanRow, type WeddingPlan } from '../lib/wedding-plan'
 
 let snapshot: PlanSnapshot | null = null
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -58,10 +61,16 @@ function openRequestedPanel() {
 for (const button of panels) button.onclick = () => {
   if (button.dataset.panel !== dashboard.dataset.view) switchPanel(button.dataset.panel!, true)
 }
-window.addEventListener('hashchange', () => { if (!dashboard.hidden) openRequestedPanel() })
+window.addEventListener('hashchange', () => {
+  const transfer = captureTransfer()
+  if (dashboard.hidden || document.querySelector('dialog[open]')) return
+  openRequestedPanel()
+  if (transfer && !busy) previewTransfer()
+})
 
 function notify(message: string, success = false) {
   window.clearTimeout(timeout)
+  get('notice').toggleAttribute('data-success', success)
   get('notice').textContent = message
   if (success) timeout = window.setTimeout(() => { get('notice').textContent = '' }, 3200)
 }
@@ -78,8 +87,10 @@ function lock() {
   rows = []
   snapshot = null
   closeSource()
+  guestEditor.clear()
+  contractEditor.clear()
   clearPreparation()
-  renderBoard(null, [], openReview, true)
+  renderBoard(null, [], openReview, openGuest, true)
   switchPanel('prep-panel')
   dialog.close()
   clearDetail()
@@ -195,15 +206,60 @@ async function refresh({ loadPlan = false, reset = false } = {}) {
   get('admin-tools').hidden = false
   get('demo').hidden = !demo
   get('logout').hidden = demo
-  renderBoard(snapshot, rows, openReview, reset)
-  if (firstLoad) openRequestedPanel()
+  renderBoard(snapshot, rows, openReview, openGuest, reset)
+  if (firstLoad) {
+    openRequestedPanel()
+    if (!get('plan-panel').hidden) previewTransfer()
+  }
   if (warning) notify(warning)
   return !warning
 }
 
-setupSource(() => snapshot, plan => run(async () => {
+// Reuse the existing admin-only snapshot and its revision for all edits.
+// Keep a failed edit in the form. The database rejects stale revisions.
+async function saveEdit(plan: WeddingPlan, message: string, added = false) {
+  if (busy || !snapshot) return false
+  let saved = false
+  let failure: unknown
+  await run(async () => {
+    if (!snapshot) return
+    const base = snapshot
+    try {
+      const result = await saveSnapshot(base.revision, plan)
+      if (snapshot !== base || dashboard.hidden) return
+      snapshot = result
+      setContractCount(result.plan?.contract.guarantee ?? null)
+      renderBoard(snapshot, rows, openReview, openGuest, false, added)
+      notify(demo ? '이 화면에서만 변경했어요.' : message, true)
+      saved = true
+    } catch (error) {
+      if (error instanceof AdminLoginError) throw error
+      failure = error
+    }
+  })
+  if (failure) throw failure
+  return saved
+}
+const guestEditor = setupGuestEditor((selected, next) => {
+  const plan = changeGuest(snapshot?.plan ?? emptyPlan(), selected, next)
+  return saveEdit(plan, !next ? '명단에서 삭제했어요.' : selected ? '변경 내용을 저장했어요.' : '하객을 추가했어요.', !selected)
+})
+const contractEditor = setupContractEditor(contract =>
+  saveEdit({ ...(snapshot?.plan ?? emptyPlan()), contract }, '계약 정보를 저장했어요.'))
+function openGuest(row: PlanRow | null) {
+  if (busy || !snapshot) return
+  const side = get<HTMLSelectElement>('plan-side').value === 'bride' ? 'bride' : 'groom'
+  guestEditor.open(snapshot.plan?.rows ?? [], row, side, get('plan-sheet').dataset.mode === 'results')
+}
+get('plan-contract').onclick = get('cost-edit').onclick = () => {
+  if (snapshot && !busy) contractEditor.open((snapshot.plan ?? emptyPlan()).contract)
+}
+const startTransfer = setupSource(() => snapshot, plan => run(async () => {
   if (!snapshot) return
-  snapshot = await saveSnapshot(snapshot.revision, plan)
+  const base = snapshot
+  const result = await saveSnapshot(base.revision, plan)
+  if (snapshot !== base || dashboard.hidden) return
+  snapshot = result
   closeSource()
   // Keep live RSVP filters. When previewing a real file hide fictional replies.
   if (demo) {
@@ -211,10 +267,15 @@ setupSource(() => snapshot, plan => run(async () => {
     await refresh({ reset: true })
   } else {
     setContractCount(snapshot.plan?.contract.guarantee ?? null)
-    renderBoard(snapshot, rows, openReview, true)
+    renderBoard(snapshot, rows, openReview, openGuest, true)
   }
   notify(!plan ? '저장한 기준 명단을 삭제했어요.' : demo ? '명단을 이 화면에 적용했어요.' : '새 기준 명단을 저장했어요.', true)
 }))
+
+function previewTransfer() {
+  const skipped = startTransfer()
+  if (skipped) notify(skipped, true)
+}
 
 function openReview(row: AdminRow) {
   if (busy) return
@@ -281,7 +342,7 @@ get('refresh').onclick = () => {
   })
 }
 get('reset').onclick = () => run(async () => {
-  if (snapshot?.revision && !window.confirm('불러온 명단을 닫고 예시로 돌아갈까요?')) return
+  if (snapshot?.revision && !window.confirm('현재 명단을 닫고 예시로 돌아갈까요?')) return
   resetSamples()
   snapshot = null
   search.value = side.value = status.value = ''

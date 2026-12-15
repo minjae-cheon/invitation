@@ -13,6 +13,18 @@ const feedback = el('plan-error')
 let preview: WeddingPlan | null | undefined
 let request: AbortController | undefined
 let saving = false
+const approve = el<HTMLInputElement>('plan-approve')
+// The shared sheet ID stays out of the public bundle, server requests to Pages and saved bookmarks.
+let transfer: string | undefined
+export function captureTransfer() {
+  const id = location.hash.match(/^#plan[?]sheet=([A-Za-z0-9_-]{15,120})$/)?.[1]
+  if (!id) return false
+  history.replaceState(null, '', '#plan')
+  if (document.querySelector('dialog[open]')) return false
+  transfer = id
+  return true
+}
+captureTransfer()
 
 // Send only the spreadsheet ID to Google. Never persist the URL, request
 // credentials, load a script from the sheet, or use a third-party proxy.
@@ -38,12 +50,15 @@ function clear() {
   preview = undefined
   link.value = file.value = ''
   apply.disabled = true
+  approve.checked = false
+  el('plan-replace').hidden = true
   el('plan-input').hidden = false
   el('plan-preview').hidden = true
   for (const id of ['plan-error', 'plan-preview-count', 'plan-preview-diff', 'plan-disclosure']) el(id).textContent = ''
 }
 
 export function closeSource() {
+  transfer = undefined
   modal.close()
   clear()
 }
@@ -58,14 +73,14 @@ export function setupSource(current: () => PlanSnapshot | null, commit: (plan: W
   function open(remove: boolean) {
     if (!current()) return
     clear()
-    el('plan-title').textContent = remove ? '저장한 기준 명단 삭제' : '기준 명단 불러오기'
+    el('plan-title').textContent = remove ? '저장한 기준 명단 삭제' : '기존 시트 이관'
     apply.textContent = remove ? '명단 삭제' : demo ? '이 화면에 적용' : '기준 명단 저장'
     if (remove) {
       preview = null
       el('plan-input').hidden = true
       el('plan-preview').hidden = false
       el('plan-preview-count').textContent = '두 관리자에게 보이는 명단과 정산 내역을 지울까요?'
-      el('plan-disclosure').textContent = '저장한 사본만 삭제돼요. 구글 시트 원본과 하객 응답은 그대로 남아요.'
+      el('plan-disclosure').textContent = '기준 명단에서 직접 편집한 내용과 계약 정보도 삭제돼요. 구글 시트 원본과 하객 응답은 그대로 남아요.'
       apply.disabled = false
     }
     modal.showModal()
@@ -94,7 +109,9 @@ export function setupSource(current: () => PlanSnapshot | null, commit: (plan: W
         : '하객명, 초대·참석 정보, 축의금과 계약 금액이 관리자 전용 DB에 저장돼요. 원본 파일과 링크, 비고, 담당자 연락처는 저장하지 않아요.'
       feedback.textContent = ''
       preview = plan
-      apply.disabled = false
+      el('plan-replace').hidden = demo || !before
+      apply.disabled = !el('plan-replace').hidden
+      if (apply.disabled) apply.textContent = '명단과 계약 정보 교체'
       el('plan-input').hidden = true
       el('plan-preview').hidden = false
       cancel.focus()
@@ -112,13 +129,23 @@ export function setupSource(current: () => PlanSnapshot | null, commit: (plan: W
   cancel.onclick = close.onclick = closeSource
   modal.oncancel = event => { if (saving) event.preventDefault() }
   modal.onclose = () => { if (!modal.open) clear() }
+  approve.onchange = () => { apply.disabled = !approve.checked }
   apply.onclick = async () => {
-    if (preview === undefined || saving) return
+    if (preview === undefined || saving || (!el('plan-replace').hidden && !approve.checked)) return
     saving = close.disabled = cancel.disabled = apply.disabled = true
     feedback.textContent = ''
     try { await commit(preview) } finally {
       saving = close.disabled = cancel.disabled = false
-      apply.disabled = preview === undefined
+      apply.disabled = preview === undefined || (!el('plan-replace').hidden && !approve.checked)
     }
+  }
+  // Only show a preview for an empty plan. Saving always needs a separate action.
+  return () => {
+    const id = transfer
+    transfer = undefined
+    if (!id || demo || !current()) return
+    if (current()?.plan) return '이미 저장된 명단과 계약 정보가 있어 그대로 열었어요.'
+    open(false)
+    void load('https://docs.google.com/spreadsheets/d/' + id + '/edit')
   }
 }

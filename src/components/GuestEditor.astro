@@ -1,0 +1,110 @@
+---
+import { ChevronDown, X, Trash } from '@lucide/astro'
+---
+<dialog id="guest-dialog" aria-labelledby="guest-title">
+  <form id="guest-form" method="dialog" autocomplete="off">
+    <header>
+      <h2 id="guest-title" tabindex="-1" autofocus>하객 추가</h2>
+      <button type="button" id="guest-close" aria-label="닫기"><X size={21}/></button>
+    </header>
+    <fieldset>
+      <div class="fields">
+        <label>구분
+          <select name="side"><option value="groom">신랑 측</option><option value="bride">신부 측</option></select>
+        </label>
+        <label>분류
+          <input name="category" list="guest-categories" placeholder="선택 또는 직접 입력"/>
+          <datalist id="guest-categories"></datalist>
+        </label>
+        <label class="wide">성함 · 그룹명 <span>필수</span>
+          <input name="name" required placeholder="이름 또는 한 일행의 대표 이름"/>
+        </label>
+        <p id="guest-duplicate" class="wide" hidden>같은 측에 같은 이름이 있어요. 저장하면 두 그룹을 따로 관리해요.</p>
+        <label>대인 (명)<input name="adults" inputmode="numeric" placeholder="미정"/></label>
+        <label>소인 (명)<input name="children" inputmode="numeric" placeholder="미정"/></label>
+        <label>참석 확률 (%)
+          <input name="probability" inputmode="decimal" list="guest-rates" placeholder="미정"/>
+          <datalist id="guest-rates">{[100,80,50,30,0].map(rate => <option value={rate}/>)}</datalist>
+        </label>
+        <label>청첩장
+          <select name="invitation">
+            <option value="">미정</option><option>실물</option><option>모바일</option>
+          </select>
+        </label>
+        <label class="wide copies" hidden>실물 청첩장 (부)
+          <input name="copies" inputmode="numeric" placeholder="비워 두면 1부"/>
+        </label>
+      </div>
+      <details id="guest-settlement">
+        <summary>실제 참석 · 축의금<ChevronDown size={17}/></summary>
+        <div class="fields">
+          <label>실제 참석
+            <select name="actual"><option value="">확인 전</option><option>참석</option><option>불참</option></select>
+          </label>
+          <label>축의금 (원)<input name="gift" inputmode="numeric" placeholder="미기록"/></label>
+          <label>식사 대인 (명)<input name="actualAdults" inputmode="numeric" placeholder="미기록"/></label>
+          <label>식사 소인 (명)<input name="actualChildren" inputmode="numeric" placeholder="미기록"/></label>
+          <p class="wide">식사하지 않은 경우 0을 입력하세요. 빈칸은 미기록으로 남아요.</p>
+        </div>
+      </details>
+    </fieldset>
+    <footer>
+      <p id="guest-error" role="alert"></p>
+      <div id="guest-actions">
+        <button type="button" id="guest-delete"><Trash size={15}/>삭제</button>
+        <button type="button" id="guest-cancel">취소</button>
+        <button type="submit" id="guest-save" class="primary-action">저장</button>
+        <button type="submit" id="guest-continue">저장 후 추가</button>
+      </div>
+      <div id="guest-confirmation" hidden>
+        <p id="guest-question"></p>
+        <button type="button" id="guest-keep">취소</button>
+        <button type="button" id="guest-confirm" class="primary-action">명단에서 삭제</button>
+      </div>
+    </footer>
+  </form>
+</dialog>
+<style>
+  [hidden] { display: none !important; }
+  dialog { width: min(500px,95vw); background: #fffefb; max-height: 92dvh; overflow: auto; overscroll-behavior: contain; border-radius: 14px; font-size: 14px; scroll-padding: 75px 0 120px; }
+  form { padding-inline: clamp(14px, 4vw, 24px); }
+  header, footer { position: sticky; background: #fffefb; z-index: 1; }
+  header, footer div, summary, button { display: flex; align-items: center; justify-content: space-between; }
+  header { top: 0; border-bottom: 1px solid var(--line); padding-block: 9px; }
+  h2 { font: 400 23px/1.45 var(--serif); outline: none; }
+  button { min-height: 44px; justify-content: center; padding-inline: 12px; border-radius: 8px; color: var(--subtle); gap: 5px; }
+  button:disabled { opacity: .6; }
+  #guest-close { margin-right: -10px; }
+  .fields { display: grid; gap: 13px 12px; grid-template-columns: repeat(2,minmax(0,1fr)); padding-block: 16px; }
+  label { font-size: 13px; }
+  label span { font-size: 12px; margin-left: 4px; color: var(--wine); }
+  input, select { display: block; min-height: 44px; width: 100%; font-size: 16px; margin-top: 5px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: white; }
+  input::placeholder { color: #8b837b; font-size: 14px; }
+  .wide { grid-column: 1 / -1; }
+  details { padding: 0 14px; margin: 0 0 15px; background: #f5f1eb; border-radius: 9px; }
+  summary { padding: 12px 0; list-style: none; color: var(--wine); }
+  summary::-webkit-details-marker { display: none; }
+  details[open] :global(svg) { transform: rotate(180deg); }
+  details .fields { padding-top: 0; }
+  p { font-size: 13px; color: var(--subtle); }
+  footer { border-top: 1px solid var(--line); padding: 12px 0 16px; bottom: 0; }
+  footer div { justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+  #guest-save { order: 1; }
+  #guest-continue { color: var(--wine); border: 1px solid var(--line); }
+  #guest-delete { margin: 0 auto 0 -8px; color: var(--wine); }
+  #guest-duplicate, #guest-error:not(:empty) { color: #934023; }
+  #guest-error:not(:empty) { margin-bottom: 10px; }
+  #guest-question { width: 100%; }
+  .primary-action { background: #5b423c; padding-inline: 20px; color: white; }
+  #guest-confirm { background: #943e30; }
+  @media(max-width:360px) {
+    .fields { gap: 10px 8px; }
+    input, select { padding-inline: 6px; }
+    input::placeholder { font-size: 12px; }
+    button { padding-inline: 8px; }
+  }
+  @media(max-height:480px) {
+    header, footer { position: static; }
+    dialog { scroll-padding: 10px 0; }
+  }
+</style>

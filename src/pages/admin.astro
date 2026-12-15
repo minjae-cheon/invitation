@@ -1,6 +1,8 @@
 ---
 import { ChevronRight, LogOut, MessageSquareText, RefreshCw, RotateCcw, Search, X, ListChecks, UsersRound, Wallet, Images } from '@lucide/astro'
 import AdminGallery from '../components/AdminGallery.astro'
+import ContractEditor from '../components/ContractEditor.astro'
+import GuestEditor from '../components/GuestEditor.astro'
 import PlanCosts from '../components/PlanCosts.astro'
 import Preparation from '../components/Preparation.astro'
 import PlanBoard from '../components/PlanBoard.astro'
@@ -102,6 +104,8 @@ const totals = [
       <PlanCosts />
       <AdminGallery />
     </section>
+    <GuestEditor />
+    <ContractEditor />
 
     <template id="entry">
       <li>
@@ -216,6 +220,11 @@ const totals = [
   #login button { margin-top: 26px; width: 100%; }
   #notice:not(:empty), #detail-error:not(:empty) { padding: 12px; border-radius: 7px; text-align: center; color: var(--wine); background: #f5ece5; margin-bottom: 15px; }
   #notice:not(:empty) { position: sticky; top: 70px; z-index: 3; }
+  #notice[data-success]:not(:empty) {
+    position: fixed; top: auto; bottom: max(16px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+    width: max-content; max-width: 92vw; margin: 0; padding: 10px 16px; font-size: 14px; border-radius: 10px;
+    background: #40352ff5; color: white; pointer-events: none;
+  }
   aside { color: #765044; background: #f5ede5; padding: 4px 18px; border-radius: 8px; font-size: 14px; margin-bottom: 16px; }
   aside strong { font-weight: 600; margin-right: 12px; }
   .totals { display: grid; grid-template-columns: repeat(4,1fr); padding: 23px 0; border: 1px solid var(--line); background: white; border-radius: 12px; }

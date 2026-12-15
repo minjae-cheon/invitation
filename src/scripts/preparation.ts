@@ -24,8 +24,8 @@ let serial = 0
 
 function updateWarning(data: Preparation) {
   warning.hidden = data.guarantee === null || sheetCount === null || data.guarantee === sheetCount
-  warning.textContent = warning.hidden ? '' : '준비 목록은 성인 ' + data.guarantee + '명, 계약 시트는 보증 ' + sheetCount +
-    '명이에요. 여율리에 최종 인원을 확인해 주세요. 정산에는 시트 값을 사용해요.'
+  warning.textContent = warning.hidden ? '' : '준비 목록은 성인 ' + data.guarantee + '명, 계약 정보는 보증 ' + sheetCount +
+    '명이에요. 여율리에 최종 인원을 확인해 주세요. 정산에는 계약 정보를 사용해요.'
 }
 
 export function setContractCount(count: number | null) {

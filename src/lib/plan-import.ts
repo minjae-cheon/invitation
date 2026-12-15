@@ -1,3 +1,4 @@
+import { whole } from './plan-fields.ts'
 import { readSheet, SheetNotFoundError, type SheetData } from 'read-excel-file/browser'
 import type { PlanContract, PlanRow, PlanSide, WeddingPlan } from './wedding-plan'
 
@@ -9,17 +10,6 @@ const headers = ['분류', '하객명·그룹명', '청첩장 종류', '실물 �
 
 function text(value: unknown) {
   return String(value ?? '').trim()
-}
-
-// Empty cells are deliberately not converted to 0 (especially gifts and attendance).
-function whole(cell: unknown, address: string) {
-  const value = text(cell)
-  if (!value) return null
-  const n = Number(value.replaceAll(',', ''))
-  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(value) || !Number.isSafeInteger(n)) {
-    throw new Error(`${address}에 0 이상의 정수를 입력해 주세요.`)
-  }
-  return n
 }
 
 function probability(cell: unknown, address: string) {
