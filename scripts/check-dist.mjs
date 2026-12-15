@@ -102,7 +102,10 @@ for (const id of ['todo-category', 'todo-task']) {
 assert.match(admin, /<input\b[^>]*id="todo-date"[^>]*type="date"/)
 assert.match(admin, /<input\b[^>]*id="todo-time"[^>]*type="time"/)
 assert.match(admin, /<template\b[^>]*id="todo-entry".*?data-step\b.*?data-link\b.*?data-edit\b.*?data-delete\b/s)
-assert.deepEqual([...admin.matchAll(/<button\b[^>]*\sdata-show="([^"]+)"/g)].map(m => m[1]), ['open', 'done', 'all'])
+assert.deepEqual([...admin.matchAll(/<button\b[^>]*\sdata-show="([^"]+)"/g)].map(m => m[1]), ['open', 'done', 'recorded', 'all'])
+for (const control of ['toggle', 'input', 'save', 'done', 'cancel', 'error', 'value']) {
+  assert(admin.includes('data-result-' + control), 'Missing task result control: ' + control)
+}
 
 // Each preparation item and each of the five other admin panels has its own document shelf.
 const scopes = [...taskIds, ...panels.slice(1).map(id => id.replace(/-panel$/, ''))]
@@ -111,6 +114,11 @@ assert.equal(new Set(shelves.map(m => m[1])).size, 24, 'Expected 24 distinct doc
 assert.deepEqual(shelves.map(m => m[1]).sort(), scopes.sort())
 assert.match(admin, /<template\b[^>]*id="doc-entry".*?data-doc-open\b.*?data-doc-download\b.*?data-doc-delete\b/s)
 for (const [, scope, shelf] of shelves) {
+  const toggle = shelf.match(/<button\b[^>]*data-doc-toggle\b.*?<\/button>/s)?.[0] ?? ''
+  assert(toggle.includes('aria-expanded="false"') && toggle.includes(`aria-controls="documents-${scope}"`) &&
+    toggle.includes('data-doc-count'), 'Missing collapsed file count or toggle: ' + scope)
+  assert.match(shelf, new RegExp('<div\\b[^>]*id="documents-' + scope + '"[^>]*data-doc-body\\b[^>]*\\bhidden\\b'),
+    'File list should start collapsed: ' + scope)
   assert.match(shelf, /<input\b[^>]*data-doc-input\b[^>]*type="file"[^>]*multiple/, 'Missing file picker: ' + scope)
   assert(shelf.includes('data-doc-add') && shelf.includes('data-doc-list'), 'Missing document controls: ' + scope)
 }

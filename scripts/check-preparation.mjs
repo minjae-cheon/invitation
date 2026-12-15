@@ -3,7 +3,7 @@ import { phases, tasks } from '../src/data/preparation.ts'
 import { wedding } from '../src/data/wedding.ts'
 import {
   checkTodo, describe, dueText, fieldValue, initialPrep, progress, removeMemo, removeTodo,
-  restoreTodos, saveMemo, saveTodo, setField, setTodoSchedule, stepKey, timeline, todoMonth, toggle,
+  restoreTodos, saveMemo, saveTodo, setField, setTodoResult, setTodoSchedule, stepKey, timeline, todoMonth, toggle,
 } from '../src/lib/preparation.ts'
 
 assert.equal(tasks.length, 19)
@@ -104,6 +104,10 @@ assert.throws(() => saveMemo(draft, studio, '가'.repeat(501)))
 
 // Default steps can be renamed, removed and restored. Custom steps use their own IDs.
 const original = item(studio).todos[0].id
+setTodoResult(draft, studio, original, '  일정 확인\n보정본은 별도 문의  ')
+assert.equal(item(studio).todos[0].result, '일정 확인\n보정본은 별도 문의')
+assert.throws(() => setTodoResult(draft, guests, original, '잘못된 항목'))
+assert.throws(() => setTodoResult(draft, studio, original, '가'.repeat(501)))
 assert.equal(saveTodo(draft, studio, '촬영일 조정', original), original)
 assert.equal(item(studio).todos[0].text, '촬영일 조정')
 assert(item(studio).todos[0].edited && item(studio).todos[0].checked)
@@ -113,12 +117,16 @@ assert.equal(item(studio).done, false)
 assert.equal(item(studio).count, 0)
 assert(item(studio).canRestore)
 assert.throws(() => checkTodo(draft, studio, original, true))
+assert.throws(() => setTodoResult(draft, studio, original, '숨긴 할 일'))
 const todo = saveTodo(draft, studio, '휴가 신청')
 assert.equal(item(studio).next[1], '휴가 신청')
 checkTodo(draft, studio, todo, true)
 assert(item(studio).done)
 assert.equal(progress(draft).completed, 1)
 const same = saveTodo(draft, studio, '휴가 신청')
+setTodoResult(draft, studio, todo, '첫 번째 신청')
+setTodoResult(draft, studio, same, '두 번째 신청')
+assert.deepEqual(item(studio).todos.map(t => t.result), ['첫 번째 신청', '두 번째 신청'])
 assert.equal(progress(draft).completed, 0)
 assert.equal(saveTodo(draft, studio, '휴가 확인', todo), todo)
 assert.deepEqual(item(studio).todos.map(t => t.checked), [true, false])
@@ -126,11 +134,21 @@ assert.throws(() => removeTodo(draft, guests, todo))
 assert.throws(() => saveTodo(draft, studio, ''))
 assert.throws(() => saveTodo(draft, studio, '가'.repeat(201)))
 removeTodo(draft, studio, todo)
+assert(!Object.hasOwn(draft.details.studio.results, todo))
 assert(!draft.checked.includes(todo))
 restoreTodos(draft, studio)
 assert.equal(item(studio).canRestore, false)
 assert(item(studio).todos[0].checked)
 assert.equal(item(studio).todos[0].text, '촬영일 조정')
+assert.equal(item(studio).todos[0].result, '일정 확인\n보정본은 별도 문의')
+setTodoSchedule(draft, studio, same, '2027-03-05', '')
+setTodoResult(draft, studio, same, '승인됨')
+checkTodo(draft, studio, same, true)
+checkTodo(draft, studio, same, false)
+assert.equal(timeline(draft).find(e => e.todo.id === same).todo.result, '승인됨')
+setTodoResult(draft, studio, same, '  ')
+assert.equal(item(studio).todos.at(-1).result, undefined)
+assert.equal(item(studio).todos.at(-1).date, '2027-03-05')
 assert.equal(item(studio).todos.at(-1).id, same)
 assert.equal(item(studio).todos.length, studio.steps.length + 1)
 assert.deepEqual(progress(JSON.parse(JSON.stringify(draft))), progress(draft))

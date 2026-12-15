@@ -5,6 +5,7 @@ export type PrepMemo = { id: string; text: string }
 type Schedule = { date: string; time?: string }
 export type PrepTodo = PrepMemo & Partial<Schedule> & {
   when?: string
+  result?: string
   // A related deadline used for sorting only. This is never saved as an appointment.
   before?: string
   builtin: boolean
@@ -15,6 +16,7 @@ type TaskDetails = {
   fields?: Record<string, string>
   todos?: PrepMemo[]
   edits?: Record<string, string>
+  results?: Record<string, string>
   // Absence keeps the suggested timing. A null override explicitly clears it.
   schedules?: Record<string, Schedule | null>
   removed?: string[]
@@ -117,6 +119,10 @@ function taskTodos(data: Preparation, task: PrepTask): PrepTodo[] {
   for (const todo of extra?.todos ?? []) {
     todos.push({ ...todo, ...extra?.schedules?.[todo.id], builtin: false, edited: false, checked: data.checked.includes(todo.id) })
   }
+  for (const todo of todos) {
+    const result = extra?.results?.[todo.id]
+    if (result) todo.result = result
+  }
   return todos
 }
 
@@ -153,6 +159,20 @@ export function checkTodo(data: Preparation, task: PrepTask, id: string, checked
   data.checked = toggle(data.checked, id, checked)
 }
 
+// Results stay tied to the task, independent of renaming, scheduling or reopening it.
+export const resultLimit = 500
+export function setTodoResult(data: Preparation, task: PrepTask, id: string, value: string) {
+  findTodo(data, task, id)
+  const text = value.trim()
+  if (text.length > resultLimit) throw new Error('결과는 ' + resultLimit + '자 이내로 적어 주세요.')
+  if (text) {
+    const results = details(data, task).results ??= {}
+    results[id] = text
+  } else {
+    delete data.details?.[task.id]?.results?.[id]
+  }
+}
+
 export function setTodoSchedule(data: Preparation, task: PrepTask, id: string, date: string, time: string) {
   const custom = findTodo(data, task, id)
   if (date && !isDate(date)) throw new Error('할 일의 날짜를 확인해 주세요.')
@@ -170,11 +190,12 @@ export function removeTodo(data: Preparation, task: PrepTask, id: string) {
   const custom = findTodo(data, task, id)
   const extra = details(data, task)
   if (!custom) {
-    // Keep edits, schedule and previous check so restoring a default is lossless.
+    // Keep edits, schedule, result and check so restoring a default is lossless.
     extra.removed = toggle(extra.removed ?? [], id, true)
   } else {
     extra.todos = extra.todos?.filter(entry => entry.id !== id)
     delete extra.schedules?.[id]
+    delete extra.results?.[id]
     data.checked = toggle(data.checked, id, false)
   }
 }

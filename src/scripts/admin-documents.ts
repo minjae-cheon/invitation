@@ -19,13 +19,12 @@ const message = (error: unknown) => error instanceof DocumentError ? error.messa
 function shelf(root: HTMLElement) {
   const get = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector<T>('[data-doc-' + key + ']')!
   const body = get('body')
-  const toggle = root.querySelector<HTMLButtonElement>('[data-doc-toggle]')
+  const toggle = get<HTMLButtonElement>('toggle')
   function expand(open: boolean) {
-    if (!toggle) return
     toggle.setAttribute('aria-expanded', String(open))
     body.hidden = !open
   }
-  if (toggle) toggle.onclick = () => expand(body.hidden)
+  toggle.onclick = () => expand(body.hidden)
   return {
     scope: root.dataset.docScope!, expand, list: get('list'), status: get('status'), count: get('count'),
     input: get<HTMLInputElement>('input'), add: get<HTMLButtonElement>('add'), help: get('hint'),
@@ -215,7 +214,10 @@ export function setupDocuments(onAuthFailure: () => void) {
       }, 30000)
       s.status.textContent = ''
     } catch (error) {
-      if (!signal.aborted && !handled(error)) s.status.textContent = message(error)
+      if (!signal.aborted && !handled(error)) {
+        s.expand(true)
+        s.status.textContent = message(error)
+      }
     } finally {
       button.disabled = false
     }
@@ -259,7 +261,7 @@ export function setupDocuments(onAuthFailure: () => void) {
 
   function render(s: Shelf) {
     const items = documents.filter(item => item.file_path.startsWith(s.scope + '/'))
-    s.count.textContent = items.length ? String(items.length) : ''
+    s.count.textContent = items.length + '개'
     s.list.replaceChildren(...items.map(item => {
       const row = template.content.firstElementChild!.cloneNode(true) as HTMLElement
       const name = documentName(item)
@@ -300,6 +302,7 @@ export function setupDocuments(onAuthFailure: () => void) {
       }
       render(s)
       const done = files.length - failed.length
+      if (failed.length) s.expand(true)
       s.status.textContent = [done && done + '개 파일을 첨부했어요.', ...failed].filter(Boolean).join('\n')
     } finally {
       if (!signal.aborted) finishWrite()

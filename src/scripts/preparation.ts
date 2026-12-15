@@ -156,7 +156,7 @@ function paint(data: Preparation, reload = false) {
   updateWarning(data)
   nextDates(data, today, agenda)
   filterList(!reload)
-  board.paint(saved ? data : null, agenda)
+  board.paint(saved ? data : null, agenda, reload)
 }
 
 function syncStatus(message?: string) {

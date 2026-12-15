@@ -1,8 +1,9 @@
 ---
-import { Plus, Pencil, Trash, ArrowUpRight, RotateCcw, CalendarDays, ChevronDown } from '@lucide/astro'
+import { Plus, Pencil, Trash, ArrowUpRight, RotateCcw, CalendarDays, ChevronDown, NotebookPen, Check, X } from '@lucide/astro'
 import { tasks } from '../data/preparation'
+import { resultLimit } from '../lib/preparation'
 import DocumentShelf from './DocumentShelf.astro'
-const filters = [['open','남은 일'], ['done','완료'], ['all','전체']]
+const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 있음'], ['all','전체']]
 ---
 <section id="todo-panel" aria-label="할 일" hidden>
   <header>
@@ -29,6 +30,11 @@ const filters = [['open','남은 일'], ['done','완료'], ['all','전체']]
   <p id="todo-failure" role="alert"></p>
   <div id="todo-list"></div>
   <p id="todo-empty" hidden></p>
+  <div id="todo-recent" hidden>
+    <span role="status"><Check size={16}/>완료했어요</span>
+    <button id="todo-record" type="button">결과 기록</button>
+    <button id="todo-dismiss" type="button" aria-label="완료 안내 닫기"><X size={16}/></button>
+  </div>
   <template id="todo-month">
     <section class="month">
       <h3><CalendarDays size={18} stroke-width={1.5}/><span></span><small></small></h3>
@@ -41,12 +47,31 @@ const filters = [['open','남은 일'], ['done','완료'], ['all','전체']]
         <input type="checkbox" data-step />
         <span data-text></span>
       </label>
-      <button type="button" data-link><span></span><ArrowUpRight size={14}/></button>
-      <button type="button" data-edit aria-haspopup="dialog">
-        <span class="timing"><span data-when></span><small></small></span><Pencil size={15}/>
-      </button>
+      <div class="meta">
+        <button type="button" data-link><span></span><ArrowUpRight size={14}/></button>
+        <button type="button" class="timing" aria-haspopup="dialog"><span data-when></span><small></small></button>
+        <button type="button" data-result-toggle aria-expanded="false"><NotebookPen size={14}/><span>결과 기록</span></button>
+      </div>
+      <button type="button" data-edit aria-haspopup="dialog"><Pencil size={15}/></button>
       <button type="button" data-delete aria-haspopup="dialog"><Trash size={16}/></button>
+      <div class="result" hidden>
+        <p data-result-value></p>
+        <button type="button" data-result-more aria-expanded="false" hidden><span>더 보기</span><ChevronDown size={14}/></button>
+      </div>
     </li>
+  </template>
+  <template id="todo-result">
+    <form data-result-form autocomplete="off">
+      <fieldset>
+        <textarea data-result-input aria-label="할 일 결과" maxlength={resultLimit} rows="2" placeholder="확인한 내용이나 결정한 사항을 적어 주세요."></textarea>
+        <p data-result-error role="alert"></p>
+        <div class="result-actions">
+          <button type="button" data-result-cancel>취소</button>
+          <button type="submit" data-result-save>저장</button>
+          <button type="submit" data-result-done><Check size={15}/>저장하고 완료</button>
+        </div>
+      </fieldset>
+    </form>
   </template>
 </section>
 
@@ -105,19 +130,51 @@ const filters = [['open','남은 일'], ['done','완료'], ['all','전체']]
   h3 small { margin-left: auto; color: var(--subtle); font: 400 12px/1.6 var(--sans); }
   ul { border-top: 1px solid var(--line); }
   [data-todo] {
-    display: grid; grid-template-columns: minmax(0,1fr) 158px 165px 44px; align-items: center; gap: 0 6px;
-    border-bottom: 1px solid var(--line); padding-block: 6px;
+    display: grid; grid-template-columns: minmax(0,1fr) 130px 112px 104px 42px 42px;
+    align-items: center; border-bottom: 1px solid var(--line); padding-block: 6px;
   }
-  [data-todo] label { min-width: 0; gap: 13px; padding: 12px 10px 12px 4px; cursor: pointer; }
+  [data-todo] label { min-width: 0; gap: 10px; padding: 10px 12px 10px 0; cursor: pointer; }
   [data-text], #todo-quote { overflow-wrap: anywhere; }
   [data-step] { width: 19px; height: 19px; flex: none; accent-color: var(--wine); cursor: pointer; }
   [data-step]:checked + span { text-decoration: line-through; color: var(--subtle); }
   [data-todo] button { color: var(--subtle); font-size: 13px; }
+  .meta { display: contents; }
   [data-link] { justify-content: start; gap: 3px; text-align: left; }
-  [data-edit] { justify-content: space-between; gap: 8px; padding-inline: 4px 12px; }
-  .timing { display: flex; flex-direction: column; text-align: left; font-variant-numeric: tabular-nums; }
+  .timing { min-width: 34px; gap: 0; align-items: flex-start; flex-direction: column; text-align: left; font-variant-numeric: tabular-nums; }
   .timing small { font-size: 12px; }
   .timing[data-urgent] { color: #9a3f29; font-weight: 500; }
+  [data-todo] [data-result-toggle] { color: var(--wine); gap: 5px; font-weight: 500; }
+  .result { grid-column: 1 / -1; margin: 0 0 8px 29px; min-width: 0; }
+  [data-result-value] {
+    color: var(--ink); padding: 2px 12px; border-left: 2px solid #d6b5a7; font-size: 14px;
+    line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  [data-result-value]:not(.expanded) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .result [data-result-more] { min-height: 36px; padding-inline: 12px; gap: 5px; color: var(--wine); }
+  [data-result-more][aria-expanded=true] :global(svg) { transform: rotate(180deg); }
+  [data-result-form] { scroll-margin-block: calc(var(--admin-offset) + 12px) 20px; }
+  [data-result-form] fieldset { gap: 6px; }
+  [data-result-input] {
+    width: 100%; display: block; padding: 10px 12px; max-height: 30dvh; background: white;
+    border: 1px solid var(--line); field-sizing: content; resize: vertical;
+  }
+  [data-result-error]:empty { display: none; }
+  [data-result-error] { font-size: 13px; color: #963f2e; overflow-wrap: anywhere; }
+  .result-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .result-actions button { min-height: 40px; padding-inline: 12px; border-radius: 5px; gap: 4px; }
+  .result-actions [data-result-cancel] { margin-right: auto; padding-inline: 6px; }
+  .result-actions [data-result-save] { background: white; border: 1px solid var(--line); color: var(--wine); }
+  .result-actions [data-result-done], .result-actions:has([data-result-done][hidden]) [data-result-save] {
+    background: var(--cocoa); color: white; border-color: var(--cocoa);
+  }
+  #todo-recent {
+    position: fixed; z-index: 5; left: 50%; transform: translateX(-50%); bottom: max(16px,env(safe-area-inset-bottom));
+    display: flex; align-items: center; background: var(--cocoa); color: white; font-size: 14px;
+    width: max-content; max-width: 95vw; padding: 2px 0 2px 14px; border-radius: 8px; box-shadow: 0 5px 14px #362e2824;
+  }
+  #todo-recent span { display: flex; align-items: center; gap: 6px; }
+  #todo-recent button { color: white; min-width: 42px; }
+  #todo-record { margin-left: 22px; text-decoration: underline; text-underline-offset: 4px; }
   #todo-empty { padding: 48px 10px; text-align: center; font-size: 15px; color: var(--subtle); }
   #todo-editor { width: min(450px,94vw); max-height: 90dvh; overflow: auto; padding: clamp(18px,4vw,26px); }
   #todo-editor h2 { font: 400 23px/1.4 var(--serif); margin-bottom: 16px; }
@@ -131,44 +188,58 @@ const filters = [['open','남은 일'], ['done','완료'], ['all','전체']]
   #todo-error:not(:empty), #todo-failure:not(:empty) { color: #963f2e; margin-top: 12px; font-size: 14px; }
   footer { margin-top: 20px; }
   footer button { flex: 1; }
-  /* The same task controls fit beside a preparation form or above it on phones. */
-  [data-todo].inline {
-    grid-template-columns: minmax(0,1fr) 40px 40px; column-gap: 0;
-    padding: 4px 0; font-size: 14px;
+  #todo-list { container-type: inline-size; }
+  [data-todo].inline { font-size: 14px; }
+  [data-todo]:focus-within { background: var(--soft); }
+  /* A narrow checklist uses the same two-line layout in both views. */
+  @container (max-width: 790px) {
+    [data-todo] { grid-template-columns: minmax(0,1fr) 40px 40px; padding-block: 4px; }
+    [data-todo] label { padding: 9px 4px 5px 0; align-items: flex-start; }
+    [data-step] { margin-top: 3px; }
+    .meta {
+      display: flex; align-items: center; flex-wrap: wrap; grid-row: 2; grid-column: 1 / -1;
+      gap: 0 14px; padding-left: 29px; margin-top: -4px;
+    }
+    .meta button { min-height: 36px; }
+    .timing { gap: 0 4px; flex-direction: row; align-items: center; flex-wrap: wrap; }
+    .meta [data-result-toggle] { margin-left: auto; padding-right: 6px; }
+    /* Give the task the full first line; keep related actions on the next. */
+    [data-todo].inline label { grid-column: 1 / -1; padding-bottom: 2px; }
+    .inline .meta { grid-column: 1; margin: 0; }
+    .inline .meta [data-result-toggle] { order: -1; margin: 0; padding-right: 0; }
+    .inline .meta .timing { justify-content: start; }
+    .inline [data-edit], .inline [data-delete] { min-height: 40px; }
   }
-  [data-todo].inline label { grid-column: 1; gap: 10px; padding: 7px 6px 7px 0; align-items: flex-start; }
-  [data-todo].inline input { margin-top: 3px; }
-  [data-todo].inline:focus-within { background: var(--soft); }
-  .inline [data-edit], .inline [data-delete] { justify-content: center; padding: 0; min-width: 0; }
-  .inline .timing { display: flex; align-items: start; flex-direction: row; flex-wrap: wrap; gap: 0 5px; font-size: 12px; color: var(--wine); }
-  .inline .timing[data-urgent] { color: #a03521; }
-  .inline [data-step]:checked + span .timing { color: var(--subtle); }
+  @container (max-width: 390px) {
+    .meta { gap: 0 9px; }
+    .meta button, .timing small { font-size: 12px; }
+    .timing:has(small:not(:empty)) { flex-direction: column; align-items: start; }
+    .result:has(form) { margin-left: 0; }
+  }
+  @container (max-width: 330px) {
+    .meta { padding-left: 0; }
+    .inline .meta { padding-left: 29px; }
+    .meta [data-result-toggle] { padding-right: 0; }
+  }
   @media(hover:hover) {
     [data-todo]:hover { background: var(--soft); }
-    [data-todo] button:hover, .views button:hover { color: var(--wine); }
+    .meta button:hover, [data-edit]:hover, [data-delete]:hover, .views button:hover { color: var(--wine); }
+    [data-result-toggle]:hover { text-decoration: underline; text-underline-offset: 3px; }
   }
   @media(max-width:740px) {
     h3 { font-size: 19px; }
-    [data-todo] { grid-template-columns: minmax(0,1fr) auto 40px; gap: 0 3px; padding: 10px 0 4px; }
-    [data-todo] label { grid-column: 1/-1; padding: 4px 0; gap: 10px; align-items: start; }
-    [data-step] { margin-top: 3px; }
-    [data-link] { margin-left: 29px; }
-    [data-edit] { gap: 12px; padding: 0 5px; min-width: 85px; }
-    .timing { align-items: flex-end; }
     #todo-editor input { padding-inline: 7px; }
   }
-  @media(max-width:379px) {
+  @media(max-width:520px) {
     .bar { flex-wrap: wrap; gap: 0; }
     #todo-panel #todo-category { order: -1; width: 100%; }
-    .views { gap: 24px; }
+    .views { width: 100%; justify-content: space-between; }
     .views button { min-height: 48px; }
     .tools { margin-top: 4px; }
     .month:first-child { margin-top: 6px; }
   }
   @media(max-width:370px) {
     .when { grid-template-columns: 1fr; }
-    [data-link] { margin-left: 0; }
     [data-todo] button, #todo-count { font-size: 12px; }
-    [data-edit] { gap: 5px; }
   }
 </style>

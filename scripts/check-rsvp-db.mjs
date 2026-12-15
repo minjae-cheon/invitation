@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { tasks } from '../src/data/preparation.ts'
-import { checkTodo, progress, removeTodo, saveMemo, saveTodo, setField, setTodoSchedule } from '../src/lib/preparation.ts'
+import { checkTodo, progress, removeTodo, saveMemo, saveTodo, setField, setTodoResult, setTodoSchedule } from '../src/lib/preparation.ts'
 
 // Everything runs in memory. Supply only the Supabase objects used by setup.sql.
 const setup = readFileSync(new URL('../supabase/setup.sql', import.meta.url), 'utf8')
@@ -469,6 +469,8 @@ async function check(upgrade) {
     const extra = saveTodo(partnerPrep, studio, '소품 준비')
     setTodoSchedule(partnerPrep, studio, extra, '2027-04-10', '13:00')
     checkTodo(partnerPrep, studio, extra, true)
+    setTodoResult(partnerPrep, studio, extra, '소품은 스튜디오에서 준비\n전날 재확인')
+    setTodoResult(partnerPrep, studio, 'studio.schedule', '일정 확인함')
     saveMemo(partnerPrep, studio, '두 번째 메모')
     saveMemo(partnerPrep, guests, '인원 확인 중')
     const revisedPrep = await savePrep(savedPrep.revision, partnerPrep)
@@ -494,6 +496,8 @@ async function check(upgrade) {
     assert.equal(sharedTodo.checked, true)
     assert.equal(sharedTodo.date, '2027-04-10')
     assert.equal(sharedTodo.time, '13:00')
+    assert.equal(sharedTodo.result, '소품은 스튜디오에서 준비\n전날 재확인')
+    assert.equal(studioItem.todos.find(t => t.id === 'studio.schedule').result, '일정 확인함')
     assert(!studioItem.todos.some(t => t.id === 'studio.rush'))
     assert.deepEqual(studioItem.memos.map(m => m.text), ['기존 메모', '두 번째 메모'])
     const clearedPrep = await savePrep(revisedPrep.revision, null)

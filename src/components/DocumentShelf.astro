@@ -5,17 +5,15 @@ const { scope, compact = false } = Astro.props
 ---
 <section data-doc-scope={scope} class:list={['doc-shelf', {compact}]} aria-label="첨부파일">
   <div class="bar">
-    {compact ? (
-      <button data-doc-toggle type="button" aria-expanded="false" aria-controls={'documents-' + scope}>
-        <Paperclip size={15}/>첨부파일<span data-doc-count></span><ChevronDown size={15}/>
-      </button>
-    ) : <h4>첨부파일<span data-doc-count></span></h4>}
+    <button data-doc-toggle type="button" aria-expanded="false" aria-controls={'documents-' + scope}>
+      <Paperclip size={15} aria-hidden="true"/>첨부파일<span data-doc-count></span><ChevronDown size={15} aria-hidden="true"/>
+    </button>
     <input data-doc-input type="file" multiple hidden disabled aria-label="첨부할 파일 선택"/>
     <button data-doc-add type="button" disabled><Plus size={16}/>파일 첨부</button>
     <button data-doc-setup data-doc-sql type="button" aria-haspopup="dialog" hidden>보관함 설정</button>
     <button data-doc-retry type="button" hidden>다시 불러오기</button>
   </div>
-  <div id={'documents-' + scope} data-doc-body hidden={compact}>
+  <div id={'documents-' + scope} data-doc-body hidden>
     <p data-doc-hint>PDF, 사진, 한글, 오피스, 텍스트 · 파일당 20MB</p>
     <p data-doc-status role="status"></p>
     <ul data-doc-list></ul>
@@ -26,12 +24,13 @@ const { scope, compact = false } = Astro.props
   .doc-shelf { margin: 0 24px 24px; min-width: 0; }
   .doc-shelf.compact { margin: 10px 0 16px; border-bottom: 1px solid var(--line); }
   .compact [data-doc-body] { padding-bottom: 12px; }
-  .bar, h4, button { display: flex; align-items: center; gap: 6px; }
-  .bar { justify-content: space-between; }
-  h4 { font-size: 15px; font-weight: 550; }
-  [data-doc-count] { color: var(--wine); font-variant-numeric: tabular-nums; font-size: 13px; }
+  .bar, button { display: flex; align-items: center; gap: 6px; }
+  .bar { justify-content: space-between; flex-wrap: wrap; }
+  [data-doc-count] { color: var(--wine); font-variant-numeric: tabular-nums; font-weight: 400; font-size: 13px; }
+  [data-doc-count]:empty { display: none; }
   button { font-size: 14px; color: var(--wine); min-height: 44px; }
-  [data-doc-toggle] { color: var(--ink); }
+  [data-doc-toggle] { color: var(--ink); flex-grow: 1; }
+  .doc-shelf:not(.compact) [data-doc-toggle] { font-size: 15px; font-weight: 550; }
   [data-doc-toggle][aria-expanded=true] :global(svg:last-child) { transform: rotate(180deg); }
   [data-doc-toggle] :global(svg) { color: var(--subtle); }
   p { color: var(--subtle); font-size: 12px; line-height: 1.65; }
