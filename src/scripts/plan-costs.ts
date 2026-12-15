@@ -1,5 +1,7 @@
 import { resolveVenue } from './preparation'
 import { planCosts } from '../lib/plan-costs'
+import { whole } from '../lib/plan-fields'
+import { bindAmounts } from './amount-inputs'
 import type { WeddingPlan } from '../lib/wedding-plan'
 
 const panel = document.querySelector<HTMLElement>('#cost-panel')!
@@ -7,6 +9,40 @@ const fmt = (n: number) => n.toLocaleString('ko-KR')
 const money = (n: number | null) => n === null ? '미입력' : fmt(n) + '원'
 const people = (n: number | null) => n === null ? '미입력' : fmt(n) + '명'
 const set = (id: string, value: string) => { document.getElementById(id)!.textContent = value }
+
+const allowance = panel.querySelector<HTMLFormElement>('#print-allowance')!
+const copies = allowance.querySelector<HTMLInputElement>('#print-extra')!
+const error = allowance.querySelector<HTMLElement>('#print-error')!
+let printCount: number | null | undefined
+
+function showAllowance(count: number | null | undefined) {
+  printCount = count
+  copies.value = count == null ? '' : fmt(count)
+  error.textContent = ''
+}
+
+// This preference shares the saved snapshot with the contract, but never
+// submits venue terms, including unsaved drafts in the preparation panel.
+export function setupPrintAllowance(save: (count: number | null) => Promise<boolean>) {
+  bindAmounts(allowance)
+  copies.oninput = () => { error.textContent = '' }
+  allowance.onsubmit = async event => {
+    event.preventDefault()
+    if (printCount === undefined || copies.disabled) return
+    error.textContent = ''
+    try {
+      const next = whole(copies.value, '인쇄 여분')
+      if (next === printCount) return showAllowance(next)
+      copies.disabled = true
+      if (await save(next)) showAllowance(next)
+      else if (printCount !== undefined) error.textContent = '잠시 후 다시 시도해 주세요.'
+    } catch (problem) {
+      if (printCount !== undefined) error.textContent = problem instanceof Error ? problem.message : '여분을 저장하지 못했어요.'
+    } finally {
+      copies.disabled = false
+    }
+  }
+}
 
 function append(id: string, title: string, ...values: string[]) {
   const body = document.getElementById(id) as HTMLTableSectionElement
@@ -21,20 +57,23 @@ function append(id: string, title: string, ...values: string[]) {
 export function renderCosts(plan: WeddingPlan | null) {
   panel.querySelector<HTMLElement>('#cost-empty')!.hidden = !!plan
   panel.querySelector<HTMLElement>('#cost-content')!.hidden = !plan
-  for (const el of panel.querySelectorAll('tbody,.summary strong,.summary p,#cost-venue,#cost-rates,#cost-order')) {
+  for (const el of panel.querySelectorAll('tbody,.summary strong,.summary p,#cost-venue,#cost-rates dd,#cost-order')) {
     el.replaceChildren()
   }
-  if (!plan) return
+  if (!plan) return showAllowance(undefined)
   const { forecast, actual, groups, cards, order } = planCosts(plan)
-  const { venue, hall, date, time, guarantee, adultPrice, childPrice, includeChildren, extraCopies } = resolveVenue(plan.contract)
-  const rule = includeChildren === null ? '소인 포함 여부 미정' : includeChildren ? '소인 포함' : '소인 제외'
+  const { venue, hall, date, time, guarantee, adultPrice, childPrice, includeChildren,
+    rent, extras, discount, prepaid, extraCopies = null } = resolveVenue(plan.contract)
+  if (printCount !== extraCopies) showAllowance(extraCopies)
   set('cost-venue', [venue, hall, date, time].filter(Boolean).join(' · '))
-  const rates = document.getElementById('cost-rates')!
-  for (const text of ['보증 ' + people(guarantee) + ' (' + rule + ')', '대인 ' + money(adultPrice), '소인 ' + money(childPrice)]) {
-    const item = document.createElement('span')
-    item.textContent = text
-    rates.append(item)
-  }
+  set('cost-guarantee', people(guarantee))
+  set('cost-children', includeChildren === null ? '미정' : includeChildren ? '1명으로 포함' : '미포함')
+  set('cost-adult-price', money(adultPrice))
+  set('cost-child-price', money(childPrice))
+  set('cost-rent', money(rent))
+  set('cost-extras', money(extras))
+  set('cost-discount', money(discount))
+  set('cost-prepaid', money(prepaid))
   const results = [forecast, actual]
   panel.querySelectorAll<HTMLElement>('.summary > div').forEach((block, i) => {
     const { fees, reason } = results[i]
@@ -51,9 +90,7 @@ export function renderCosts(plan: WeddingPlan | null) {
   line('소인 식사', 'children', people)
   line('보증 미달', 'shortfall', people)
   line('식대', 'meal')
-  line('대관료·기타', 'fixed')
-  line('할인액', 'discount')
-  line('기납부액', 'prepaid')
+  line('총비용', 'total')
   if (results.some(r => r.fees?.overpaid)) line('초과 납부', 'overpaid')
   line('남은 결제액', 'due')
 

@@ -1,10 +1,10 @@
 ---
-import { ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FolderOpen, Pencil, Plus, Search, Settings2, X } from '@lucide/astro'
+import { ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FolderOpen, Pencil, Plus, Search, X } from '@lucide/astro'
 ---
-<section id="plan-panel" aria-label="하객 명단" hidden>
+<section id="plan-panel" aria-label="예상 하객 명단" hidden>
   <header class="plan-head">
     <div>
-      <h2>하객 명단 <span id="plan-count" aria-live="polite"></span></h2>
+      <h2>예상 하객 명단 <span id="plan-count" aria-live="polite"></span></h2>
       <p id="plan-time"></p>
     </div>
     <button class="action" id="plan-add" data-request aria-haspopup="dialog" aria-controls="guest-dialog"><Plus size={17} aria-hidden="true"/>하객 추가</button>
@@ -23,39 +23,30 @@ import { ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FolderOpen, Pe
       <div id="unmatched-list"></div>
     </details>
     <div class="plan-filters">
-      <label><Search size={17} aria-hidden="true"/><input id="plan-query" type="search" placeholder="성함, 그룹명, 분류 검색" autocomplete="off" aria-label="하객 명단 검색"/></label>
-      <select id="plan-side" aria-label="하객 명단 구분">
+      <label><Search size={17} aria-hidden="true"/><input id="plan-query" type="search" placeholder="성함, 그룹명, 분류 검색" autocomplete="off" aria-label="예상 하객 명단 검색"/></label>
+      <select id="plan-side" aria-label="예상 하객 명단 구분">
         <option value="">양측 모두</option><option value="groom">신랑 측</option><option value="bride">신부 측</option>
       </select>
       <select id="plan-filter" aria-label="그룹 필터">
         <option value="">모든 그룹</option><option value="check">확인 필요</option>
         <option value="ambiguous">동명이인</option><option value="response">응답 있음</option>
         <option value="none">응답 없음</option><option value="paper">실물 전달</option>
-        <option value="missing">축의금 미기록</option>
       </select>
     </div>
     <div class="toolbar">
-      <div class="views" role="group" aria-label="표에 표시할 정보">
-        <button id="plan-invites" aria-pressed="true">초대 정보</button>
-        <button id="plan-results" aria-pressed="false">당일 정산</button>
-      </div>
+      <h3>초대 정보</h3>
       <div class="tools">
-        <button id="plan-contract" data-request aria-haspopup="dialog" aria-controls="contract-dialog"><Settings2 size={15}/>계약 정보</button>
         <button id="plan-open" data-request aria-haspopup="dialog" aria-controls="plan-dialog"><FileSpreadsheet size={15}/>시트 이관</button>
       </div>
     </div>
-    <div class="sheet" id="plan-sheet" data-mode="invites">
-      <table aria-label="하객 명단">
+    <div class="sheet" id="plan-sheet">
+      <table aria-label="예상 하객 명단">
         <thead><tr>
           <th scope="col">성함 · 그룹명</th>
           <th scope="col" class="invite">인원<span class="compact"> · 확률</span></th>
           <th scope="col" class="invite wide">참석 확률</th>
           <th scope="col" class="invite wide">청첩장</th>
           <th scope="col" class="invite" aria-label="모바일 청첩장 응답">응답</th>
-          <th scope="col" class="result">참석<span class="compact"> · 식사</span></th>
-          <th scope="col" class="result wide">식사 대인</th>
-          <th scope="col" class="result wide">식사 소인</th>
-          <th scope="col" class="result">축의금</th>
           <th scope="col" class="edit">편집</th>
         </tr></thead>
         <tbody id="plan-list"></tbody>
@@ -70,8 +61,8 @@ import { ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FolderOpen, Pe
       <span id="plan-page"></span>
       <button id="plan-next">다음<ChevronRight size={16}/></button>
     </div>
-    <p class="caption" id="plan-help"></p>
-    <button id="plan-remove" data-request aria-haspopup="dialog" hidden>저장한 하객 명단 삭제</button>
+    <p class="caption">청첩장 응답은 비교용이에요. 당일 기록은 <a href="#actual">실제 하객 명단</a>에서 기록해 주세요.</p>
+    <button id="plan-remove" data-request aria-haspopup="dialog" hidden>예상 하객 명단 삭제</button>
   </div>
 </section>
 
@@ -86,10 +77,6 @@ import { ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FolderOpen, Pe
     <td class="invite">
       <button class="reference" aria-expanded="false"><span class="reply"></span><small class="verdict"></small></button>
     </td>
-    <td class="result"><span class="actual"></span><small class="compact eaten"></small></td>
-    <td class="result wide adult"></td>
-    <td class="result wide child"></td>
-    <td class="result gift"></td>
     <td class="edit"><button data-edit aria-haspopup="dialog" aria-controls="guest-dialog"><Pencil size={16}/></button></td>
   </tr>
 </template>
@@ -99,7 +86,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FolderOpen, Pe
     <button id="plan-close" aria-label="닫기"><X size={20}/></button>
   </header>
   <div id="plan-input">
-    <p>하객 명단과 계약 정보를 한 번만 옮겨요. 이후 여기서 수정한 내용은 구글 시트에 반영되지 않아요.</p>
+    <p>시트에서 예상 명단을 가져와요. 여기서 수정해도 구글 시트 원본은 바뀌지 않아요.</p>
     <label class="file-area">
       <FolderOpen size={22}/>
       <span>엑셀 파일 선택 <small>.xlsx</small></span>
@@ -116,7 +103,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FolderOpen, Pe
     <p id="plan-preview-count"></p>
     <p id="plan-preview-diff"></p>
     <p id="plan-disclosure"></p>
-    <label id="plan-replace" hidden><input type="checkbox" id="plan-approve"/>기존 명단과 계약 정보를 시트 내용으로 교체할게요.</label>
+    <label id="plan-replace" hidden><input type="checkbox" id="plan-approve"/>기존 예상 명단을 시트 내용으로 교체할게요.</label>
   </div>
   <p id="plan-error" role="status"></p>
   <footer>
@@ -126,7 +113,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FolderOpen, Pe
 </dialog>
 <style>
   [hidden] { display: none !important; }
-  header, footer, button, .plan-filters label, .file-area, #plan-link div, .toolbar, .views, .tools, #plan-pages { display: flex; align-items: center; gap: 8px; }
+  header, footer, button, .plan-filters label, .file-area, #plan-link div, .toolbar, .tools, #plan-pages { display: flex; align-items: center; gap: 8px; }
   header, .toolbar { justify-content: space-between; }
   header { margin-bottom: 20px; }
   h2 { font: 400 23px/1.45 var(--serif); }
@@ -160,10 +147,9 @@ import { ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FolderOpen, Pe
   .plan-filters label { position: relative; min-width: 0; }
   .plan-filters label :global(svg) { position: absolute; left: 14px; color: var(--subtle); pointer-events: none; }
   #plan-panel #plan-query { padding-left: 40px; }
-  .toolbar { flex-wrap: wrap-reverse; }
-  .views { gap: 24px; }
-  .views button { min-height: 48px; border-bottom: 2px solid transparent; color: var(--subtle); font-size: 15px; }
-  .views button[aria-pressed=true] { border-color: currentColor; color: var(--wine); font-weight: 550; }
+  .toolbar { flex-wrap: wrap; }
+  .toolbar h3 { font: 400 20px/1.5 var(--serif); }
+  .caption a { color: var(--wine); text-decoration: underline; text-underline-offset: 3px; }
   .tools { gap: 20px; }
   .tools button { gap: 5px; color: var(--subtle); }
   .sheet { border-bottom: 1px solid var(--line); scroll-margin-top: calc(var(--admin-offset) + 10px); }
@@ -172,7 +158,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FolderOpen, Pe
   thead { color: var(--subtle); font-size: 13px; }
   thead th { padding-block: 12px; background: var(--soft); position: sticky; top: var(--admin-offset); z-index: 1; }
   thead th:first-child { width: 27%; }
-  thead th:nth-child(5), thead th:nth-child(9) { width: 22%; }
+  thead th:nth-child(5) { width: 22%; }
   tbody tr + tr > *, tbody :global(.reply-detail td) { border-top: 1px solid #ede8e2; }
   tbody :global(.reply-detail td) { padding: 8px 15px; background: #faf8f4; color: var(--subtle); font-size: 13px; }
   .edit { width: 60px; padding-inline: 0; text-align: center; }
@@ -185,7 +171,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FolderOpen, Pe
   #plan-sheet .reference:disabled { cursor: default; opacity: 1; color: var(--subtle); }
   .reference:enabled .reply { color: var(--wine); text-decoration: underline; text-underline-offset: 4px; }
   .verdict { color: #934023; }
-  .compact, [data-mode=invites] .result, [data-mode=results] .invite, [data-mode=results] :global(.reply-detail) { display: none; }
+  .compact { display: none; }
   .caption { margin-top: 10px; }
   #plan-pages { margin-top: 12px; justify-content: center; gap: 18px; font-size: 13px; color: var(--subtle); }
   #plan-remove { margin-top: 24px; font-size: 13px; color: var(--subtle); }
@@ -193,7 +179,6 @@ import { ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FolderOpen, Pe
     .plan-item:hover { background: #fbf9f6; }
     [data-edit]:hover { background: #f1e8e3; }
     .tools button:hover, #plan-remove:hover { color: var(--wine); text-decoration: underline; text-underline-offset: 4px; }
-    .views button:hover { color: var(--wine); }
   }
   #plan-dialog { width: min(480px, 94vw); max-height: 91dvh; background: var(--paper); padding: 12px clamp(16px,4vw,26px) 21px; overscroll-behavior: contain; font-size: 14px; }
   #plan-dialog header { border-bottom: 1px solid var(--line); padding-bottom: 9px; }
@@ -224,7 +209,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FolderOpen, Pe
     span.compact { display: inline; }
     small.compact { display: block; }
     thead th:first-child { width: 34%; }
-    thead th:nth-child(5), thead th:nth-child(9) { width: 30%; }
+    thead th:nth-child(5) { width: 30%; }
     .edit { width: 44px; }
     th, td { padding: 8px 4px; font-size: 13px; }
     th:first-child { padding-left: 8px; }
@@ -233,8 +218,6 @@ import { ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FolderOpen, Pe
     .who bdi { font-size: 14px; }
     .tools { gap: 14px; }
     .tools button { font-size: 13px; }
-    .views { gap: 18px; }
-    .views button { font-size: 14px; }
     .toolbar { gap: 4px; }
   }
   @media (max-width: 430px) {
@@ -243,7 +226,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FolderOpen, Pe
   @media (max-width: 380px) {
     thead th { letter-spacing: -.05em; padding-inline: 2px; }
     thead th:first-child { width: 33%; }
-    .views, .tools { gap: 12px; }
+    .tools { gap: 12px; }
     .plan-head .action { padding-inline: 12px; }
   }
 </style>

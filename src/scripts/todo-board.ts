@@ -1,9 +1,9 @@
 import { wedding } from '../data/wedding'
 import { tasks } from '../data/preparation'
 import {
-  checkTodo, describe, progress, removeTodo, restoreTodos, saveTodo, setTodoResult, setTodoSchedule, deadlineStatus, seoulNow, dueText,
-  groupReviews, orderedTodos, setTodoOrder,
-  removeMemo, hasResult, setResultImages, routeField, setField, type PrepMemo, type PrepTodo, type Preparation, type timeline,
+  checkTodo, describe, removeTodo, saveTodo, setTodoResult, setTodoSchedule, deadlineStatus, seoulNow, dueText,
+  groupReviews, orderedTodos, setTodoOrder, setTodoLink,
+  removeMemo, hasResult, setResultImages, resultField, setField, type PrepMemo, type PrepTodo, type Preparation, type timeline,
 } from '../lib/preparation'
 import { validatePhoto } from '../lib/admin-documents'
 import type { ResultPhotos } from './admin-documents'
@@ -59,7 +59,7 @@ export function todoText(todo: PrepTodo, data: Preparation) {
   return todo.builtin && !todo.edited ? describe(todo.text, data, wedding.venue) : todo.text
 }
 
-export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, openPrep: (id: string) => void, photos: ResultPhotos) {
+export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, openPrep: (id: string, todoId?: string) => void, photos: ResultPhotos) {
   const panel = get('panel')
   const list = get('list')
   const add = get<HTMLButtonElement>('add')
@@ -68,12 +68,11 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
   const orderEditor = setupTodoOrder()
   const sort = get<HTMLButtonElement>('sort')
   let byDeadline = false
-  const removed = get<HTMLDetailsElement>('removed')
-  const recover = removed.querySelector('div')!
   const dialog = get<HTMLDialogElement>('editor')
   const form = dialog.querySelector('form')!
   const fields = form.querySelector('fieldset')!
   const task = get<HTMLSelectElement>('task')
+  const related = get<HTMLSelectElement>('related')
   const text = get<HTMLInputElement>('text')
   const date = get<HTMLInputElement>('date')
   const time = get<HTMLInputElement>('time')
@@ -93,12 +92,11 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
       scope: group.id,
     }
     section.order.onclick = () => editOrder(section, groupReviews(entries.filter(e => e.task.id === section.scope)))
-    const restore = root.querySelector<HTMLButtonElement>('[data-inline-recover]')!
     section.add.onclick = () => openEditor(section)
-    restore.onclick = async () => {
-      if (await save(draft => restoreTodos(draft, group), section)) section.add.focus({ preventScroll: true })
+    return {
+      section, empty: root.querySelector<HTMLElement>('[data-inline-empty]')!,
+      connections: root.querySelector<HTMLElement>('[data-connections]')!,
     }
-    return { section, restore, empty: root.querySelector<HTMLElement>('[data-inline-empty]')! }
   })
   let origin = board
   let saved: Preparation | null = null
@@ -154,7 +152,7 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     add.disabled = board.order.disabled = sort.disabled = cancel.disabled = submit.disabled = record.disabled = value
     fields.disabled = value || deleting
     for (const button of panel.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLFieldSetElement>(
-      '[data-step], [data-edit], [data-delete], [data-recover], [data-review-order], [data-result-toggle], [data-result-form] fieldset, .timing',
+      '[data-step], [data-edit], [data-delete], [data-review-order], [data-result-toggle], [data-result-form] fieldset, .timing',
     )) button.disabled = value
   }
 
@@ -231,7 +229,16 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     const link = item.querySelector<HTMLButtonElement>('[data-link]')!
     link.querySelector('span')!.textContent = task.title + (skipped ? ' · 생략' : '')
     link.setAttribute('aria-label', task.title + ' 준비 정보 열기')
-    link.onclick = () => openPrep(task.id)
+    link.onclick = () => openPrep(task.id, todo.id)
+    const target = todo.related ?? (todo.resultField?.section === 'route' && task.id !== 'route' ? tasks.find(t => t.id === 'route') : undefined)
+    if (target) {
+      const jump = item.querySelector<HTMLButtonElement>('[data-related-task]')!
+      jump.hidden = false
+      jump.dataset.relatedTask = target.id
+      jump.querySelector('span')!.textContent = target.title
+      jump.setAttribute('aria-label', target.title + ' 준비 정보 열기')
+      jump.onclick = () => openPrep(target.id)
+    }
     const timing = item.querySelector<HTMLButtonElement>('.timing')!
     const { label, detail, urgent } = deadlineLabel(todo, now, !todo.checked && !skipped)
     timing.toggleAttribute('data-urgent', urgent)
@@ -277,13 +284,13 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     const result = todo.result ?? ''
     const paths = todo.resultImages ?? []
     const label = hasResult(todo) ? '결과 수정' : '결과 기록'
-    const answer = todo.routeField?.value ?? ''
+    const answer = todo.resultField?.value ?? ''
     const answerText = box.querySelector<HTMLElement>('[data-result-answer]')!
-    // A saved travel edit may reach this draft from a different preparation form.
+    // A field edit may reach this draft from a different preparation form.
     if (draft && draft.answer === draft.originalAnswer) draft.answer = draft.originalAnswer = answer
     const changed = draft && (draft.original !== result || !sameImages(draft.originalImages, paths) || draft.originalAnswer !== answer)
     answerText.hidden = !answer || (!!draft && !changed)
-    answerText.textContent = answer ? todo.routeField!.label + ' · ' + answer : ''
+    answerText.textContent = answer ? todo.resultField!.label + ' · ' + answer : ''
     box.querySelector('form')?.remove()
     box.id = (context === board ? 'timeline-' : 'prep-') + id
     box.hidden = !draft && !hasResult(todo)
@@ -368,11 +375,13 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     const warning = changed ? '저장된 결과가 바뀌었어요. 확인 후 저장하면 작성 중인 내용으로 바뀌어요.' : ''
     editor.querySelector<HTMLElement>('[data-result-error]')!.textContent = draft.error || warning
     const field = editor.querySelector<HTMLInputElement>('[data-result-field]')!
-    if (todo.routeField) {
+    if (todo.resultField) {
       field.closest<HTMLElement>('.answer')!.hidden = false
-      field.previousElementSibling!.textContent = todo.routeField.label
+      field.previousElementSibling!.textContent = todo.resultField.label
+      const section = tasks.find(t => t.id === todo.resultField!.section)!
+      editor.querySelector('[data-result-target]')!.textContent = section.title + '에 반영돼요.'
       field.disabled = false
-      field.type = todo.routeField.type
+      field.type = todo.resultField.type
       field.value = draft.answer
     }
     field.oninput = input.oninput = () => {
@@ -417,7 +426,7 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
         if (text !== result || draft.answer.trim() !== answer || !sameImages(draft.images, paths) || done) {
           const ok = await commit(async data => {
             setTodoResult(data, task, id, text)
-            const link = routeField(id)
+            const link = resultField(id)
             if (link && draft.answer.trim() !== answer) setField(data, link.task, link.field.key, draft.answer)
             // Replace each staged file with its private key once. If a later
             // upload or the revision check fails, retry won't duplicate files.
@@ -457,6 +466,27 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     complete.disabled = empty
   }
 
+  // Shortcuts read the live record and open its editor in the owning
+  // category. Never add a second checkbox or count it in another summary.
+  function connection({ task, todo, skipped }: Entry, data: Preparation, now: Clock) {
+    const row = clone('connection')
+    const button = row.querySelector<HTMLButtonElement>('[data-related-todo]')!
+    button.dataset.relatedTodo = todo.id
+    const due = todo.date && deadlineLabel(todo, now).label
+    const status = skipped ? '생략' : todo.checked ? '완료' : due || '진행 중'
+    button.querySelector('[data-owner]')!.textContent = task.title + ' · ' + status
+    button.querySelector('.subject')!.textContent = todoText(todo, data)
+    const result = button.querySelector<HTMLElement>('[data-answer]')!
+    result.textContent = [
+      todo.resultField?.value && todo.resultField.label + ' ' + todo.resultField.value,
+      todo.resultImages?.length && '사진 ' + todo.resultImages.length + '장',
+      todo.result,
+    ].filter(Boolean).join(' · ')
+    result.hidden = !result.textContent
+    button.onclick = () => openPrep(task.id, todo.id)
+    return row
+  }
+
   // Use the same entries, ordering, editor and revision for both views. Filters only
   // affect the timeline. A preparation checklist always includes completed items.
   let agenda: Entry[] = []
@@ -471,14 +501,16 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
       if (!entries.some(e => e.todo.id === id)) drafts.delete(id)
     }
     const now = seoulNow()
-    for (const { section, restore, empty } of groups) {
+    for (const { section, empty, connections } of groups) {
       const items = groupReviews(entries.filter(e => e.task.id === section.scope))
       if (section.scope === 'route') section.list.closest('fieldset')!.hidden = !items.length
       const expanded = !!section.list.querySelector('[data-reviews][open]')
       section.order.hidden = items.length < 2
       section.list.replaceChildren(...(data ? items.map(group => makeItem(group, data, now, section, expanded)) : []))
-      empty.hidden = !!items.length || !data
-      restore.hidden = !data?.details?.[section.scope]?.removed?.length
+      const links = entries.filter(e => e.todo.related?.id === section.scope && !e.skipped)
+      connections.replaceChildren(...(data ? links.map(entry => connection(entry, data, now)) : []))
+      connections.parentElement!.hidden = !links.length
+      empty.hidden = !!items.length || !!links.length || !data
       section.error.textContent = ''
     }
     paintBoard()
@@ -491,8 +523,7 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     for (const value of list.querySelectorAll('[data-result-value]')) sizes.unobserve(value)
     const expanded = !!list.querySelector('[data-reviews][open]')
     list.replaceChildren()
-    recover.replaceChildren()
-    removed.hidden = get('empty').hidden = board.order.hidden = sort.hidden = true
+    get('empty').hidden = board.order.hidden = sort.hidden = true
     get('count').textContent = ''
     if (!data) {
       board.order.onclick = null
@@ -529,19 +560,6 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
       section.querySelector('h3 small')!.textContent = section.querySelectorAll('[data-todo]').length + '개'
       list.append(section)
     }
-    for (const { task, canRestore } of progress(data).items) {
-      if (!canRestore || (category.value && category.value !== task.id)) continue
-      const button = document.createElement('button')
-      button.type = 'button'
-      button.dataset.recover = task.id
-      button.textContent = task.title + ' 복원'
-      button.onclick = async () => {
-        if (await save(draft => restoreTodos(draft, task))) show(category.value)
-      }
-      recover.append(button)
-    }
-    removed.hidden = !recover.childElementCount
-    if (removed.hidden) removed.open = false
     setBusy(busy)
   }
 
@@ -596,6 +614,14 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     if (group) openEditor(group.section, undefined, false, memo)
   }
 
+  function syncRelated(previous?: string) {
+    // Moving to the linked category swaps the two sides of that connection.
+    if (related.value === task.value) related.value = previous && previous !== 'route' ? previous : ''
+    for (const option of related.options) option.disabled = option.value === task.value
+    task.dataset.previous = task.value
+  }
+  task.onchange = () => syncRelated(task.dataset.previous)
+
   function openEditor(context: Context, entry?: Entry, remove = false, memo?: PrepMemo, focusDate = false) {
     if (!saved || busy) return
     origin = context
@@ -609,7 +635,8 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     get('title').textContent = remove ? '할 일을 삭제할까요?' : entry ? '할 일 수정' : '할 일 추가'
     if (memo) get('title').textContent = '메모를 할 일로 옮기기'
     task.value = entry?.task.id || context.scope || category.value || tasks[0].id
-    task.disabled = !!entry || !!context.scope
+    related.value = entry?.todo.related?.id ?? ''
+    syncRelated()
     text.value = entry ? todoText(entry.todo, saved) : memo?.text.replace(/\s+/g, ' ').slice(0, text.maxLength) ?? ''
     date.value = entry?.todo.date ?? ''
     time.value = entry?.todo.time ?? ''
@@ -617,10 +644,13 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     fields.disabled = fields.hidden = remove
     get('quote').hidden = !remove
     const note = entry && drafts.get(entry.todo.id)
-    const losesResult = entry && !entry.todo.builtin && (hasResult(entry.todo) || note?.value || note?.images.length)
-    get('quote').textContent = remove ? text.value + (losesResult ? '\n결과 기록도 함께 삭제되며 복원할 수 없어요.' : '') : ''
-    if (remove && losesResult && entry.todo.resultImages?.length) {
-      get('quote').textContent += ' 사진 원본은 할 일의 첨부파일에 남아요.'
+    const quote = get('quote')
+    quote.textContent = ''
+    if (remove && entry) {
+      const hasRecord = hasResult(entry.todo) || note?.value || note?.images.length
+      quote.textContent = text.value + '\n\n' + (hasRecord ? '할 일과 결과 기록을 ' : '할 일을 ') + '목록에서 지우면 되돌릴 수 없어요.'
+      if (entry.todo.resultField?.value) quote.textContent += ' 준비 항목에 저장한 정보는 유지돼요.'
+      if (entry.todo.resultImages?.length) quote.textContent += ' 사진 원본은 할 일의 첨부파일에 남아요.'
     }
     submit.textContent = remove ? '삭제' : entry || memo ? '저장' : '추가'
     dialog.showModal()
@@ -656,16 +686,20 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     let id = old?.id ?? ''
     const context = origin
     const index = position(context, id)
+    const previous = editing?.task ?? group
+    const moved = editing ? previous !== group : context.scope && context.scope !== group.id
     const ok = await save(draft => {
-      if (deleting) return removeTodo(draft, group, id)
+      if (deleting) return removeTodo(draft, previous, id)
       // A date-only edit must not turn a dynamic venue/studio name into fixed text.
-      if (!old || text.value.trim() !== original) id = saveTodo(draft, group, text.value, old?.id)
-      if (date.value || old?.date || cleared) setTodoSchedule(draft, group, id, date.value, time.value)
-      if (fromNote && !keepNote.checked) removeMemo(draft, group, fromNote.id)
+      if (!old || text.value.trim() !== original) id = saveTodo(draft, previous, text.value, old?.id)
+      if (date.value || old?.date || cleared) setTodoSchedule(draft, previous, id, date.value, time.value)
+      setTodoLink(draft, id, group.id, related.value)
+      if (fromNote && !keepNote.checked) removeMemo(draft, tasks.find(t => t.id === context.scope)!, fromNote.id)
     }, context)
     if (!ok) return
     close()
-    if (context === board && !old && position(context, id) < 0) show(category.value ? group.id : '', id)
+    if (context.scope && moved && !deleting) openPrep(group.id, id)
+    else if (context === board && (!old || moved) && position(context, id) < 0) show(category.value ? group.id : '', id)
     else focusRow(context, id, index, '[data-edit]', !deleting && (!old || position(context, id) !== index))
   }
   add.onclick = () => openEditor(board)
@@ -678,7 +712,6 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     close()
     category.value = ''
     filter = 'open'
-    removed.open = false
     get('failure').textContent = ''
     setBusy(true)
     paint(null, [])

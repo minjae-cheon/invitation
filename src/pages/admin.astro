@@ -1,14 +1,15 @@
 ---
-import { Heart, ChevronRight, LogOut, MessageSquareText, RefreshCw, RotateCcw, Search, X, ListChecks, NotebookTabs, UsersRound, Wallet, Images } from '@lucide/astro'
+import { Heart, ChevronRight, LogOut, MessageSquareText, RefreshCw, RotateCcw, Search, X, ListChecks, NotebookTabs, UsersRound, UserRoundCheck, Wallet, Images, Plane } from '@lucide/astro'
 import DocumentViewer from '../components/DocumentViewer.astro'
 import DocumentShelf from '../components/DocumentShelf.astro'
 import TodoBoard from '../components/TodoBoard.astro'
 import AdminGallery from '../components/AdminGallery.astro'
-import ContractEditor from '../components/ContractEditor.astro'
+import Honeymoon from '../components/Honeymoon.astro'
 import GuestEditor from '../components/GuestEditor.astro'
 import PlanCosts from '../components/PlanCosts.astro'
 import Preparation from '../components/Preparation.astro'
 import PlanBoard from '../components/PlanBoard.astro'
+import ActualGuests from '../components/ActualGuests.astro'
 import Layout from '../layouts/Layout.astro'
 import { portraitUrl } from '../lib/portrait'
 import '../styles/admin.css'
@@ -17,12 +18,14 @@ import { wedding } from '../data/wedding'
 const portrait = portraitUrl('wedding-look.webp')
 const date = wedding.date.replaceAll('-', ' . ')
 const sections = [
-  { id: 'prep', title: '결혼 준비', icon: NotebookTabs },
+  { id: 'prep', title: '결혼 준비', short: '준비', icon: NotebookTabs },
   { id: 'todo', title: '할 일', icon: ListChecks },
-  { id: 'plan', title: '하객 명단', icon: UsersRound },
-  { id: 'reply', title: '모바일 청첩장 응답', short: '청첩장 응답', icon: MessageSquareText },
-  { id: 'cost', title: '비용·정산', icon: Wallet },
+  { id: 'plan', title: '예상 하객 명단', short: '예상', icon: UsersRound },
+  { id: 'reply', title: '청첩장 응답', short: '응답', icon: MessageSquareText },
+  { id: 'actual', title: '실제 하객 명단', short: '실제', icon: UserRoundCheck },
+  { id: 'cost', title: '비용·정산', short: '정산', icon: Wallet },
   { id: 'gallery', title: '갤러리', icon: Images },
+  { id: 'honeymoon', title: '신혼여행', short: '신행', icon: Plane },
 ]
 const totals = [
   ['responses', '전체 응답', '건'],
@@ -80,12 +83,12 @@ const totals = [
         <Preparation />
         <details id="doc-archive" hidden>
           <summary>기존 파일</summary>
-          {['plan', 'reply', 'gallery'].map(scope => <DocumentShelf scope={scope} compact />)}
+          {['home', 'plan', 'reply', 'gallery'].map(scope => <DocumentShelf scope={scope} compact />)}
         </details>
         <TodoBoard />
         <PlanBoard />
-        <section id="reply-panel" aria-label="모바일 청첩장 응답" hidden>
-          <h2>모바일 청첩장 응답</h2>
+        <section id="reply-panel" aria-label="청첩장 응답" hidden>
+          <h2>청첩장 응답</h2>
           <dl class="totals">
             {totals.map(([id, title, unit]) => (
               <div>
@@ -94,7 +97,7 @@ const totals = [
               </div>
             ))}
           </dl>
-          <p class="hint">중복 의심 응답도 직접 제외하기 전까지 집계에 포함돼요.</p>
+          <p class="hint">응답은 예상·실제 명단에 자동으로 등록되지 않아요. 중복 의심 응답은 직접 제외할 수 있어요.</p>
 
           <header class="list-heading">
             <h3>응답 목록 <span id="count" aria-live="polite"></span></h3>
@@ -126,13 +129,14 @@ const totals = [
           <ul id="responses-list"></ul>
           <p id="empty" hidden></p>
         </section>
+        <ActualGuests />
         <PlanCosts />
         <AdminGallery />
+        <Honeymoon />
       </div>
     </section>
     <DocumentViewer />
     <GuestEditor />
-    <ContractEditor />
 
     <template id="entry">
       <li>

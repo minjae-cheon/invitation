@@ -1,4 +1,4 @@
-import { tasks, type PrepTask } from '../data/preparation.ts'
+import { tasks, todoLinks, type PrepTask, type TodoLink } from '../data/preparation.ts'
 import { whole } from './plan-fields.ts'
 import { year } from '../data/wedding.ts'
 import type { DocumentLayout } from './document-layout.ts'
@@ -9,7 +9,8 @@ export type PrepTodo = PrepMemo & Partial<Schedule> & {
   when?: string
   result?: string
   resultImages?: string[]
-  routeField?: { label: string; type: 'time' | 'text'; value: string }
+  resultField?: { label: string; type: 'time' | 'text' | 'date'; value: string; section: string }
+  related?: PrepTask
   // A related deadline used for sorting only. This is never saved as an appointment.
   before?: string
   builtin: boolean
@@ -40,6 +41,7 @@ export type Preparation = {
   details?: Record<string, TaskDetails>
   documentLayouts?: Record<string, DocumentLayout>
   todoOrder?: string[]
+  todoLinks?: Record<string, TodoLink>
 }
 export type PrepSnapshot = { revision: number; updated_at: string | null; prep: Preparation | null }
 
@@ -98,20 +100,65 @@ export function setField(data: Preparation, task: PrepTask, key: string, value: 
   }
 }
 
-// A confirmation deadline and the answer about the wedding day are distinct.
-// Write the answer into the itinerary's original field, never a second copy.
-const routeFields = new Map([
-  ['venue.arrival', { scope: 'route', key: 'arrival' }],
-  ['dress.change', { scope: 'route', key: 'changing' }],
-  ['makeup.finish', { scope: 'makeup', key: 'finish' }],
+// A deadline is distinct from the booked date. Structured answers live
+// in the relevant preparation field, not in a second copy on the checklist.
+const resultFields = new Map<string, [string, string]>([
+  ['venue.arrival', ['route', 'arrival']],
+  ['dress.change', ['route', 'changing']],
+  ['makeup.finish', ['makeup', 'finish']],
+  ['guests.guarantee', ['guests', 'deadline']],
+  ['tasting.reserve', ['tasting', 'date']],
+  ['family.replace', ['family', 'replace']],
+  ['studio.schedule', ['studio', 'shootDate']],
+  ['studio.jpg', ['studio', 'originalsDate']],
+  ['studio.finish', ['studio', 'retouchDate']],
+  ['dress.fitting', ['dress', 'shop']],
+  ['dress.alter', ['dress', 'alterDate']],
+  ['makeup.reserve', ['makeup', 'start']],
+  ['cards.order', ['cards', 'orderDate']],
+  ['cards.send', ['cards', 'sendDate']],
+  ['meeting.date', ['meeting', 'date']],
+  ['meeting.place', ['meeting', 'place']],
+  ['trip.place', ['trip', 'destination']],
+  ['ceremony.host', ['ceremony', 'host']],
+  ['ceremony.song', ['ceremony', 'song']],
+  ['ceremony.order', ['ceremony', 'order']],
+  ['flowers.choose', ['flowers', 'shop']],
 ])
 
-export function routeField(id: string) {
-  const link = routeFields.get(id)
+const byId = new Map(tasks.map(task => [task.id, task]))
+
+export function resultField(id: string) {
+  const link = resultFields.get(id)
   if (!link) return
-  const task = tasks.find(item => item.id === link.scope)!
-  const field = task.fields.find(item => item.key === link.key)!
-  return { task, field }
+  const task = byId.get(link[0])!
+  const field = task.fields.find(item => item.key === link[1])!
+  const section = id === 'makeup.finish' ? 'route' : task.id
+  return { task, field, section }
+}
+
+// Keep the original IDs, even when a to-do belongs with a different vendor.
+// Only the display owner counts the task. Related sections hold shortcuts.
+function placement(data: Preparation, id: string, source: PrepTask) {
+  const link = data.todoLinks?.[id] ?? todoLinks[id]
+  const owner = byId.get(link?.[0]) ?? source
+  const related = byId.get(link?.[1])
+  return { owner, related: owner !== related ? related : undefined }
+}
+
+export function setTodoLink(data: Preparation, id: string, owner: string, related: string) {
+  const source = byId.get(id.split('.')[0])
+  if (!source || !byId.has(owner) || (related && (!byId.has(related) || owner === related))) {
+    throw new Error('준비 항목과 연결할 항목을 확인해 주세요.')
+  }
+  findTodo(data, source, id)
+  const [base, target] = todoLinks[id] ?? [source.id, '']
+  if (base === owner && target === related) {
+    delete data.todoLinks?.[id]
+  } else {
+    const links = data.todoLinks ??= {}
+    links[id] = [owner, related]
+  }
 }
 
 function taskTodos(data: Preparation, task: PrepTask): PrepTodo[] {
@@ -145,38 +192,43 @@ function taskTodos(data: Preparation, task: PrepTask): PrepTodo[] {
     if (result) todo.result = result
     const photos = extra?.resultImages?.[todo.id]?.filter(isResultImagePath)
     if (photos?.length) todo.resultImages = photos
-    const link = routeField(todo.id)
-    if (link) todo.routeField = {
+    const link = resultField(todo.id)
+    if (link) todo.resultField = {
+      section: link.section,
       label: link.field.label,
-      type: link.field.type === 'time' ? 'time' : 'text',
+      type: link.field.type === 'time' || link.field.type === 'date' ? link.field.type : 'text',
       value: fieldValue(data, link.task, link.field.key),
     }
   }
   return todos
 }
 
-// Only the visible defaults and this task's own additions may be changed.
+// Validate both the stable storage key and the requested category. A shortcut
+// alone never grants ownership or causes a second copy to be written.
 function findTodo(data: Preparation, task: PrepTask, id: string) {
-  const extra = data.details?.[task.id]
-  const custom = extra?.todos?.find(todo => todo.id === id)
-  if (custom) return custom
-  if (!extra?.removed?.includes(id) && task.steps.some(([key]) => stepKey(task, key) === id)) return null
+  const source = byId.get(id.split('.')[0])
+  if (source && (source.id === task.id || placement(data, id, source).owner.id === task.id)) {
+    const extra = data.details?.[source.id]
+    const custom = extra?.todos?.find(todo => todo.id === id)
+    if (custom || (!extra?.removed?.includes(id) && source.steps.some(([key]) => stepKey(source, key) === id))) {
+      return { source, custom }
+    }
+  }
   throw new Error('해당 할 일을 찾을 수 없어요.')
 }
 
 export function saveTodo(data: Preparation, task: PrepTask, value: string, id?: string) {
   const text = value.trim()
   if (!text || text.length > 200) throw new Error('할 일은 1~200자로 입력해 주세요.')
-  const extra = details(data, task)
   if (id === undefined) {
     id = stepKey(task, crypto.randomUUID())
-    const todos = extra.todos ??= []
+    const todos = details(data, task).todos ??= []
     todos.push({ id, text })
   } else {
-    const custom = findTodo(data, task, id)
+    const { source, custom } = findTodo(data, task, id)
     if (custom) custom.text = text
     else {
-      const edits = extra.edits ??= {}
+      const edits = details(data, source).edits ??= {}
       edits[id] = text
     }
   }
@@ -195,64 +247,61 @@ export function isResultImagePath(path: string) {
 }
 
 export function hasResult(todo: PrepTodo) {
-  return !!(todo.result || todo.resultImages?.length || todo.routeField?.value)
+  return !!(todo.result || todo.resultImages?.length || todo.resultField?.value)
 }
 
 export function setResultImages(data: Preparation, task: PrepTask, id: string, paths: string[]) {
-  findTodo(data, task, id)
+  const { source } = findTodo(data, task, id)
   if (!paths.every(isResultImagePath)) throw new Error('결과에 첨부할 사진을 확인해 주세요.')
   if (paths.length) {
-    const images = details(data, task).resultImages ??= {}
+    const images = details(data, source).resultImages ??= {}
     images[id] = [...new Set(paths)]
   } else {
-    delete data.details?.[task.id]?.resultImages?.[id]
+    delete data.details?.[source.id]?.resultImages?.[id]
   }
 }
 
 export const resultLimit = 500
 export function setTodoResult(data: Preparation, task: PrepTask, id: string, value: string) {
-  findTodo(data, task, id)
+  const { source } = findTodo(data, task, id)
   const text = value.trim()
   if (text.length > resultLimit) throw new Error('결과는 ' + resultLimit + '자 이내로 적어 주세요.')
   if (text) {
-    const results = details(data, task).results ??= {}
+    const results = details(data, source).results ??= {}
     results[id] = text
   } else {
-    delete data.details?.[task.id]?.results?.[id]
+    delete data.details?.[source.id]?.results?.[id]
   }
 }
 
 export function setTodoSchedule(data: Preparation, task: PrepTask, id: string, date: string, time: string) {
-  const custom = findTodo(data, task, id)
+  const { source, custom } = findTodo(data, task, id)
   if (date && !isDate(date)) throw new Error('마감일을 확인해 주세요.')
   if (time && !date) throw new Error('마감 시간을 지정하려면 마감일을 먼저 선택해 주세요.')
   if (time && !isTime(time)) throw new Error('마감 시간을 확인해 주세요.')
   if (!date && custom) {
-    delete data.details?.[task.id]?.schedules?.[id]
+    delete data.details?.[source.id]?.schedules?.[id]
     return
   }
-  const schedules = details(data, task).schedules ??= {}
+  const schedules = details(data, source).schedules ??= {}
   schedules[id] = !date ? null : time ? { date, time } : { date }
 }
 
 export function removeTodo(data: Preparation, task: PrepTask, id: string) {
-  const custom = findTodo(data, task, id)
-  const extra = details(data, task)
+  const { source, custom } = findTodo(data, task, id)
+  const extra = details(data, source)
   if (!custom) {
-    // Keep edits, schedule, result and check so restoring a default is lossless.
+    // Keep archived v1 records intact. The tombstone prevents defaults reappearing.
     extra.removed = toggle(extra.removed ?? [], id, true)
   } else {
     extra.todos = extra.todos?.filter(entry => entry.id !== id)
     if (data.todoOrder) data.todoOrder = data.todoOrder.filter(key => key !== id)
+    delete data.todoLinks?.[id]
     delete extra.schedules?.[id]
     delete extra.results?.[id]
     delete extra.resultImages?.[id]
     data.checked = toggle(data.checked, id, false)
   }
-}
-
-export function restoreTodos(data: Preparation, task: PrepTask) {
-  delete data.details?.[task.id]?.removed
 }
 
 function taskMemos(data: Preparation, task: PrepTask): PrepMemo[] {
@@ -316,16 +365,23 @@ export function organizeRoute(data: Preparation): Preparation {
 }
 
 export function progress(data: Preparation) {
+  const byOwner = new Map(tasks.map(task => [task.id, [] as PrepTodo[]]))
+  for (const source of tasks) {
+    for (const todo of taskTodos(data, source)) {
+      const { owner, related } = placement(data, todo.id, source)
+      if (related) todo.related = related
+      byOwner.get(owner.id)!.push(todo)
+    }
+  }
   const items = tasks.map(task => {
-    const todos = taskTodos(data, task)
+    const todos = byOwner.get(task.id)!
     const memos = taskMemos(data, task)
     const optional = !!task.optional
     const skipped = optional && data.skipped.includes(task.id)
     const count = todos.filter(todo => todo.checked).length
-    const canRestore = !!data.details?.[task.id]?.removed?.length
     const todo = todos.find(todo => !todo.checked)
-    const next: PrepTask['steps'][number] | undefined = todo && [todo.id.slice(task.id.length + 1), todo.text, todo.date ?? todo.when]
-    return { task, optional, skipped, next, count, todos, memos, canRestore }
+    const next: PrepTask['steps'][number] | undefined = todo && [todo.id.slice(todo.id.indexOf('.') + 1), todo.text, todo.date ?? todo.when]
+    return { task, optional, skipped, next, count, todos, memos }
   })
   return { items }
 }

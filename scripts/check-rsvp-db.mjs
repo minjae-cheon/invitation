@@ -417,7 +417,12 @@ async function check(upgrade) {
     const snapshot = await list()
     const initial = await getPlan()
     assert.deepEqual(initial, { revision: 0, updated_at: null, plan: null })
-    const plan = { version: 1, contract: { guarantee: 42 }, rows: [{ side: 'groom', name: '예시 일행' }] }
+    const plan = {
+      version: 1, contract: { guarantee: 42 },
+      rows: [{ side: 'groom', name: '예시 일행', actualOnly: true, actualCount: 2, actual: '참석' }],
+      itinerary: [{ id: 'trip-a', title: '시내 관광', date: '2027-06-20', time: '09:00', place: '', memo: '', type: '관광' }],
+      snapFavorites: ['example/session.jpg'],
+    }
     for (const invalid of [{}, { ...plan, version: '1' }, { ...plan, rows: {} },
       { ...plan, contract: [] }, { ...plan, rows: Array(6001).fill({}) }]) {
       await assert.rejects(savePlan(0, invalid), /plan_invalid/)

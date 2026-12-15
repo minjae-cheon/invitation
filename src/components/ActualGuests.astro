@@ -1,0 +1,99 @@
+---
+import { ChevronLeft, ChevronRight, ListPlus, Plus, Search } from '@lucide/astro'
+---
+<section id="actual-panel" aria-label="실제 하객 명단" hidden>
+  <header>
+    <h2>실제 하객 명단</h2>
+    <button id="actual-add" class="solid" data-request aria-haspopup="dialog" aria-controls="guest-dialog"><Plus size={16}/>현장 추가</button>
+  </header>
+  <p id="actual-error" hidden>당일 기록을 불러오지 못했어요. 새로고침해 주세요.</p>
+  <div id="actual-content">
+    <dl>
+      <div><dt>참석</dt><dd id="actual-total"></dd><small id="actual-people"></small></div>
+      <div><dt>식사</dt><dd id="actual-meals"></dd><small id="actual-meal-detail"></small></div>
+      <div><dt>축의금</dt><dd id="actual-gifts"></dd><small id="actual-gift-total"></small></div>
+    </dl>
+    <div class="heading">
+      <h3><span id="actual-heading">당일 기록</span> <small id="actual-count" aria-live="polite"></small></h3>
+      <button id="actual-pending"><ListPlus size={17}/><span></span></button>
+    </div>
+    <div class="filters" id="actual-filters">
+      <label><Search size={17} aria-hidden="true"/><input id="actual-query" type="search" placeholder="성함, 그룹명, 분류 검색" autocomplete="off" aria-label="실제 하객 검색"/></label>
+      <select id="actual-side" aria-label="실제 하객 구분">
+        <option value="">양측 모두</option><option value="groom">신랑 측</option><option value="bride">신부 측</option>
+      </select>
+      <select id="actual-filter" aria-label="당일 기록 필터">
+        <option value="">전체 기록</option><option value="attended">참석</option><option value="declined">불참</option>
+        <option value="pending">예상 명단 · 미기록</option><option value="incomplete">식사 확인 필요</option>
+        <option value="walkin">현장 등록</option><option value="missing">축의금 미기록</option>
+      </select>
+    </div>
+    <p id="actual-hint"></p>
+    <ul id="actual-list"></ul>
+    <div id="actual-empty" hidden>
+      <p></p>
+      <button class="quiet" id="actual-reset">전체 기록 보기</button>
+    </div>
+    <div id="actual-pages" hidden>
+      <button id="actual-prev"><ChevronLeft size={16}/>이전</button>
+      <span id="actual-page"></span>
+      <button id="actual-next">다음<ChevronRight size={16}/></button>
+    </div>
+  </div>
+  <template id="actual-item">
+    <li>
+      <button type="button" aria-haspopup="dialog" aria-controls="guest-dialog">
+        <span class="person"><bdi></bdi><small></small></span>
+        <span class="presence"><span></span><small></small></span>
+        <span class="gift"></span>
+        <ChevronRight size={16} stroke-width={1.5} aria-hidden="true"/>
+      </button>
+    </li>
+  </template>
+</section>
+<style>
+  #actual-panel { font-variant-numeric: tabular-nums; }
+  header, .heading, button, #actual-pages { display: flex; align-items: center; gap: 5px; }
+  header, .heading { justify-content: space-between; }
+  h3 { font: 400 20px/1.45 var(--serif); }
+  button { min-height: 44px; font-size: 14px; color: var(--wine); }
+  dl { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding-block: 20px; margin: 20px 0 24px; border-radius: 5px; background: var(--soft); }
+  dl div { padding-inline: clamp(18px,3.4vw,40px); }
+  dl div + div { border-left: 1px solid var(--line); }
+  dd { margin: 5px 0; font: 500 clamp(20px,4.9vw,27px)/1.35 var(--sans); letter-spacing: -.035em; }
+  dt, small, p, #actual-page { font: 400 13px/1.6 var(--sans); color: var(--subtle); overflow-wrap: anywhere; }
+  small { display: block; }
+  h3 small { display: inline; margin-left: 4px; }
+  .filters { display: grid; grid-template-columns: minmax(0,1fr) 158px 200px; gap: 10px; margin: 10px 0; scroll-margin-top: calc(var(--admin-offset) + 10px); }
+  label { display: flex; align-items: center; position: relative; }
+  label :global(svg) { position: absolute; left: 14px; }
+  #actual-list { margin-top: 18px; border-top: 1px solid var(--line); }
+  li button { width: 100%; display: grid; grid-template-columns: 1.4fr 1fr 1fr auto; gap: 14px; padding: 16px; text-align: left;
+    color: var(--ink); border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+  .person bdi { font-size: 16px; font-weight: 550; }
+  .gift { text-align: right; color: var(--wine); }
+  li :global(svg) { color: var(--subtle); }
+  #actual-empty { text-align: center; padding: 32px 0; }
+  #actual-reset { margin: 8px auto 0; }
+  #actual-pages { margin-top: 12px; gap: 18px; justify-content: center; }
+  #actual-error { margin-top: 20px; }
+  @media (hover:hover) {
+    li button:hover { background: var(--soft); }
+    #actual-pending:hover { text-decoration: underline; text-underline-offset: 4px; }
+  }
+  @media (max-width:740px) {
+    dl { padding-block: 16px; margin: 16px 0; }
+    dl div { text-align: center; padding-inline: 3px; }
+    dt, small, p, #actual-page { font-size: 12px; }
+    .filters { grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); gap: 8px; }
+    label { grid-column: 1/-1; }
+    li button { grid-template-columns: 1.15fr 1fr 1fr auto; gap: 5px; padding: 13px 2px; font-size: 13px; }
+    .person bdi { font-size: 14px; }
+    #actual-pending { font-size: 13px; }
+  }
+  @media(max-width:380px) {
+    #actual-panel #actual-add { padding-inline: 10px; }
+    #actual-panel #actual-filter { font-size: 14px; }
+    h3 { font-size: 18px; }
+  }
+</style>

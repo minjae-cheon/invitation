@@ -2,7 +2,7 @@
 import {
   Camera, Ribbon, Sparkles, Footprints, Plane, HandHeart, House, Users, Mail, Shirt, Flower, ContactRound,
   Mic, Utensils, Brush, Flower2, Scissors, Smartphone, ChevronDown, ChevronRight, Notebook, Plus,
-  Pencil, Trash, Church, RotateCcw, ListPlus, Paperclip,
+  Pencil, Trash, Church, ListPlus, Paperclip,
 } from '@lucide/astro'
 import { phases, tasks } from '../data/preparation'
 import DayRoute from './DayRoute.astro'
@@ -39,6 +39,7 @@ const icons: Record<string, typeof Camera> = {
       <h3>{title}</h3>
       {tasks.filter(t => t.phase === phase).map(task => {
         const Icon = icons[task.id]
+        const checklistOnly = task.id === 'home'
         return (
           <details data-task={task.id}>
             <summary>
@@ -46,15 +47,23 @@ const icons: Record<string, typeof Camera> = {
               <span class="label">
                 <span class="name">{task.title}
                   {task.optional && <small>선택</small>}
-                  <span data-has-note hidden><Notebook size={14} aria-label="메모 있음"/></span>
-                  <span data-has-doc><Paperclip size={14} aria-label="첨부파일 있음"/></span>
+                  {!checklistOnly && <>
+                    <span data-has-note hidden><Notebook size={14} aria-label="메모 있음"/></span>
+                    <span data-has-doc><Paperclip size={14} aria-label="첨부파일 있음"/></span>
+                  </>}
                 </span>
                 <span class="next"></span>
               </span>
               <ChevronDown size={17} class="angle"/>
             </summary>
             {task.id === 'route' && <DayRoute/>}
-            <PreparationRecord task={task}/>
+            {!checklistOnly && <PreparationRecord task={task}/>}
+            {task.id === 'guests' && (
+              <button type="button" data-prep-panel="plan"><Users size={16}/>예상 하객 명단 열기<ChevronRight size={15}/></button>
+            )}
+            {task.id === 'trip' && (
+              <button type="button" data-prep-panel="honeymoon"><Plane size={16}/>신혼여행 일정 열기<ChevronRight size={15}/></button>
+            )}
             <fieldset data-prep-form data-inline={task.id} disabled>
               <legend class="sr-only">{task.title} 할 일</legend>
               <header>
@@ -62,33 +71,50 @@ const icons: Record<string, typeof Camera> = {
                 <button type="button" data-inline-order aria-label={task.title + ' 할 일 순서 편집'} aria-haspopup="dialog" hidden>순서 편집</button>
                 <button type="button" data-inline-add aria-label={task.title + ' 할 일 추가'} aria-haspopup="dialog"><Plus size={16}/>할 일 추가</button>
               </header>
+              <div class="connections" hidden>
+                <h5>연결된 할 일</h5>
+                <ul data-connections></ul>
+              </div>
               <ul data-inline-list></ul>
               <p data-inline-empty hidden>아직 등록한 할 일이 없어요.</p>
-              <button type="button" data-inline-recover hidden><RotateCcw size={15}/>기본 할 일 복원</button>
               <p data-inline-error role="alert"></p>
             </fieldset>
-            <fieldset data-prep-form disabled>
-              <legend class="sr-only">{task.title} 참고 메모</legend>
-              <div class="entries">
-                <button data-note-toggle type="button" aria-expanded="false" aria-controls={'notes-' + task.id}>
-                  <Notebook size={16}/>참고 메모<span data-note-count></span><ChevronDown size={15}/>
-                </button>
-                <div id={'notes-' + task.id} hidden>
-                  <ul data-list="memo"></ul>
-                  <form data-add="memo" autocomplete="off">
-                    <textarea rows="1" maxlength="500" required placeholder={task.id === 'venue' ? '주차 안내, 상담 중 들은 팁 등' : '나중에 다시 볼 정보나 아이디어'} aria-label={task.title + ' 참고 메모'}></textarea>
-                    <button type="submit" aria-label="메모 추가"><Plus size={16}/>추가</button>
-                  </form>
+            {!checklistOnly && (
+              <fieldset data-prep-form disabled>
+                <legend class="sr-only">{task.title} 참고 메모</legend>
+                <div class="entries">
+                  <button data-note-toggle type="button" aria-expanded="false" aria-controls={'notes-' + task.id}>
+                    <Notebook size={16}/>참고 메모<span data-note-count></span><ChevronDown size={15}/>
+                  </button>
+                  <div id={'notes-' + task.id} hidden>
+                    <ul data-list="memo"></ul>
+                    <form data-add="memo" autocomplete="off">
+                      <textarea rows="1" maxlength="500" required placeholder={task.id === 'venue' ? '주차 안내, 상담 중 들은 팁 등' : '나중에 다시 볼 정보나 아이디어'} aria-label={task.title + ' 참고 메모'}></textarea>
+                      <button type="submit" aria-label="메모 추가"><Plus size={16}/>추가</button>
+                    </form>
+                  </div>
                 </div>
-              </div>
-              {task.optional && <button type="button" data-skip={task.id}>이번엔 생략</button>}
-              <p data-feedback role="status"></p>
-            </fieldset>
+                {task.optional && <button type="button" data-skip={task.id}>이번엔 생략</button>}
+                <p data-feedback role="status"></p>
+              </fieldset>
+            )}
           </details>
         )
       })}
     </section>
   ))}
+  <details id="home-history" hidden>
+    <summary><Notebook size={16}/>이전 신혼집·혼수 기록<ChevronDown size={16} class="angle"/></summary>
+    <ul></ul>
+  </details>
+  <template id="todo-connection">
+    <li>
+      <button type="button" data-related-todo>
+        <span data-owner></span><span class="subject"></span><ChevronRight size={15}/>
+        <small data-answer hidden></small>
+      </button>
+    </li>
+  </template>
   <template id="prep-entry">
     <li data-item>
       <span data-text></span>
@@ -148,6 +174,9 @@ const icons: Record<string, typeof Camera> = {
   [data-phase] { margin-top: 32px; }
   h3 { font: 400 21px/1.5 var(--serif); color: var(--wine); border-bottom: 1px solid var(--line); padding-bottom: 10px; }
   details { border-bottom: 1px solid var(--line); scroll-margin-top: calc(var(--admin-offset) + 12px); }
+  #home-history { margin-top: 18px; }
+  #home-history summary { font-size: 14px; min-height: 48px; color: var(--subtle); }
+  #home-history ul { font-size: 14px; line-height: 1.7; padding: 0 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
   [data-skip] { display: block; margin-left: auto; min-height: 44px; color: var(--subtle); font-size: 14px; }
   summary {
     display: grid; align-items: center; grid-template-columns: 28px minmax(0,1fr) 17px; gap: 14px;
@@ -179,12 +208,32 @@ const icons: Record<string, typeof Camera> = {
   #prep-panel { container-type: inline-size; }
   [data-inline] { margin: 0 10px 14px; container-type: inline-size; min-width: 0; }
   [data-inline] header { margin: 0; flex-wrap: wrap; gap: 0 8px; }
+  [data-prep-panel] {
+    display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+    min-height: 44px; font-size: 14px; color: var(--wine); margin: -8px 0 10px;
+  }
+  .connections { border-radius: 6px; background: var(--soft); margin: 2px 0 10px; padding: 6px 12px; }
+  h5 { font-size: 12px; font-weight: 500; color: var(--subtle); padding-top: 3px; }
+  [data-inline] [data-related-todo] {
+    width: 100%; display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 2px 10px; text-align: left;
+    padding: 7px 0; font-size: 13px; color: var(--ink);
+  }
+  [data-connections] li + li { border-top: 1px solid var(--line); }
+  [data-related-todo] [data-owner] { color: var(--wine); font-size: 12px; }
+  [data-related-todo] :global(svg) { color: var(--subtle); }
+  [data-related-todo] .subject, [data-answer] { overflow-wrap: anywhere; }
+  [data-answer] { grid-column: 1 / -1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  [data-related-todo]:hover .subject, [data-prep-panel]:hover { text-decoration: underline; text-underline-offset: 3px; }
+  @container (max-width: 470px) {
+    [data-inline] [data-related-todo] { grid-template-columns: minmax(0,1fr) auto; }
+    [data-related-todo] .subject { grid-column: 1; }
+    [data-related-todo] :global(svg) { grid-column: 2; grid-row: 1 / 3; }
+  }
   [data-inline-order] { margin-left: auto; }
   [data-remaining], [data-inline-empty] { color: var(--subtle); font-size: 13px; font-weight: 400; }
   [data-remaining] { margin-left: 5px; }
   [data-inline-empty] { margin: 8px 0; }
   [data-inline-list] { border-top: 1px solid var(--line); }
-  [data-inline] button[data-inline-recover] { font-size: 13px; margin-right: 10px; }
   [data-inline-error]:not(:empty) { color: #a03521; font-size: 14px; margin-top: 6px; }
   [data-inline] button { display: inline-flex; align-items: center; gap: 6px; color: var(--wine); font-size: 14px; min-height: 44px; }
   [data-note-toggle] {

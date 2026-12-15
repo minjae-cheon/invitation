@@ -4,9 +4,9 @@ import { wedding } from '../src/data/wedding.ts'
 import { arrangeDocuments, nextDocumentLayout, validateDocumentName } from '../src/lib/document-layout.ts'
 import {
   checkTodo, describe, dueText, fieldValue, initialPrep, progress, removeMemo, removeTodo,
-  restoreTodos, saveMemo, saveTodo, setField, setTodoResult, setTodoSchedule, stepKey,
+  saveMemo, saveTodo, setField, setTodoResult, setTodoSchedule, stepKey,
   deadlineStatus, organizeRoute, seoulNow, timeline, todoMonth, toggle,
-  hasResult, routeField, setResultImages, groupReviews, orderedTodos, setTodoOrder,
+  hasResult, resultField, setResultImages, groupReviews, orderedTodos, setTodoOrder, setTodoLink,
 } from '../src/lib/preparation.ts'
 
 // The private object key stays stable when its visible label or position changes.
@@ -85,7 +85,7 @@ assert.deepEqual(prior.completed, ['venue', 'studio'])
 
 // Empty categories still accept new follow-ups.
 const booking = initialPrep()
-for (const [step] of venue.steps) removeTodo(booking, venue, stepKey(venue, step))
+for (const { id } of progress(booking).items[0].todos) removeTodo(booking, venue, id)
 assert.equal(progress(booking).items[0].todos.length, 0)
 const followUp = saveTodo(booking, venue, '최종 인원 전달')
 setTodoSchedule(booking, venue, followUp, '2027-05-01', '')
@@ -136,7 +136,7 @@ for (const task of tasks) {
   const keys = task.fields.map(f => f.key)
   const main = task.fields.filter(f => !f.extra)
   assert(main.length >= 3 && main.length <= 6)
-  if (task !== venue) assert(task.infoTitle)
+  if (task !== venue && task.id !== 'home') assert(task.infoTitle)
   const additional = task.fields.filter(f => f.extra)
   if (additional.length) assert.deepEqual(additional.map(f => f.key), ['contact', 'contractTotal', 'prepaid'])
   assert.equal(new Set(keys).size, keys.length)
@@ -186,7 +186,7 @@ assert.throws(() => saveMemo(draft, guests, '엉뚱한 항목', second))
 assert.throws(() => saveMemo(draft, studio, ' '))
 assert.throws(() => saveMemo(draft, studio, '가'.repeat(501)))
 
-// Default steps can be renamed, removed and restored. Custom steps use their own IDs.
+// Removing a default leaves its tombstone and existing records intact.
 const original = item(studio).todos[0].id
 setTodoResult(draft, studio, original, '  일정 확인\n보정본은 별도 문의  ')
 assert.equal(item(studio).todos[0].result, '일정 확인\n보정본은 별도 문의')
@@ -198,7 +198,7 @@ assert(item(studio).todos[0].edited && item(studio).todos[0].checked)
 for (const todo of item(studio).todos) removeTodo(draft, studio, todo.id)
 assert.equal(item(studio).todos.length, 0)
 assert.equal(item(studio).count, 0)
-assert(item(studio).canRestore)
+assert(draft.details.studio.removed.includes(original))
 assert.throws(() => checkTodo(draft, studio, original, true))
 assert.throws(() => setTodoResult(draft, studio, original, '숨긴 할 일'))
 const todo = saveTodo(draft, studio, '휴가 신청')
@@ -219,11 +219,10 @@ assert.throws(() => saveTodo(draft, studio, '가'.repeat(201)))
 removeTodo(draft, studio, todo)
 assert(!Object.hasOwn(draft.details.studio.results, todo))
 assert(!draft.checked.includes(todo))
-restoreTodos(draft, studio)
-assert.equal(item(studio).canRestore, false)
-assert(item(studio).todos[0].checked)
-assert.equal(item(studio).todos[0].text, '촬영일 조정')
-assert.equal(item(studio).todos[0].result, '일정 확인\n보정본은 별도 문의')
+assert(!item(studio).todos.some(todo => todo.id === original))
+assert(draft.checked.includes(original))
+assert.equal(draft.details.studio.edits[original], '촬영일 조정')
+assert.equal(draft.details.studio.results[original], '일정 확인\n보정본은 별도 문의')
 setTodoSchedule(draft, studio, same, '2027-03-05', '')
 setTodoResult(draft, studio, same, '승인됨')
 checkTodo(draft, studio, same, true)
@@ -233,7 +232,7 @@ setTodoResult(draft, studio, same, '  ')
 assert.equal(item(studio).todos.at(-1).result, undefined)
 assert.equal(item(studio).todos.at(-1).date, '2027-03-05')
 assert.equal(item(studio).todos.at(-1).id, same)
-assert.equal(item(studio).todos.length, studio.steps.length + 1)
+assert.equal(item(studio).todos.length, 1)
 assert.deepEqual(progress(JSON.parse(JSON.stringify(draft))), progress(draft))
 assert.deepEqual(item(guests).memos, [])
 assert.deepEqual(old.notes, { studio: '남긴 메모' })
@@ -272,22 +271,23 @@ assert.equal(progress(routeDraft).items.find(row => row.task === route).memos[0]
 assert(!Object.hasOwn(routeDraft, 'completed'))
 assert.deepEqual(organizeRoute(routeDraft), routeDraft)
 assert.deepEqual(organizeRoute({ ...previousRoute, completed: ['dress'] }).completed, ['dress'])
-restoreTodos(routeDraft, tasks.find(t => t.id === 'makeup'))
-assert.equal(routeEntry('makeup.finish').result, '8시까지')
+assert(routeDraft.details.makeup.removed.includes('makeup.finish'))
+assert.equal(routeDraft.details.makeup.results['makeup.finish'], '8시까지')
 assert.deepEqual(previousRoute, routeBefore)
 
 // Record the answer once. The appointment and the task's deadline are independent.
 const linkedRoute = structuredClone(routeDraft)
+delete linkedRoute.details.makeup.removed
 for (const [id, value] of [['venue.arrival', '09:15'], ['dress.change', '메이크업 숍'], ['makeup.finish', '08:40']]) {
-  const { task, field } = routeField(id)
+  const { task, field } = resultField(id)
   setField(linkedRoute, task, field.key, value)
   const todo = timeline(linkedRoute).find(e => e.todo.id === id).todo
-  assert.equal(todo.routeField.value, value)
+  assert.equal(todo.resultField.value, value)
   assert(hasResult(todo))
-  assert.equal(todo.date, routeEntry(id).date)
+  assert.equal(todo.date, routeEntry(id)?.date)
 }
-assert(!routeField('venue.contract'))
-assert.equal(routeEntry('venue.arrival').routeField.value, '09:30')
+assert(!resultField('venue.contract'))
+assert.equal(routeEntry('venue.arrival').resultField.value, '09:30')
 
 // Private photo links behave like text results without embedding any file contents.
 const illustrated = initialPrep()
@@ -306,9 +306,9 @@ setTodoResult(illustrated, venue, photoStep, '확인')
 checkTodo(illustrated, venue, photoStep, true)
 removeTodo(illustrated, venue, photoStep)
 assert(!photoTodo())
-restoreTodos(illustrated, venue)
-assert.deepEqual(photoTodo().resultImages, [a, b])
-assert(photoTodo().checked)
+assert.deepEqual(illustrated.details.venue.resultImages[photoStep], [a, b])
+assert(illustrated.checked.includes(photoStep))
+delete illustrated.details.venue.removed
 setResultImages(illustrated, venue, photoStep, [])
 assert(!photoTodo().resultImages)
 assert.equal(photoTodo().result, '확인')
@@ -398,15 +398,14 @@ for (const [date, time] of [['', '12:00'], ['2027-02-29', ''], ['2027-04-31', ''
 assert.throws(() => setTodoSchedule(schedule, studio, event, '2027-01-01', ''))
 assert.deepEqual(schedule, valid)
 
-// Restore hidden defaults with their original checks, edits and time. Removing custom entries also clears their schedules.
+// Hidden defaults keep their original checks, edits and time. Removing custom entries also clears their schedules.
 saveTodo(schedule, studio, '촬영 일정 확정', 'studio.schedule')
 removeTodo(schedule, studio, 'studio.schedule')
 assert.equal(entry('studio.schedule'), undefined)
 assert.throws(() => setTodoSchedule(schedule, studio, 'studio.schedule', '', ''))
-restoreTodos(schedule, studio)
-assert.equal(entry('studio.schedule').todo.text, '촬영 일정 확정')
-assert.equal(entry('studio.schedule').todo.time, '09:05')
-assert(entry('studio.schedule').todo.checked)
+assert.equal(schedule.details.studio.edits['studio.schedule'], '촬영 일정 확정')
+assert.equal(schedule.details.studio.schedules['studio.schedule'].time, '09:05')
+assert(schedule.checked.includes('studio.schedule'))
 setTodoSchedule(schedule, venue, event, '', '')
 assert.equal(entry(event).todo.date, undefined)
 setTodoSchedule(schedule, venue, event, '2028-02-29', '00:00')
@@ -415,6 +414,90 @@ assert.deepEqual(timeline(JSON.parse(JSON.stringify(schedule))), timeline(schedu
 removeTodo(schedule, venue, event)
 assert.equal(entry(event), undefined)
 assert(!JSON.stringify(schedule).includes(event))
+
+// Keep existing home data but show only the move task and any manually added rows.
+const home = tasks.find(task => task.id === 'home')
+assert.deepEqual(home.steps, [['move', '이사 여부 협의하기']])
+const homeData = initialPrep()
+setField(homeData, home, 'goods', '기존 혼수 정보')
+saveMemo(homeData, home, '입주 메모')
+removeTodo(homeData, home, 'home.move')
+const homeExtra = saveTodo(homeData, home, '주소 변경 신청')
+const priorHome = progress(organizeRoute(homeData)).items.find(row => row.task === home)
+assert.deepEqual(priorHome.todos.map(todo => todo.id), [homeExtra])
+assert.equal(priorHome.memos[0].text, '입주 메모')
+assert.equal(fieldValue(homeData, home, 'goods'), '기존 혼수 정보')
+
+// A contact task has one owner, keeps its original storage key, and links
+// back to the category that needs the answer. No writes on first load.
+const connected = {
+  ...initialPrep(), checked: ['tasting.reserve'],
+  details: { tasting: {
+    edits: { 'tasting.reserve': '예약한 날짜 다시 묻기' },
+    schedules: { 'tasting.reserve': { date: '2027-04-13', time: '12:30' } },
+    resultImages: { 'tasting.reserve': [routePhoto] },
+    results: { 'tasting.reserve': '문자 답변' },
+  } },
+  todoOrder: ['tasting.reserve', 'guests.guarantee'],
+}
+const unmodified = structuredClone(connected)
+const linked = id => timeline(connected).find(e => e.todo.id === id)
+for (const [id, section] of Object.entries({
+  'tasting.reserve': 'tasting', 'guests.guarantee': 'guests', 'family.replace': 'family', 'family.apply': 'family',
+})) {
+  assert.equal(linked(id).task, venue)
+  assert.equal(linked(id).todo.related.id, section)
+  assert.equal(timeline(connected).filter(e => e.todo.id === id).length, 1)
+}
+assert.deepEqual(orderedTodos(connected).slice(0, 2).map(e => e.todo.id), connected.todoOrder)
+assert.equal(linked('studio.rush').todo.related.id, 'cards')
+assert.equal(linked('flowers.choose').todo.related.id, 'dress')
+assert.equal(linked('tasting.visit').task, tasting)
+assert.equal(linked('tasting.reserve').todo.text, '예약한 날짜 다시 묻기')
+assert.equal(linked('tasting.reserve').todo.result, '문자 답변')
+assert.equal(linked('tasting.reserve').todo.time, '12:30')
+assert(linked('tasting.reserve').todo.checked)
+assert.deepEqual(linked('tasting.reserve').todo.resultImages, [routePhoto])
+assert.deepEqual(connected, unmodified)
+for (const [id, field, value] of [
+  ['tasting.reserve', 'date', '2027-04-22'], ['guests.guarantee', 'deadline', '2027-06-03'],
+  ['family.replace', 'replace', '가족 1명 대체 가능'], ['studio.finish', 'retouchDate', '2027-05-10'],
+]) {
+  const target = resultField(id)
+  assert.equal(target.field.key, field)
+  setField(connected, target.task, field, value)
+  assert.equal(linked(id).todo.resultField.value, value)
+}
+assert.equal(linked('tasting.reserve').todo.date, '2027-04-13')
+setTodoResult(connected, venue, 'tasting.reserve', '통화 완료')
+removeTodo(connected, venue, 'tasting.reserve')
+assert(!linked('tasting.reserve'))
+assert(connected.details.tasting.removed.includes('tasting.reserve'))
+assert.equal(connected.details.tasting.results['tasting.reserve'], '통화 완료')
+assert(connected.checked.includes('tasting.reserve'))
+assert.deepEqual(connected.details.tasting.resultImages['tasting.reserve'], [routePhoto])
+const relinked = saveTodo(connected, guests, '웨딩홀 연락')
+assert.equal(linked(relinked).task, guests)
+setTodoLink(connected, relinked, 'venue', 'guests')
+assert.equal(linked(relinked).task, venue)
+assert.equal(linked(relinked).todo.related, guests)
+checkTodo(connected, venue, relinked, true)
+setTodoSchedule(connected, venue, relinked, '2027-05-23', '')
+setTodoResult(connected, venue, relinked, '도착 시간 조율')
+assert.equal(linked(relinked).todo.result, '도착 시간 조율')
+assert.equal(linked(relinked).todo.date, '2027-05-23')
+assert(linked(relinked).todo.checked)
+assert.throws(() => setTodoLink(connected, relinked, 'venue', 'venue'))
+assert.throws(() => setTodoLink(connected, relinked, 'venue', 'invalid'))
+setTodoLink(connected, relinked, 'guests', '')
+assert.equal(linked(relinked).task, guests)
+assert(!linked(relinked).todo.related)
+assert(!connected.todoLinks[relinked])
+setTodoLink(connected, relinked, 'studio', 'venue')
+removeTodo(connected, studio, relinked)
+assert(!connected.todoLinks[relinked] && !linked(relinked))
+assert.deepEqual(timeline(JSON.parse(JSON.stringify(connected))), timeline(connected))
+
 // Presentation-only ordering is independent of deadlines, IDs and photo references.
 const orderData = initialPrep()
 const one = saveTodo(orderData, venue, '블로그에 웨딩홀 계약 후기 작성')
@@ -454,4 +537,4 @@ removeTodo(orderData, venue, two)
 assert(!orderData.todoOrder.includes(two))
 assert.deepEqual(reviewSets(orderData), [[three, one]])
 assert(orderedTodos(orderData).some(e => e.todo.id === otherReview))
-console.log('Verified chronological preparation categories, v1 compatibility, venue, fields, timeline, edits, restored checks, deadlines, manual order and review groups')
+console.log('Verified chronological preparation categories, v1 compatibility, venue, fields, timeline, edits, linked records, archived checks, deadlines, manual order and review groups')

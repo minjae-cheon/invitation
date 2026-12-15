@@ -4,17 +4,20 @@ import {
 } from '../lib/rsvp-admin'
 
 import { renderBoard } from './plan-board'
+import { setupHoneymoon } from './honeymoon'
+import { setupPrintAllowance } from './plan-costs'
 import { setupDocuments } from './admin-documents'
 import { setupGallery } from './admin-gallery'
-import { setupPreparation, loadPreparation, clearPreparation, resolveVenue, setVenueContract, setPrepBusy } from './preparation'
+import { setupPreparation, tripFields, loadPreparation, clearPreparation, resolveVenue, setVenueContract, setPrepBusy } from './preparation'
 import { captureTransfer, setupSource, closeSource, sourceError } from './plan-source'
 import { setupGuestEditor } from './guest-editor'
-import { setupContractEditor, setupVenueContract } from './contract-editor'
-import { importVenue } from '../lib/venue-contract'
-import { emptyPlan, changeGuest } from '../lib/plan-edit'
+import { setupVenueContract } from './contract-editor'
+import { importVenue, canImportTerms } from '../lib/venue-contract'
+import { emptyPlan, changeGuest, removeFromList, replaceInvitations } from '../lib/plan-edit'
 import { normalizeName as normal, type PlanRow, type WeddingPlan } from '../lib/wedding-plan'
 
 let snapshot: PlanSnapshot | null = null
+let importedDemo = false
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const login = get<HTMLFormElement>('login')
 const email = get<HTMLInputElement>('email')
@@ -47,7 +50,27 @@ const gallery = setupGallery(() => {
   lock()
   notify('갤러리 접근 권한을 확인할 수 없어요. 관리자 계정으로 다시 로그인해 주세요.')
   void signOut()
+}, {
+  paths: () => snapshot?.plan?.snapFavorites ?? [],
+  async set(path, liked) {
+    if (!snapshot) throw new Error('저장된 하트를 불러올 수 없어요. 새로고침해 주세요.')
+    const plan = snapshot.plan ?? emptyPlan()
+    const paths = new Set(plan.snapFavorites)
+    if (liked) paths.add(path)
+    else paths.delete(path)
+    if (!await saveEdit({ ...plan, snapFavorites: [...paths] }, '', false, true)) {
+      throw new Error('하트를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.')
+    }
+  },
 })
+
+const honeymoon = setupHoneymoon(itinerary => {
+  return saveEdit({ ...(snapshot?.plan ?? emptyPlan()), itinerary }, '여행 일정을 저장했어요.')
+}, () => openPreparation('trip'))
+
+function showItinerary() {
+  honeymoon.paint(snapshot ? snapshot.plan?.itinerary ?? [] : null, tripFields())
+}
 
 function switchPanel(id: string, updateUrl = false) {
   if (dashboard.dataset.view === 'gallery-panel' && id !== 'gallery-panel') gallery.clear()
@@ -59,6 +82,7 @@ function switchPanel(id: string, updateUrl = false) {
   }
   if (updateUrl) history.replaceState(null, '', '#' + id.replace(/-panel$/, ''))
   if (id === 'gallery-panel') void gallery.load()
+  if (id === 'honeymoon-panel') showItinerary()
   if (window.scrollY > dashboard.offsetTop) window.scrollTo(0, dashboard.offsetTop)
 }
 
@@ -95,9 +119,10 @@ function lock() {
   session++
   rows = []
   snapshot = null
+  importedDemo = false
   closeSource()
   guestEditor.clear()
-  contractEditor.clear()
+  honeymoon.clear()
   venueContract.fill(null, true)
   documents.clear()
   clearPreparation()
@@ -192,7 +217,7 @@ function showRows() {
 
 async function refresh({ loadPlan = false, reset = false } = {}) {
   const ticket = session
-  const nextRows = await listResponses(!demo || !snapshot?.revision)
+  const nextRows = await listResponses(!demo || !importedDemo)
   if (ticket !== session) return false
   let warning = ''
   if (loadPlan && (!demo || !snapshot || reset)) {
@@ -235,7 +260,7 @@ async function refresh({ loadPlan = false, reset = false } = {}) {
 
 // Reuse the existing admin-only snapshot and its revision for all edits.
 // Keep a failed edit in the form. The database rejects stale revisions.
-async function saveEdit(plan: WeddingPlan, message: string, added = false) {
+async function saveEdit(plan: WeddingPlan, message: string, added = false, favoritesOnly = false) {
   if (busy || !snapshot) return false
   let saved = false
   let failure: unknown
@@ -245,6 +270,12 @@ async function saveEdit(plan: WeddingPlan, message: string, added = false) {
     try {
       const result = await saveSnapshot(base.revision, plan)
       if (snapshot !== base || dashboard.hidden) return
+      // Updating a heart leaves open forms and the row references they edit intact.
+      if (favoritesOnly) {
+        snapshot = { ...result, plan }
+        saved = true
+        return
+      }
       snapshot = result
       syncContract()
       renderBoard(snapshot, rows, openReview, openGuest, false, added)
@@ -258,15 +289,21 @@ async function saveEdit(plan: WeddingPlan, message: string, added = false) {
   if (failure) throw failure
   return saved
 }
-const guestEditor = setupGuestEditor((selected, next) => {
-  const plan = changeGuest(snapshot?.plan ?? emptyPlan(), selected, next)
+const guestEditor = setupGuestEditor((selected, next, list) => {
+  const record = !next && selected ? removeFromList(selected, list) : next
+  const plan = changeGuest(snapshot?.plan ?? emptyPlan(), selected, record)
+  if (list === 'actual') return saveEdit(plan, next ? '당일 기록을 저장했어요.' : '당일 기록을 지웠어요.', !selected)
   return saveEdit(plan, !next ? '명단에서 삭제했어요.' : selected ? '변경 내용을 저장했어요.' : '하객을 추가했어요.', !selected)
 })
 const saveContract = (contract: WeddingPlan['contract']) =>
   saveEdit({ ...(snapshot?.plan ?? emptyPlan()), contract }, '계약 정보를 저장했어요.')
-const contractEditor = setupContractEditor(saveContract)
 const venueContract = setupVenueContract(saveContract)
+setupPrintAllowance(extraCopies => {
+  const plan = snapshot?.plan ?? emptyPlan()
+  return saveEdit({ ...plan, contract: { ...plan.contract, extraCopies } }, '청첩장 여분을 저장했어요.')
+})
 function syncContract() {
+  if (dashboard.dataset.view === 'honeymoon-panel') showItinerary()
   const contract = snapshot ? resolveVenue((snapshot.plan ?? emptyPlan()).contract) : null
   setVenueContract(contract)
   venueContract.fill(contract)
@@ -274,33 +311,43 @@ function syncContract() {
 }
 function openGuest(row: PlanRow | null) {
   if (busy || !snapshot) return
-  const side = get<HTMLSelectElement>('plan-side').value === 'bride' ? 'bride' : 'groom'
-  guestEditor.open(snapshot.plan?.rows ?? [], row, side, get('plan-sheet').dataset.mode === 'results')
+  const actual = dashboard.dataset.view === 'actual-panel'
+  const side = get<HTMLSelectElement>(actual ? 'actual-side' : 'plan-side').value === 'bride' ? 'bride' : 'groom'
+  guestEditor.open(snapshot.plan?.rows ?? [], row, side, actual ? 'actual' : 'expected')
 }
-get('plan-contract').onclick = get('cost-edit').onclick = () => {
-  if (!snapshot) return notify('계약 정보를 불러오지 못했어요. 비용·정산에서 새로고침해 주세요.')
-  if (!busy) contractEditor.open(resolveVenue((snapshot.plan ?? emptyPlan()).contract))
+function openPreparation(item: 'venue' | 'trip') {
+  switchPanel('prep-panel', true)
+  const section = document.querySelector<HTMLDetailsElement>('details[data-task="' + item + '"]')!
+  section.open = true
+  const target = item === 'venue' ? get('venue-toggle') : section.querySelector('summary')!
+  if (item === 'venue' && target.getAttribute('aria-expanded') !== 'true') target.click()
+  target.focus({ preventScroll: true })
+  section.scrollIntoView({ block: 'start' })
 }
+get('cost-venue-link').onclick = () => openPreparation('venue')
 const startTransfer = setupSource(() => snapshot, plan => run(async () => {
   if (!snapshot) return
   const base = snapshot
-  if (plan) {
-    const current = resolveVenue((base.plan ?? emptyPlan()).contract)
-    plan = { ...plan, contract: importVenue(plan.contract, current) }
+  const existing = base.plan ?? emptyPlan()
+  const next = replaceInvitations(existing, plan?.rows ?? [])
+  if (plan && canImportTerms(existing.contract)) {
+    next.contract = importVenue(plan.contract, resolveVenue(existing.contract))
+    if (existing.contract.extraCopies != null) next.contract.extraCopies = existing.contract.extraCopies
   }
-  const result = await saveSnapshot(base.revision, plan)
+  const result = await saveSnapshot(base.revision, next)
   if (snapshot !== base || dashboard.hidden) return
   snapshot = result
   closeSource()
   // Keep live RSVP filters. When previewing a real file hide fictional replies.
   if (demo) {
+    importedDemo = true
     search.value = side.value = status.value = ''
     await refresh({ reset: true })
   } else {
     syncContract()
     renderBoard(snapshot, rows, openReview, openGuest, true)
   }
-  notify(!plan ? '저장한 하객 명단을 삭제했어요.' : demo ? '명단을 이 화면에 적용했어요.' : '새 하객 명단을 저장했어요.', true)
+  notify(!plan ? '예상 하객 명단을 삭제했어요.' : demo ? '명단을 이 화면에 적용했어요.' : '새 하객 명단을 저장했어요.', true)
 }))
 
 function previewTransfer() {
@@ -369,9 +416,8 @@ get('refresh').onclick = () => {
     await loadPreparation(view !== 'prep-panel' && view !== 'todo-panel')
     if (session !== ticket) return
     void documents.load()
-    if (view === 'gallery-panel') return void gallery.load()
     if (view === 'todo-panel') return
-    if (view === 'prep-panel') {
+    if (view === 'prep-panel' || view === 'gallery-panel') {
       if (!demo) {
         const next = await readSnapshot()
         if (session !== ticket) return
@@ -379,14 +425,16 @@ get('refresh').onclick = () => {
         syncContract()
         renderBoard(snapshot, rows, openReview, openGuest)
       }
+      if (dashboard.dataset.view === 'gallery-panel') void gallery.load()
       return
     }
     if (await refresh({ loadPlan: true })) notify(demo ? '이 탭의 응답을 새로고침했어요.' : '저장한 명단과 응답을 불러왔어요.', true)
   })
 }
 get('reset').onclick = () => run(async () => {
-  if (snapshot?.revision && !window.confirm('현재 명단을 닫고 예시로 돌아갈까요?')) return
+  if (snapshot?.revision && !window.confirm('이 화면의 명단·계약·여행 일정과 하트 표시를 지우고 예시로 돌아갈까요?')) return
   resetSamples()
+  importedDemo = false
   snapshot = null
   search.value = side.value = status.value = ''
   await refresh({ loadPlan: true, reset: true })

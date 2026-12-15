@@ -12,9 +12,8 @@ function display(value: PlanContract[keyof PlanContract]) {
   return typeof value === 'number' ? value.toLocaleString('ko-KR') : String(value ?? '')
 }
 
-// Both editors write the same contract. Only touch fields this form actually
-// contains, so editing venue details also preserves the print order allowance.
-function bindContractFields(form: HTMLFormElement, error: HTMLElement, reveal?: (field: Control) => void) {
+// Only touch venue fields, preserving the separate print order allowance.
+function bindContractFields(form: HTMLFormElement, error: HTMLElement, reveal: (field: Control) => void) {
   const fields = form.querySelector('fieldset')!
   const original = fields.querySelector<HTMLElement>('[data-original-date]')!
   const controls = [...fields.querySelectorAll<Control>('input,select')]
@@ -40,7 +39,7 @@ function bindContractFields(form: HTMLFormElement, error: HTMLElement, reveal?: 
       if (next && previous && field.value !== before && field.value !== latest) {
         if (before !== latest) {
           conflicts.set(field, latest)
-          reveal?.(field)
+          reveal(field)
         }
         continue
       }
@@ -67,7 +66,7 @@ function bindContractFields(form: HTMLFormElement, error: HTMLElement, reveal?: 
         try {
           next[field.name as AmountKey] = whole(field.value, field.dataset.label!)
         } catch (problem) {
-          reveal?.(field)
+          reveal(field)
           field.setAttribute('aria-invalid', 'true')
           error.textContent = (problem as Error).message
           field.focus()
@@ -81,59 +80,6 @@ function bindContractFields(form: HTMLFormElement, error: HTMLElement, reveal?: 
     return next
   }
   return { fields, fill, read, dirty }
-}
-
-export function setupContractEditor(save: Save) {
-  const dialog = document.querySelector<HTMLDialogElement>('#contract-dialog')!
-  const form = dialog.querySelector('form')!
-  const error = form.querySelector<HTMLElement>('#contract-error')!
-  const submit = form.querySelector<HTMLButtonElement>('#contract-save')!
-  const close = form.querySelector<HTMLButtonElement>('#contract-close')!
-  const cancel = form.querySelector<HTMLButtonElement>('#contract-cancel')!
-  const editor = bindContractFields(form, error)
-  let current: PlanContract | null = null
-
-  function busy(value: boolean) {
-    editor.fields.disabled = close.disabled = cancel.disabled = submit.disabled = value
-    submit.textContent = value ? '저장 중…' : '계약 정보 저장'
-  }
-
-  function clear() {
-    current = null
-    dialog.close()
-    editor.fill(null)
-    busy(false)
-  }
-
-  function open(contract: PlanContract) {
-    current = { ...contract }
-    editor.fill(current)
-    dialog.showModal()
-    dialog.scrollTop = 0
-  }
-
-  close.onclick = cancel.onclick = clear
-  dialog.oncancel = event => { if (submit.disabled) event.preventDefault() }
-  dialog.onclose = () => { if (!dialog.open && current) clear() }
-  form.onsubmit = async event => {
-    event.preventDefault()
-    if (!current || submit.disabled) return
-    const initial = current
-    const next = editor.read(initial)
-    if (!next) return
-    busy(true)
-    try {
-      const saved = await save(next)
-      if (current !== initial) return
-      if (saved) clear()
-      else error.textContent = retry
-    } catch (problem) {
-      if (current === initial) error.textContent = problem instanceof Error ? problem.message : retry
-    } finally {
-      if (current === initial) busy(false)
-    }
-  }
-  return { open, clear }
 }
 
 export function setupVenueContract(save: Save) {

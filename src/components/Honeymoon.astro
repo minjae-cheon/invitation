@@ -1,0 +1,141 @@
+---
+import { BedDouble, ChevronRight, MapPin, Pencil, PlaneLanding, PlaneTakeoff, Plus, Trash, X } from '@lucide/astro'
+import { tripTypes } from '../lib/honeymoon'
+
+const bookings = [
+  [PlaneTakeoff, 'outbound', '가는 편'],
+  [PlaneLanding, 'inbound', '오는 편'],
+  [BedDouble, 'hotel', '숙소'],
+] as const
+---
+<section id="honeymoon-panel" aria-label="신혼여행" hidden>
+  <header>
+    <h2>신혼여행</h2>
+    <button type="button" id="trip-add" class="solid" aria-haspopup="dialog" disabled><Plus size={17}/>일정 추가</button>
+  </header>
+  <div class="overview">
+    <div class="heading">
+      <h3 id="trip-destination"></h3>
+      <button type="button" id="trip-info" aria-label="결혼 준비에서 여행 정보 열기">여행 정보<ChevronRight size={15}/></button>
+    </div>
+    <p id="trip-range"></p>
+    <dl hidden>
+      {bookings.map(([Icon, key, label]) => (
+        <div hidden>
+          <dt><Icon size={15} aria-hidden="true"/>{label}</dt>
+          <dd data-booking={key}></dd>
+        </div>
+      ))}
+    </dl>
+  </div>
+  <p id="trip-hint"></p>
+  <div id="trip-days"></div>
+  <template id="trip-day">
+    <section data-trip-day>
+      <div class="heading">
+        <h3><span data-day-number></span><span data-day-label></span></h3>
+        <button type="button" data-add-date aria-haspopup="dialog"><Plus size={15}/>추가</button>
+      </div>
+      <ol></ol>
+    </section>
+  </template>
+  <template id="trip-entry">
+    <li>
+      <button type="button" data-trip-entry aria-haspopup="dialog">
+        <span data-time></span>
+        <span class="entry">
+          <span class="subject"><small data-type></small><b data-title></b></span>
+          <span class="place"><MapPin size={13}/><span data-place></span></span>
+          <span data-memo></span>
+        </span>
+        <Pencil size={15} aria-hidden="true"/>
+      </button>
+    </li>
+  </template>
+</section>
+<dialog id="trip-dialog" aria-labelledby="trip-title">
+  <form id="trip-form" autocomplete="off">
+    <fieldset>
+      <header>
+        <h2 id="trip-title"></h2>
+        <button type="button" id="trip-close" aria-label="닫기"><X size={20}/></button>
+      </header>
+      <div class="fields">
+        <label class="wide">일정 이름 <span>필수</span>
+          <input name="title" maxlength="100" required placeholder="해변에서 일몰 보기"/>
+        </label>
+        <label>날짜<input type="date" name="date" max="9999-12-31"/></label>
+        <label>현지 시간<input type="time" name="time"/></label>
+        <p class="wide">아직 정하지 않았다면 날짜와 시간을 비워 두세요.</p>
+        <label class="wide">종류<select name="type">{tripTypes.map(type => <option>{type}</option>)}</select></label>
+        <label class="wide">장소<input name="place" maxlength="200" placeholder="장소 이름이나 주소"/></label>
+        <label class="wide">메모<textarea name="memo" maxlength="1000" rows="3" placeholder="예약 번호, 이동 방법 등"></textarea></label>
+      </div>
+      <p id="trip-error" role="alert"></p>
+      <footer>
+        <p id="trip-question" hidden>이 일정을 삭제할까요?</p>
+        <button type="button" id="trip-delete"><Trash size={15}/>삭제</button>
+        <button type="button" id="trip-cancel" class="muted">취소</button>
+        <button type="button" id="trip-confirm" class="solid" hidden>삭제하기</button>
+        <button type="submit" id="trip-save" class="solid">저장</button>
+      </footer>
+    </fieldset>
+  </form>
+</dialog>
+<style>
+  header, .heading, button, dt, footer, .subject, .place, [data-trip-day] h3 { display: flex; align-items: center; gap: 6px; }
+  header, .heading { justify-content: space-between; }
+  button { min-height: 44px; font-size: 14px; color: var(--wine); }
+  p, dt, small, .place { font-size: 13px; color: var(--subtle); }
+  .overview { background: var(--soft); padding: 10px clamp(14px,3vw,26px) 18px; border-radius: 8px; margin-top: 18px; overflow-wrap: anywhere; }
+  #trip-destination { font: 400 22px/1.5 var(--serif); }
+  #trip-info, .heading button, .place :global(svg) { flex: none; }
+  #trip-range { font-size: 14px; }
+  dl { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 14px; display: grid; gap: 6px; }
+  dl div { display: grid; grid-template-columns: 84px 1fr; align-items: baseline; font-size: 14px; }
+  #trip-hint { margin: 14px 0 18px; }
+  [data-trip-day] { margin-bottom: 20px; }
+  [data-trip-day] .heading { border-bottom: 1px solid var(--line); }
+  [data-trip-day] h3 { font-weight: 550; flex-wrap: wrap; font-size: 15px; gap: 0 12px; }
+  [data-day-number] { font-size: 13px; color: var(--wine); }
+  [data-day-number]:empty, [data-memo]:empty { display: none; }
+  ol { padding: 0; margin: 0; list-style: none; }
+  [data-trip-entry] { display: grid; grid-template-columns: 44px minmax(0,1fr) 18px; gap: clamp(20px,4vw,40px); padding: 16px 6px 16px 0; text-align: start; width: 100%; align-items: start; }
+  [data-time] { position: relative; font-variant-numeric: tabular-nums; font-weight: 500; line-height: 24px; }
+  li { position: relative; }
+  li:not(:last-child)::before, [data-time]::after { content: ''; position: absolute; left: calc(44px + clamp(10px,2vw,20px)); }
+  li:not(:last-child)::before { top: 28px; width: 1px; height: 100%; background: var(--line); }
+  [data-time]::after { top: 8px; transform: translateX(-50%); height: 8px; width: 8px; background: var(--wine); border-radius: 50%; }
+  [data-trip-entry] > :global(svg) { color: var(--subtle); margin-top: 4px; }
+  .entry { display: grid; gap: 4px; min-width: 0; color: var(--ink); overflow-wrap: anywhere; }
+  .subject { gap: 8px; align-items: start; line-height: 24px; }
+  .subject b { font-size: 15px; font-weight: 550; }
+  .subject small { flex: none; font-size: 12px; padding: 0 7px; background: var(--soft); border-radius: 4px; }
+  [data-memo] { white-space: pre-wrap; }
+  dialog { width: min(460px,94vw); max-height: 92dvh; overflow: auto; overscroll-behavior: contain; scroll-padding: 12px 0 90px; }
+  form { padding: 8px clamp(14px,4vw,24px) 0; }
+  fieldset { min-width: 0; }
+  dialog h2 { font: 400 23px/1.5 var(--serif); }
+  #trip-close { justify-content: end; width: 44px; }
+  .fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 12px 0; }
+  label { font-size: 14px; min-width: 0; }
+  label span { color: var(--wine); font-size: 12px; }
+  input, select, textarea { display: block; width: 100%; margin-top: 4px; }
+  textarea { padding: 10px; border: 1px solid; resize: vertical; background: white; }
+  .wide { grid-column: 1/-1; }
+  #trip-error { color: #943e30; }
+  footer { position: sticky; bottom: 0; border-top: 1px solid var(--line); background: var(--paper); justify-content: end; padding-block: 14px; flex-wrap: wrap; }
+  #trip-delete { margin-right: auto; }
+  #trip-question { margin-right: auto; }
+  :global(#organizer) #trip-confirm { background: #943e30; }
+  @media (hover:hover) {
+    .heading button:hover { text-decoration: underline; text-underline-offset: 3px; }
+    [data-trip-entry]:hover b { color: var(--wine); }
+  }
+  @media(max-width:380px) {
+    .fields { grid-template-columns: minmax(0,1fr); gap: 8px; }
+    #trip-destination { font-size: 19px; }
+    #trip-range { font-size: 13px; }
+    #trip-question { width: 100%; }
+  }
+</style>

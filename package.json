@@ -10,7 +10,7 @@
     "dev": "astro dev",
     "check": "astro check",
     "build": "astro build",
-    "test:dist": "node scripts/check-dist.mjs && node scripts/check-preparation.mjs && node scripts/check-excel-preview.mjs && npm run test:plan && npm run test:rsvp",
+    "test:dist": "node scripts/check-dist.mjs && node scripts/check-preparation.mjs && node scripts/check-excel-preview.mjs && node scripts/check-gallery-zip.mjs && node scripts/check-honeymoon.mjs && npm run test:plan && npm run test:rsvp",
     "test:plan": "node scripts/check-plan-import.mjs && node scripts/check-plan-edit.mjs && node scripts/check-plan-matches.mjs && node scripts/check-plan-costs.mjs",
     "preview": "astro preview",
     "test:rsvp": "node scripts/check-rsvp-db.mjs"
@@ -26,6 +26,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "@types/qrcode": "^1.5.6",
     "astro": "^7.5.1",
+    "fflate": "^0.8.4",
     "pdfjs-dist": "^6.5.438",
     "qrcode": "^1.5.4",
     "read-excel-file": "^9.3.27",

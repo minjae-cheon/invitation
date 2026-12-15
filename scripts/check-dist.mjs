@@ -28,7 +28,7 @@ function checkPage(route) {
   const url = new URL(route, site)
   if (route !== 'admin/') {
     assert(!html.includes('href="/invitation/admin/'), 'Keep admin separate from guest pages: ' + route)
-    assert.doesNotMatch(html, /\sid="(?:organizer|dashboard|plan-panel|plan-file|cost-panel|plan-dialog|guest-dialog|contract-dialog|prep-panel|todo-panel|todo-editor|reply-panel|gallery-panel|gallery-download|doc-viewer|doc-setup)"|\sdata-doc-scope=/,
+    assert.doesNotMatch(html, /\sid="(?:organizer|dashboard|plan-panel|actual-panel|honeymoon-panel|plan-file|cost-panel|plan-dialog|guest-dialog|contract-dialog|prep-panel|todo-panel|todo-editor|reply-panel|gallery-panel|gallery-download|doc-viewer|doc-setup)"|\sdata-doc-scope=/,
       'Do not render admin tools or document shelves on guest pages: ' + route)
   }
   assert(html.includes(`rel="canonical" href="${url.href}"`), `Wrong canonical URL for ${url.href}`)
@@ -47,7 +47,7 @@ const snap = checkPage('snap/')
 const admin = checkPage('admin/')
 assert.match(admin, /<form\b[^>]*id="login"[^>]*hidden/)
 assert.match(admin, /<section\b[^>]*id="dashboard"[^>]*hidden/)
-const panels = ['prep-panel', 'todo-panel', 'plan-panel', 'reply-panel', 'cost-panel', 'gallery-panel']
+const panels = ['prep-panel', 'todo-panel', 'plan-panel', 'reply-panel', 'actual-panel', 'cost-panel', 'gallery-panel', 'honeymoon-panel']
 assert.deepEqual([...admin.matchAll(/data-panel="([^"]+)"/g)].map(match => match[1]), panels)
 assert.match(admin, /<button\b[^>]*data-panel="prep-panel"[^>]*aria-pressed="true"/)
 assert.match(admin, /<section\b[^>]*id="todo-panel"[^>]*hidden/)
@@ -57,12 +57,14 @@ for (const id of ['responses', 'headcount', 'meals', 'suspected', 'exclude', 'di
   ...panels, 'prep-edit', 'prep-confirm', 'prep-cancel', 'prep-text', 'venue-toggle', 'venue-summary', 'prep-followups', 'prep-status', 'venue-contract',
   'session-check', 'venue-contract-form', 'venue-terms', 'todo-keep-note', 'todo-order', 'todo-order-dialog', 'todo-order-save', 'todo-sort',
   'doc-archive', 'doc-rename-dialog', 'doc-rename-input', 'doc-rename-save', 'doc-rename-cancel',
-  'todo-list', 'todo-month', 'todo-entry', 'todo-add', 'todo-removed', 'todo-editor', 'todo-text', 'todo-clear-date', 'todo-save', 'todo-cancel',
+  'todo-list', 'todo-month', 'todo-entry', 'todo-add', 'todo-related', 'todo-editor', 'todo-text', 'todo-clear-date', 'todo-save', 'todo-cancel',
   'doc-excel', 'doc-sheet', 'doc-grid', 'doc-rows', 'doc-columns', 'doc-pdf-page', 'doc-pdf-next', 'doc-pdf-prev', 'doc-pdf-zoom',
   'doc-entry', 'doc-viewer', 'doc-preview', 'doc-download', 'doc-close', 'doc-confirm', 'doc-setup', 'doc-copy', 'doc-editor', 'doc-reload',
   'plan-file', 'plan-url', 'plan-apply', 'plan-list', 'plan-checks',
-  'plan-add', 'plan-sheet', 'plan-results', 'plan-contract', 'plan-approve', 'guest-dialog', 'guest-form', 'guest-save',
-  'guest-delete', 'guest-confirm', 'guest-continue', 'contract-dialog', 'contract-save', 'cost-edit',
+  'plan-add', 'plan-sheet', 'actual-add', 'actual-list', 'actual-filter', 'actual-query', 'actual-pending', 'plan-approve', 'guest-dialog', 'guest-form', 'guest-save',
+  'guest-delete', 'guest-confirm', 'guest-continue', 'cost-venue-link', 'print-allowance', 'print-extra', 'print-save',
+  'trip-info', 'trip-add', 'trip-form', 'trip-days', 'trip-dialog', 'trip-save',
+  'gallery-favorites', 'gallery-heart', 'gallery-count', 'gallery-zip', 'gallery-cancel',
   'gallery-setup', 'gallery-copy', 'gallery-grid', 'gallery-search', 'gallery-viewer', 'gallery-download']) {
   assert(admin.includes(`id="${id}"`), 'Missing admin control: ' + id)
 }
@@ -75,12 +77,24 @@ assert.match(admin, /<button\b[^>]*id="venue-toggle"[^>]*aria-expanded="false"[^
 assert.match(admin, /<form\b[^>]*id="venue-contract-form"[^>]*\bhidden\b/)
 assert.equal(admin.match(/<details\b[^>]*data-task=/g)?.length, 19, 'Missing preparation tasks')
 assert.equal(admin.match(/<button\b[^>]*\sdata-jump(?=[\s=>])/g)?.length, 2, 'Missing preparation deadlines')
-for (const title of ['할 일', '하객 명단', '모바일 청첩장 응답']) {
+for (const title of ['할 일', '예상 하객 명단', '청첩장 응답', '실제 하객 명단', '신혼여행']) {
   assert(admin.includes(`aria-label="${title}"`), 'Missing menu label: ' + title)
 }
-assert.doesNotMatch(admin, /기준 명단|하객 응답/)
+assert.doesNotMatch(admin, /기준 명단|하객 응답|기본 할 일 복원|data-inline-recover|id="(?:todo-removed|cost-edit|contract-dialog|plan-contract|plan-results)"/)
+assert.match(admin, /data-prep-panel="honeymoon"/)
+assert.match(admin, /data-prep-panel="plan"/)
+assert.equal(admin.match(/id="venue-contract-form"/g)?.length, 1)
+assert.equal(admin.match(/name="actualCount"/g)?.length, 1)
 for (const task of tasks) {
   const body = admin.split(`data-task="${task.id}"`)[1]?.split('</details>')[0]
+  for (const control of ['data-inline-list', 'data-inline-add', 'data-inline-order', 'data-inline-error', 'data-connections']) {
+    assert(body?.includes(control), 'Missing inline control: ' + task.id + ' ' + control)
+  }
+  if (task.id === 'home') {
+    assert.doesNotMatch(body, /data-fields|data-doc-scope|data-note-toggle|data-add="memo"|<form\b/)
+    assert(body.includes('data-inline="home"'))
+    continue
+  }
   assert(body && body.includes(task.id === 'venue' ? 'venue-contract-form' : 'data-fields'), 'Missing task form: ' + task.id)
   for (const field of task.fields) {
     assert(body.includes(`name="${field.key}"`), 'Missing field: ' + task.id + '.' + field.key)
@@ -94,7 +108,6 @@ for (const task of tasks) {
     for (const { key } of task.fields) {
       assert.equal(body.split('name="' + key + '"').length, 2, 'Duplicate venue field ' + key)
       assert(body.slice(form, shelf).includes('name="' + key + '"'))
-      assert(admin.includes('id="contract-' + key + '"'))
     }
     for (const field of ['guarantee', 'adultPrice', 'rent', 'prepaid', 'childPrice', 'discount', 'extras', 'includeChildren']) {
       assert(body.slice(form, shelf).includes('name="' + field + '"'))
@@ -107,9 +120,6 @@ for (const task of tasks) {
   assert(body.includes(task.id === 'venue' ? 'venue-discard' : 'data-discard'), 'Missing record reset: ' + task.id)
   assert(body.includes(`data-doc-scope="${task.id}"`), 'Missing document shelf: ' + task.id)
   assert(body.includes(`data-inline="${task.id}"`), 'Missing inline checklist: ' + task.id)
-  for (const control of ['data-inline-list', 'data-inline-add', 'data-inline-order', 'data-inline-recover', 'data-inline-error']) {
-    assert(body.includes(control), 'Missing inline control: ' + task.id + ' ' + control)
-  }
   assert(!body.includes('data-todos='), 'Do not require a separate page to check a task')
 }
 // Only the admin script references the on-demand workbook reader.
@@ -147,7 +157,7 @@ for (const control of ['toggle', 'input', 'save', 'done', 'cancel', 'error', 'va
 }
 
 // Preserve access to existing files without duplicating generic pickers across panels.
-const scopes = [...taskIds, ...panels.slice(1).map(id => id.replace(/-panel$/, ''))]
+const scopes = [...taskIds, 'todo', 'plan', 'reply', 'cost', 'gallery']
 assert(admin.includes('data-to-task'), 'Missing memo conversion')
 for (const action of ['grip', 'up', 'down', 'rename']) {
   assert(admin.includes('data-doc-' + action), 'Missing attachment action: ' + action)
@@ -162,7 +172,7 @@ for (const [markup, scope, shelf] of shelves) {
     toggle.includes('data-doc-count'), 'Missing collapsed file count or toggle: ' + scope)
   assert.match(shelf, new RegExp('<div\\b[^>]*id="documents-' + scope + '"[^>]*data-doc-body\\b[^>]*\\bhidden\\b'),
     'File list should start collapsed: ' + scope)
-  if (['plan', 'reply', 'gallery', 'todo'].includes(scope)) {
+  if (['home', 'plan', 'reply', 'gallery', 'todo'].includes(scope)) {
     assert.match(markup, /<section\b[^>]*data-doc-existing\b[^>]*>/)
     assert.doesNotMatch(shelf, /data-doc-input|data-doc-add/)
     assert(shelf.includes('data-doc-list'), 'Missing existing files: ' + scope)

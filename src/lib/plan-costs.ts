@@ -3,6 +3,7 @@ import { actualMeals, estimate, partySize, type PlanContract, type PlanRow, type
 function mealCounts(rows: PlanRow[], actual: boolean) {
   let adults = 0, children = 0, pending = 0, recorded = 0
   for (const row of rows) {
+    if (!actual && row.actualOnly) continue
     // Sheet column R ignores a named, zero-person group without any actual entries.
     if (actual && row.name && !partySize(row) && !row.actual &&
       row.actualAdults === null && row.actualChildren === null && row.gift === null) continue
@@ -58,6 +59,7 @@ export function planCosts({ rows, contract }: WeddingPlan) {
         group.gifts += row.gift
       }
     }
+    if (row.actualOnly) continue
     for (const card of [cards[row.side], cards.all]) {
       if (row.invitation === '실물') {
         card.printed++

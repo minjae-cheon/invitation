@@ -1,4 +1,6 @@
 // Only the source columns used by the dashboard. Never store an uploaded workbook.
+import type { TripEntry } from './honeymoon'
+
 export type PlanSide = 'groom' | 'bride'
 export type PlanRow = {
   side: PlanSide
@@ -10,6 +12,8 @@ export type PlanRow = {
   probability: number | null
   adults: number | null
   children: number | null
+  actualOnly?: boolean  // day-of registration without an invitation
+  actualCount?: number | null  // confirmed arrivals, independent of meal counts
   actual: string
   actualAdults: number | null
   actualChildren: number | null
@@ -37,6 +41,8 @@ export type WeddingPlan = {
   version: 1
   rows: PlanRow[]
   contract: PlanContract
+  snapFavorites?: string[]
+  itinerary?: TripEntry[]
 }
 
 type Meals = { adults: number; children: number }
@@ -44,9 +50,13 @@ type Meals = { adults: number; children: number }
 // Sheet columns O/P round each group's contribution before summing.
 export function estimate(row: PlanRow): Meals | null {
   const { probability, adults, children } = row
-  if (!row.name || !row.category || probability == null || (adults == null && children == null)) return null
+  if (row.actualOnly || !row.name || !row.category || probability == null || (adults == null && children == null)) return null
   const weight = (n: number | null) => Math.round((n ?? 0) * probability * 10) / 10
   return { adults: weight(adults), children: weight(children) }
+}
+
+export function hasActual(row: PlanRow) {
+  return !!row.actual || row.actualCount != null || row.actualAdults != null || row.actualChildren != null || row.gift != null
 }
 
 export function actualMeals(row: PlanRow): Meals | null {
@@ -76,6 +86,7 @@ export const partySize = (row: PlanRow) => (row.adults ?? 0) + (row.children ?? 
 export function planTotals(rows: PlanRow[]) {
   let people = 0, weighted = 0, incomplete = 0, copies = 0, groups = 0
   for (const row of rows) {
+    if (row.actualOnly) continue
     if (row.name) {
       people += partySize(row)
       groups++
@@ -94,7 +105,8 @@ export function comparePlan<T extends ResponseRef>(plan: PlanRow[], responses: T
   const key = (r: PlanRow | ResponseRef) => r.side + '/' + normalizeName(r.name)
   const counts = new Map<string, number>()
   const replies = new Map<string, T[]>()
-  for (const row of plan) {
+  const expected = plan.filter(row => !row.actualOnly)
+  for (const row of expected) {
     if (row.name) counts.set(key(row), (counts.get(key(row)) ?? 0) + 1)
   }
   for (const r of responses) {
@@ -103,7 +115,7 @@ export function comparePlan<T extends ResponseRef>(plan: PlanRow[], responses: T
     if (group) group.push(r)
     else replies.set(key(r), [r])
   }
-  const items = plan.map(row => {
+  const items = expected.map(row => {
     const candidates = row.name ? replies.get(key(row)) ?? [] : []
     const ambiguous = candidates.length > 1 || (candidates.length === 1 && counts.get(key(row)) !== 1)
     const reply = ambiguous ? undefined : candidates[0]

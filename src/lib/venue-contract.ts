@@ -36,6 +36,14 @@ export function mergeVenue(contract: PlanContract, legacy: Record<string, string
   }
 }
 
+// A saved contract, including intentional blanks, belongs to the venue editor.
+export function canImportTerms(contract: PlanContract) {
+  return contract.time === undefined && contract.venue === wedding.venue &&
+    contract.date === wedding.date + ' ' + wedding.time &&
+    [contract.adultPrice, contract.childPrice, contract.rent, contract.extras, contract.discount,
+      contract.prepaid, contract.guarantee, contract.includeChildren].every(value => value == null)
+}
+
 // A replacement sheet has no columns for the hall, contact or directions.
 export function importVenue(incoming: PlanContract, current: PlanContract): PlanContract {
   const { hall = '', contact = '', arrangements = '', date, time = '', venue } = current

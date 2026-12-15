@@ -1,5 +1,6 @@
 import { demo, type PlanSnapshot } from '../lib/rsvp-admin'
-import { planTotals, type WeddingPlan } from '../lib/wedding-plan'
+import { canImportTerms } from '../lib/venue-contract'
+import { hasActual, planTotals, type WeddingPlan } from '../lib/wedding-plan'
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const modal = el<HTMLDialogElement>('plan-dialog')
@@ -73,14 +74,14 @@ export function setupSource(current: () => PlanSnapshot | null, commit: (plan: W
   function open(remove: boolean) {
     if (!current()) return
     clear()
-    el('plan-title').textContent = remove ? '저장한 하객 명단 삭제' : '기존 시트 이관'
+    el('plan-title').textContent = remove ? '예상 명단 삭제' : '기존 시트 이관'
     apply.textContent = remove ? '명단 삭제' : demo ? '이 화면에 적용' : '하객 명단 저장'
     if (remove) {
       preview = null
       el('plan-input').hidden = true
       el('plan-preview').hidden = false
-      el('plan-preview-count').textContent = '두 관리자에게 보이는 명단과 정산 내역을 지울까요?'
-      el('plan-disclosure').textContent = '하객 명단과 함께 웨딩홀 계약 정보도 삭제돼요. 예식 일시, 담당자 연락처와 정산 금액이 포함돼요. 계약서 파일, 구글 시트 원본, 모바일 청첩장 응답은 그대로 남아요.'
+      el('plan-preview-count').textContent = '두 관리자가 함께 보는 예상 명단을 지울까요?'
+      el('plan-disclosure').textContent = '예상 명단만 지워요. 당일 기록은 실제 하객 명단에 남고, 청첩장 응답과 계약 정보도 유지돼요.'
       apply.disabled = false
     }
     modal.showModal()
@@ -102,16 +103,22 @@ export function setupSource(current: () => PlanSnapshot | null, commit: (plan: W
       const data = planTotals(plan.rows)
       const groom = plan.rows.filter(r => r.side === 'groom' && r.name).length
       el('plan-preview-count').textContent = '신랑 측 ' + groom + '그룹 · 신부 측 ' + (data.groups - groom) + '그룹 · 총 ' + data.people + '명'
-      el('plan-preview-diff').textContent = (before ? '기존 ' + planTotals(before.rows).groups + '개 그룹을 교체해요. ' : '') +
-        (data.incomplete ? '입력이 덜 된 ' + data.incomplete + '건은 예상에서 빠져요. ' : '') + '모바일 청첩장 응답은 유지돼요.'
+      const existing = before?.rows.filter(r => !r.actualOnly).length ?? 0
+      const recorded = before?.rows.filter(hasActual).length ?? 0
+      const terms = !before || canImportTerms(before.contract)
+      el('plan-preview-diff').textContent = (existing ? '기존 예상 명단 ' + existing + '개 그룹을 교체해요. ' : '') +
+        (data.incomplete ? '입력이 덜 된 ' + data.incomplete + '건은 예상에서 빠져요. ' : '') +
+        (terms ? '시트에서 웨딩홀 계약 정보를 가져와요. ' : '저장된 웨딩홀 계약은 유지해요. ') +
+        (recorded ? '기존 당일 기록 ' + recorded + '건은 실제 명단에 별도로 남고 새 명단과 연결되지 않아요. 시트의 당일 기록은 가져오지 않아요.'
+          : '시트에 당일 참석·식사·축의금 기록이 있으면 실제 명단에 반영해요.')
       el('plan-disclosure').textContent = demo
-        ? '이 화면에서만 명단과 비용을 확인해요. 가상 응답은 숨기고 이 탭에서 보낸 응답만 비교해요. 새로고침하면 초기화돼요.'
-        : '하객명, 초대·참석 정보, 축의금과 계약 금액이 관리자 전용 DB에 저장돼요. 원본 파일과 링크, 시트의 비고·연락처는 가져오지 않아요. 계약 정보에 직접 적은 연락처는 유지돼요.'
+        ? '이 화면에서만 명단과 비용을 확인해요. 새로고침하면 초기화돼요.'
+        : '관리자 전용 DB에 저장해요. 시트 원본과 링크, 비고·연락처는 가져오지 않아요. 청첩장 응답은 유지돼요.'
       feedback.textContent = ''
       preview = plan
-      el('plan-replace').hidden = demo || !before
+      el('plan-replace').hidden = demo || !existing
       apply.disabled = !el('plan-replace').hidden
-      if (apply.disabled) apply.textContent = '명단과 계약 정보 교체'
+      if (apply.disabled) apply.textContent = '예상 명단 교체'
       el('plan-input').hidden = true
       el('plan-preview').hidden = false
       cancel.focus()
@@ -144,7 +151,7 @@ export function setupSource(current: () => PlanSnapshot | null, commit: (plan: W
     const id = transfer
     transfer = undefined
     if (!id || demo || !current()) return
-    if (current()?.plan) return '이미 저장된 명단과 계약 정보가 있어 그대로 열었어요.'
+    if (current()?.plan?.rows.some(r => !r.actualOnly)) return '이미 저장된 예상 명단이 있어 그대로 열었어요.'
     open(false)
     void load('https://docs.google.com/spreadsheets/d/' + id + '/edit')
   }

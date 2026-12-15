@@ -1,5 +1,5 @@
 ---
-import { ArrowUpRight, Camera, ChevronLeft, ChevronRight, Copy, Download, Film, Images, Search, X } from '@lucide/astro'
+import { ArrowUpRight, Camera, ChevronLeft, ChevronRight, Copy, Download, Film, Heart, Images, Search, X } from '@lucide/astro'
 
 const base = import.meta.env.BASE_URL
 const project = import.meta.env.PUBLIC_SUPABASE_URL?.trim()
@@ -12,7 +12,7 @@ const filters = [['all','전체'], ['photo','사진'], ['video','영상']]
     <h2>하객 스냅</h2>
     <a href={base + 'snap/'} target="_blank" rel="noopener">하객용 업로드 페이지<ArrowUpRight size={16}/></a>
   </header>
-  <p class="caption" id="gallery-caption">하객이 보내준 사진과 영상은 등록된 관리자만 볼 수 있어요.</p>
+  <p class="caption" id="gallery-caption">등록된 관리자만 볼 수 있어요. 하트를 누른 사진과 영상은 ZIP으로 모아 받을 수 있어요.</p>
 
   <div id="gallery-setup" class="state" hidden>
     <Camera size={30} stroke-width={1.4}/>
@@ -37,6 +37,15 @@ const filters = [['all','전체'], ['photo','사진'], ['video','영상']]
       <input type="search" id="gallery-search" autocomplete="off" maxlength="60" placeholder="보낸 분 이름 검색" aria-label="보낸 분 이름 검색"/>
     </label>
   </div>
+  <div class="favorite-bar" id="gallery-favorite-tools" hidden>
+    <button id="gallery-favorites" aria-pressed="false" aria-controls="gallery-grid">
+      <Heart size={16} aria-hidden="true"/>하트만 보기 <span id="gallery-count"></span>
+    </button>
+    <button id="gallery-zip" class="action"><Download size={16} aria-hidden="true"/><span>하트 전체 ZIP 받기</span></button>
+    <button id="gallery-cancel" hidden>취소</button>
+  </div>
+  <p id="gallery-bulk-status" role="status"></p>
+  <p id="gallery-save-error" role="alert"></p>
   <p id="gallery-status" role="status" aria-live="polite"></p>
   <div id="gallery-empty" class="state" hidden>
     <Images stroke-width={1.4} size={32}/>
@@ -52,18 +61,22 @@ const filters = [['all','전체'], ['photo','사진'], ['video','영상']]
   </div>
 
   <template id="gallery-tile">
-    <button type="button" class="tile" aria-haspopup="dialog">
-      <span class="frame">
-        <span class="placeholder"><Camera size={24} stroke-width={1.4}/><span></span></span>
-        <span class="video" hidden><Film size={26} stroke-width={1.5}/>영상</span>
-        <img hidden alt="" decoding="async"/>
-      </span>
-      <span class="sender"><bdi></bdi><time></time></span>
-    </button>
+    <div class="snap-card">
+      <button type="button" class="tile" aria-haspopup="dialog">
+        <span class="frame">
+          <span class="placeholder"><Camera size={24} stroke-width={1.4}/><span></span></span>
+          <span class="video" hidden><Film size={26} stroke-width={1.5}/>영상</span>
+          <img hidden alt="" decoding="async"/>
+        </span>
+        <span class="sender"><bdi></bdi><time></time></span>
+      </button>
+      <button type="button" class="heart" aria-pressed="false" aria-label="하트"><Heart size={19} aria-hidden="true"/></button>
+    </div>
   </template>
   <dialog id="gallery-viewer" aria-labelledby="gallery-sender">
     <div class="viewer-top">
       <span id="gallery-index"></span>
+      <button id="gallery-heart" class="heart" aria-label="하트" aria-pressed="false"><Heart size={21} aria-hidden="true"/></button>
       <button id="gallery-close" aria-label="닫기" autofocus><X size={22}/></button>
     </div>
     <div class="media">
@@ -99,6 +112,13 @@ const filters = [['all','전체'], ['photo','사진'], ['video','영상']]
   .choices button { flex: 1; color: var(--subtle); min-height: 46px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
   .choices span { font-size: 12px; font-variant-numeric: tabular-nums; }
   .choices [aria-pressed=true] { color: var(--wine); font-weight: 550; border-color: currentColor; }
+  .favorite-bar, #gallery-favorites { display: flex; align-items: center; gap: 7px; }
+  .favorite-bar { margin: -2px 0 16px; justify-content: space-between; color: var(--wine); flex-wrap: wrap; }
+  #gallery-favorites { border-radius: 24px; padding-inline: 12px; border: 1px solid var(--line); }
+  #gallery-count { font-size: 12px; font-variant-numeric: tabular-nums; }
+  #gallery-favorites[aria-pressed=true] { background: var(--wine); color: white; border-color: var(--wine); }
+  #gallery-cancel { padding-inline: 14px; }
+  #gallery-bulk-status:not(:empty), #gallery-save-error:not(:empty) { margin-bottom: 16px; font-size: 13px; color: var(--wine); }
   label { position: relative; flex: 0 1 276px; min-width: 0; }
   label :global(svg) { color: var(--subtle); position: absolute; top: calc(50% - 8px); left: 14px; }
   .state { text-align: center; background: var(--soft); padding: 44px 16px; border-radius: 5px; }
@@ -112,7 +132,14 @@ const filters = [['all','전체'], ['photo','사진'], ['video','영상']]
   .action:enabled:hover { background: var(--soft); }
   #gallery-status:not(:empty) { padding: 28px 0; text-align: center; }
   #gallery-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 24px 16px; scroll-margin-top: 84px; }
-  .tile { display: block; min-width: 0; text-align: left; align-self: start; }
+  .snap-card { position: relative; min-width: 0; }
+  .tile { display: block; width: 100%; text-align: left; }
+  .heart { display: grid; place-items: center; color: white; width: 44px; height: 44px; }
+  .snap-card .heart { position: absolute; top: 1px; right: 1px; background: radial-gradient(circle, #251b17a6 16px, transparent 17px); }
+  .snap-card .heart[aria-pressed=true] { background: radial-gradient(circle, #fffdf8f0 16px, transparent 17px); color: #ad3d4f; }
+  #gallery-heart[aria-pressed=true] { color: #f79aa9; }
+  .heart[aria-pressed=true] :global(svg), #gallery-favorites :global(svg) { fill: currentColor; }
+  .heart[aria-busy=true] { cursor: progress; }
   .frame, #gallery-media { grid-template: minmax(0,1fr) / minmax(0,1fr); overflow: hidden; }
   .frame { display: grid; place-items: center; aspect-ratio: 1; background: var(--soft); color: #88756b; border-radius: 10px; overflow: hidden; }
   .frame > * { grid-area: 1 / 1; }
@@ -126,6 +153,7 @@ const filters = [['all','전체'], ['photo','사진'], ['video','영상']]
   dialog { width: min(760px,96vw); max-height: 94dvh; overflow: auto; overscroll-behavior: contain; border-radius: 14px; background: #fffefb; color: var(--ink); }
   .viewer-top, .media { background: #241f1d; color: white; }
   .viewer-top { padding: 2px 8px 2px 20px; font-variant-numeric: tabular-nums; }
+  #gallery-index { margin-right: auto; }
   .viewer-top button, .media button { display: grid; place-items: center; width: 44px; }
   .media, #gallery-media { display: grid; place-items: center; }
   .media { position: relative; }
@@ -147,6 +175,8 @@ const filters = [['all','전체'], ['photo','사진'], ['video','영상']]
   @media (max-width:640px) {
     .choices, label { max-width: none; flex-basis: 100%; }
     .filter-bar { gap: 10px; }
+    .favorite-bar { font-size: 13px; }
+    #gallery-favorites, #gallery-zip { padding-inline: 9px; }
     #gallery-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
     .sender { gap: 4px; }
     .viewer-bottom { padding: 14px; }

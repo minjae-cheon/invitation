@@ -4,7 +4,7 @@ interface Props { scope: string; compact?: boolean; contract?: boolean }
 const { scope, compact = false } = Astro.props
 const contract = Astro.props.contract ?? scope === 'venue'
 const existingTitles: Record<string, string> = {
-  plan: '하객 명단', reply: '모바일 청첩장 응답', gallery: '갤러리', todo: '할 일 첨부파일',
+  home: '신혼집·혼수', plan: '하객 명단', reply: '청첩장 응답', gallery: '갤러리', todo: '할 일 첨부파일',
 }
 const existing = Object.hasOwn(existingTitles, scope)
 const title = existing ? existingTitles[scope] : contract ? '계약서·관련 서류' : scope === 'cost' ? '영수증·정산 서류' : '관련 자료'

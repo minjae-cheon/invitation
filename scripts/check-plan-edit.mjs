@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-import { changeGuest, emptyPlan, newGuest, guestFromForm, percent } from '../src/lib/plan-edit.ts'
-import { planTotals, comparePlan } from '../src/lib/wedding-plan.ts'
-import { mergeVenue, importVenue } from '../src/lib/venue-contract.ts'
+import { changeGuest, emptyPlan, newGuest, guestFromForm, percent, removeFromList, replaceInvitations, withoutInvitation } from '../src/lib/plan-edit.ts'
+import { planTotals, comparePlan, hasActual } from '../src/lib/wedding-plan.ts'
+import { mergeVenue, importVenue, canImportTerms } from '../src/lib/venue-contract.ts'
 import { planCosts } from '../src/lib/plan-costs.ts'
 import { groupAmount, whole } from '../src/lib/plan-fields.ts'
 
-// Character-by-character typing in either contract form, including existing separators.
+// Character-by-character typing in the venue form, including existing separators.
 let amount = ''
 for (const [i, expected] of ['1', '12', '123', '1,234', '12,345', '123,456', '1,234,567'].entries()) {
   const edit = groupAmount(amount + (i + 1))
@@ -101,4 +101,53 @@ plan = changeGuest(plan, plan.rows[0], null)
 assert.deepEqual(plan.rows, [])
 assert.deepEqual(plan.contract, contract)
 assert.throws(() => changeGuest({ ...plan, rows: Array(6000).fill(first) }, null, second), /6,000/)
-console.log('Verified editable guest table, validation, matching, deletion and settlement updates')
+
+// Day-of records use explicit selections, never RSVP name guesses or forecast counts.
+assert.equal(canImportTerms(empty.contract), true)
+assert.equal(canImportTerms(migrated), false)
+assert.equal(canImportTerms(contract), false)
+const fromForm = (row, mode, entries) => {
+  const fields = new FormData()
+  for (const [key, value] of Object.entries(entries)) fields.set(key, value)
+  return guestFromForm(row, fields, mode)
+}
+const dayOf = { actual: '참석', actualCount: '3', actualAdults: '1', actualChildren: '1', gift: '100,000' }
+const confirmed = fromForm(first, 'actual', dayOf)
+assert.equal(confirmed.name, first.name)
+assert.equal(confirmed.adults, first.adults)
+assert.equal(confirmed.actualCount, 3)
+assert.equal(hasActual(confirmed), true)
+assert.equal(hasActual(first), false)
+const walkin = fromForm(withoutInvitation(newGuest(first.side)), 'actual',
+  { ...dayOf, name: first.name, side: first.side, category: first.category })
+assert.equal(walkin.actualOnly, true)
+let both = { ...plan, rows: [confirmed, walkin], snapFavorites: ['a.jpg'], itinerary: [{ id: 'a' }] }
+assert.deepEqual(planTotals(both.rows), planTotals([first]))
+assert.deepEqual(planCosts(both).forecast, planCosts({ ...plan, rows: [first] }).forecast)
+assert.equal(planCosts(both).cards.all.printed, 1)
+assert.equal(planCosts(both).actual.fees.adults, 2)
+assert.equal(planCosts(both).groups.all.gifts, 200000)
+assert.equal(comparePlan(both.rows, [reply]).items.length, 1)
+assert.equal(comparePlan(both.rows, [reply]).items[0].reply, reply)
+assert.throws(() => fromForm(first, 'actual', {}))
+assert.throws(() => fromForm(first, 'actual', { actual: '불참', actualCount: 1 }))
+assert.throws(() => fromForm(first, 'actual', { actual: '참석', actualCount: 0 }))
+const fromExpected = fromForm(confirmed, 'expected', { name: '새 이름', side: first.side, gift: '0' })
+assert.equal(fromExpected.gift, 100000)
+assert.equal(fromExpected.actualCount, 3)
+assert.equal(removeFromList(walkin, 'actual'), null)
+assert.equal(removeFromList(first, 'expected'), null)
+assert.equal(removeFromList(confirmed, 'expected').gift, 100000)
+assert.equal(hasActual(removeFromList(confirmed, 'actual')), false)
+assert.equal(removeFromList(confirmed, 'actual').probability, first.probability)
+for (const newRows of [[], [confirmed]]) {
+  const replacement = replaceInvitations(both, newRows)
+  assert.equal(replacement.contract, contract)
+  assert.equal(replacement.snapFavorites, both.snapFavorites)
+  assert.equal(replacement.itinerary, both.itinerary)
+  assert.equal(replacement.rows.filter(r => r.actualOnly).length, 2)
+  assert.equal(planTotals(replacement.rows).groups, newRows.length)
+  assert.equal(planCosts(replacement).groups.all.gifts, 200000)
+}
+assert.throws(() => replaceInvitations(both, Array(5999).fill(first)), /6,000/)
+console.log('Verified forecast and day-of editing, duplicate names, separate removal, preserved contracts, hearts and itinerary')

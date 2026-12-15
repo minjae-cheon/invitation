@@ -1,6 +1,6 @@
 ---
 import DocumentShelf from './DocumentShelf.astro'
-import { Settings2 } from '@lucide/astro'
+import { ChevronRight } from '@lucide/astro'
 ---
 <section id="cost-panel" hidden aria-label="비용·정산">
   <header>
@@ -8,7 +8,6 @@ import { Settings2 } from '@lucide/astro'
       <h2>비용·정산</h2>
       <p id="cost-venue"></p>
     </div>
-    <button id="cost-edit" data-request aria-haspopup="dialog" aria-controls="contract-dialog"><Settings2 size={16} aria-hidden="true"/>계약 정보</button>
   </header>
   <DocumentShelf scope="cost" compact />
   <p id="cost-empty">하객 명단을 열 수 없어요. 새로고침해 주세요.</p>
@@ -24,14 +23,26 @@ import { Settings2 } from '@lucide/astro'
     </div>
     <div class="title">
       <h3>웨딩홀 비용</h3>
-      <p id="cost-rates"></p>
+      <button type="button" id="cost-venue-link" aria-controls="venue-contract-form" data-request>
+        웨딩홀 계약 보기<ChevronRight size={15} aria-hidden="true"/>
+      </button>
     </div>
+    <dl id="cost-rates">
+      <div><dt>보증 인원</dt><dd id="cost-guarantee"></dd></div>
+      <div><dt>소인 보증 인원</dt><dd id="cost-children"></dd></div>
+      <div><dt>대인 식대</dt><dd id="cost-adult-price"></dd></div>
+      <div><dt>소인 식대</dt><dd id="cost-child-price"></dd></div>
+      <div><dt>대관료</dt><dd id="cost-rent"></dd></div>
+      <div><dt>기타 비용</dt><dd id="cost-extras"></dd></div>
+      <div><dt>할인액</dt><dd id="cost-discount"></dd></div>
+      <div><dt>계약금·기납부액</dt><dd id="cost-prepaid"></dd></div>
+    </dl>
     <table aria-label="예상 비용과 실제 정산 금액 비교">
       <thead><tr><th scope="col">정산 내역</th><th scope="col">예상</th><th scope="col">실제</th></tr></thead>
       <tbody id="cost-lines"></tbody>
     </table>
-    <p>양측의 예상 인원은 대인과 소인별로 합산해 올림해요. 보증 인원 미달분은 대인 식대로 계산해요.</p>
-    <p>하객 명단에 참석 여부와 식사 인원을 모두 기록하면 실제 비용이 표시돼요.</p>
+    <p><a href="#plan">예상 하객 명단</a>의 대인과 소인 수를 각각 합산해 올림해요. 보증 인원 미달분은 대인 식대로 계산해요.</p>
+    <p><a href="#actual">실제 하객 명단</a>에 참석 여부와 식사 인원을 모두 기록하면 실제 비용이 표시돼요.</p>
 
     <div class="title">
       <h3>축의금</h3>
@@ -50,6 +61,11 @@ import { Settings2 } from '@lucide/astro'
       <thead><tr>{['구분', '실물', '모바일', '미선택', '필요 부수'].map(label => <th scope="col">{label}</th>)}</tr></thead>
       <tbody id="cost-cards"></tbody>
     </table>
+    <form id="print-allowance" autocomplete="off">
+      <label>인쇄 여분 <input id="print-extra" inputmode="numeric" placeholder="0" aria-describedby="print-error"/>부</label>
+      <button id="print-save" type="submit" class="muted" data-request>여분 저장</button>
+      <p id="print-error" role="alert"></p>
+    </form>
     <p>실물 부수를 비워 두면 1부로 계산해요. 다른 일행과 함께 전달할 때는 0부로 입력해 주세요.</p>
   </div>
 </section>
@@ -57,16 +73,23 @@ import { Settings2 } from '@lucide/astro'
   #cost-panel { font-variant-numeric: tabular-nums; }
   [hidden] { display: none; }
   header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
-  .title { display: flex; align-items: baseline; gap: 4px 16px; flex-wrap: wrap; margin: 42px 0 14px; }
-  #cost-edit { display: flex; align-items: center; gap: 6px; color: var(--wine); font-size: 14px; min-height: 44px; flex: none; padding: 0 14px; border: 1px solid var(--line); border-radius: 5px; }
-  #cost-edit:enabled:hover { background: var(--soft); }
+  .title { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; margin: 36px 0 14px; }
+  #cost-venue-link { display: flex; align-items: center; gap: 4px; color: var(--wine); font-size: 14px; min-height: 44px; }
+  #cost-venue-link:enabled:hover, a { text-decoration: underline; text-underline-offset: 3px; color: var(--wine); }
   h2 { font: 400 28px/1.45 var(--serif); }
   h3 { font: 400 22px/1.5 var(--serif); }
   #cost-empty { text-align: center; padding: 3rem 1rem; }
   p { font-size: 13px; color: var(--subtle); }
   #cost-venue:not(:empty) { margin-top: 4px; }
-  #cost-rates { display: flex; flex-wrap: wrap; gap: 2px 12px; }
-  #cost-rates :global(span) { white-space: nowrap; }
+  #cost-rates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px 16px; margin-bottom: 22px; }
+  dt { font-size: 13px; color: var(--subtle); }
+  dd { font-size: 15px; font-weight: 500; }
+  #cost-prepaid { color: var(--wine); }
+  #print-allowance, label { display: flex; align-items: center; gap: 8px; }
+  #print-allowance { margin: 14px 0 8px; flex-wrap: wrap; font-size: 14px; column-gap: 14px; }
+  #print-allowance input { width: 6em; text-align: right; }
+  #print-error { color: var(--wine); }
+  #print-error:empty { display: none; }
   .summary { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 20px 0; background: var(--soft); }
   .summary span { font-size: 14px; color: var(--subtle); }
   .summary div { padding-inline: clamp(16px,3vw,34px); }
@@ -84,8 +107,8 @@ import { Settings2 } from '@lucide/astro'
   th:nth-child(5) { width: 26%; }
   @media(max-width: 560px) {
     header { margin-bottom: 16px; }
-    #cost-edit { padding-inline: 10px; }
-    .title { margin-top: 32px; }
+    #cost-rates { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .title { margin-top: 26px; }
     .summary { padding-block: 16px; }
     .summary div { padding-inline: min(3vw,16px); }
     .summary p { font-size: 12px; }
@@ -95,7 +118,7 @@ import { Settings2 } from '@lucide/astro'
     th:nth-child(5) { width: 30%; }
   }
   @media(max-width: 360px) {
-    #cost-rates :global(span:first-child) { flex-basis: 100%; }
+    #print-allowance input { width: 5em; }
     .gift-totals th:first-child { width: 19%; }
     .gift-totals th:nth-child(2) { width: 19%; }
     .summary { grid-template-columns: 1fr; padding: 0; }

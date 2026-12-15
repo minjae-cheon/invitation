@@ -1,5 +1,5 @@
 ---
-import { ChevronDown, X, Trash } from '@lucide/astro'
+import { X, Trash } from '@lucide/astro'
 ---
 <dialog id="guest-dialog" aria-labelledby="guest-title">
   <form id="guest-form" method="dialog" autocomplete="off">
@@ -8,7 +8,8 @@ import { ChevronDown, X, Trash } from '@lucide/astro'
       <button type="button" id="guest-close" aria-label="닫기"><X size={21}/></button>
     </header>
     <fieldset>
-      <div class="fields">
+      <p id="guest-linked" hidden></p>
+      <div class="fields" id="guest-identity">
         <label class="wide">성함 · 그룹명 <span>필수</span>
           <input name="name" required placeholder="이름 또는 일행 대표 이름"/>
         </label>
@@ -20,6 +21,8 @@ import { ChevronDown, X, Trash } from '@lucide/astro'
           <datalist id="guest-categories"></datalist>
         </label>
         <p id="guest-duplicate" class="wide" hidden>같은 측에 같은 이름이 있어요. 저장하면 두 그룹으로 나뉘어요.</p>
+      </div>
+      <div class="fields" id="guest-forecast">
         <label>대인 (명)<input name="adults" inputmode="numeric" placeholder="미정"/></label>
         <label>소인 (명)<input name="children" inputmode="numeric" placeholder="미정"/></label>
         <label>참석 확률 (%)
@@ -35,18 +38,16 @@ import { ChevronDown, X, Trash } from '@lucide/astro'
           <input name="copies" inputmode="numeric" placeholder="비워 두면 1부"/>
         </label>
       </div>
-      <details id="guest-settlement">
-        <summary>실제 참석 · 축의금<ChevronDown size={17} aria-hidden="true"/></summary>
-        <div class="fields">
-          <label>실제 참석
-            <select name="actual"><option value="">확인 전</option><option>참석</option><option>불참</option></select>
-          </label>
-          <label>축의금 (원)<input name="gift" inputmode="numeric" placeholder="미기록"/></label>
-          <label>식사 대인 (명)<input name="actualAdults" inputmode="numeric" placeholder="미기록"/></label>
-          <label>식사 소인 (명)<input name="actualChildren" inputmode="numeric" placeholder="미기록"/></label>
-          <p class="wide">식사하지 않았으면 0을 입력해 주세요. 빈칸은 미기록으로 남아요.</p>
-        </div>
-      </details>
+      <div id="guest-settlement" class="fields" hidden>
+        <label>실제 참석
+          <select name="actual"><option value="">확인 전</option><option>참석</option><option>불참</option></select>
+        </label>
+        <label>참석 인원 (명)<input name="actualCount" inputmode="numeric" placeholder="미기록"/></label>
+        <label>식사 대인 (명)<input name="actualAdults" inputmode="numeric" placeholder="미기록"/></label>
+        <label>식사 소인 (명)<input name="actualChildren" inputmode="numeric" placeholder="미기록"/></label>
+        <p class="wide">식사하지 않았으면 0을 입력해 주세요. 빈칸은 미기록으로 남아요.</p>
+        <label class="wide">축의금 (원)<input name="gift" inputmode="numeric" placeholder="미기록"/></label>
+      </div>
     </fieldset>
     <footer>
       <p id="guest-error" role="alert"></p>
@@ -69,7 +70,7 @@ import { ChevronDown, X, Trash } from '@lucide/astro'
   dialog { width: min(500px,95vw); background: var(--paper); max-height: 92dvh; overflow: auto; overscroll-behavior: contain; font-size: 14px; scroll-padding: 75px 0 120px; }
   form { padding-inline: clamp(14px, 4vw, 24px); }
   header, footer { position: sticky; background: var(--paper); z-index: 1; }
-  header, footer div, summary, button { display: flex; align-items: center; justify-content: space-between; }
+  header, footer div, button { display: flex; align-items: center; justify-content: space-between; }
   header { top: 0; border-bottom: 1px solid var(--line); padding-block: 9px; }
   h2 { font: 400 23px/1.45 var(--serif); outline: none; }
   button { min-height: 44px; justify-content: center; padding-inline: 12px; border-radius: 5px; color: var(--subtle); gap: 5px; }
@@ -83,11 +84,8 @@ import { ChevronDown, X, Trash } from '@lucide/astro'
   input[inputmode] { font-variant-numeric: tabular-nums; }
   input[list]::-webkit-calendar-picker-indicator { cursor: pointer; color: var(--subtle); }
   .wide { grid-column: 1 / -1; }
-  details { border-top: 1px solid var(--line); }
-  summary { padding: 14px 0; list-style: none; color: var(--wine); font-weight: 500; }
-  summary::-webkit-details-marker { display: none; }
-  details[open] summary :global(svg) { transform: rotate(180deg); }
-  details .fields { padding-top: 2px; }
+  #guest-linked { margin-top: 15px; padding: 12px; background: var(--soft); color: var(--ink); overflow-wrap: anywhere; }
+  #guest-identity:not([hidden]) ~ .fields { padding-top: 0; }
   p { font-size: 13px; color: var(--subtle); }
   footer { border-top: 1px solid var(--line); padding: 12px 0 16px; bottom: 0; }
   footer div { justify-content: flex-end; gap: 8px; flex-wrap: wrap; }

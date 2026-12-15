@@ -125,8 +125,8 @@ export async function readSnapshot(): Promise<PlanSnapshot> {
 export async function saveSnapshot(revision: number, plan: WeddingPlan | null): Promise<PlanSnapshot> {
   if (!supabase) return { revision: revision + 1, updated_at: new Date().toISOString(), plan }
   const { data, error } = await supabase.rpc('save_wedding_plan', { p_revision: revision, p_plan: plan })
-  if (error?.message === 'plan_conflict') throw new Error('다른 관리자가 명단을 변경했어요. 새로고침 후 최신 명단을 확인해 주세요.')
-  if (error?.message === 'plan_invalid') throw new Error('명단의 형식과 크기를 확인해 주세요. 최대 6,000행, 5MB까지 저장할 수 있어요.')
+  if (error?.message === 'plan_conflict') throw new Error('다른 화면에서 변경 사항을 저장했어요. 새로고침 후 다시 시도해 주세요.')
+  if (error?.message === 'plan_invalid') throw new Error('저장 형식과 크기를 확인해 주세요. 명단은 최대 6,000행, 관리 데이터는 총 5MB까지 저장할 수 있어요.')
   if (error || !data) return fail(error?.code)
   return data
 }

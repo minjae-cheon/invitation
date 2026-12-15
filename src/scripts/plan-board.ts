@@ -1,5 +1,6 @@
+import { renderActual } from './actual-guests'
 import { demo, type AdminRow, type PlanSnapshot } from '../lib/rsvp-admin'
-import { actualMeals, comparePlan, normalizeName, partySize, planTotals, type PlanRow } from '../lib/wedding-plan'
+import { comparePlan, normalizeName, partySize, planTotals, type PlanRow } from '../lib/wedding-plan'
 import { emptyPlan } from '../lib/plan-edit'
 import { renderCosts } from './plan-costs'
 
@@ -18,28 +19,29 @@ let page = 0
 export function renderBoard(snapshot: PlanSnapshot | null, responses: AdminRow[], review: (r: AdminRow) => void,
   edit: (row: PlanRow | null) => void, reset = false, added = false) {
   const plan = snapshot?.plan ?? emptyPlan()
+  const invitedCount = plan.rows.filter(row => !row.actualOnly).length
+  renderActual(snapshot ? plan.rows : null, edit, reset || added)
   const board = el<HTMLTableSectionElement>('plan-list')
   if (reset || added) {
     search.value = side.value = filter.value = ''
     el<HTMLDetailsElement>('unmatched').open = false
-    page = added ? Math.floor((plan.rows.length - 1) / limit) : 0
-    if (reset) sheet.dataset.mode = 'invites'
+    page = added && invitedCount ? Math.floor((invitedCount - 1) / limit) : 0
   }
   renderCosts(snapshot ? plan : null)
   el('plan-content').hidden = !snapshot
   el('plan-empty').hidden = !!snapshot
-  el('plan-remove').hidden = !snapshot?.plan || demo
-  el('plan-add').hidden = el('cost-edit').hidden = !snapshot
+  el('plan-remove').hidden = !invitedCount || demo
+  el('plan-add').hidden = !snapshot
   el('plan-time').textContent = snapshot?.updated_at && snapshot.plan
     ? (demo ? '이 화면에서만 적용' : '저장') + ' · ' + time.format(new Date(snapshot.updated_at))
     : demo && snapshot ? '예시 데이터' : ''
   el('demo-text').textContent = demo && snapshot?.revision
-    ? '수정한 명단은 이 화면에만 남아요. 새로고침하면 초기화돼요.'
-    : '가상 명단과 예시 응답을 보고 있어요.'
+    ? '변경 내용은 이 화면에만 남아요. 새로고침하면 초기화돼요.'
+    : '예시 데이터로 기능을 확인할 수 있어요.'
   board.replaceChildren()
   el('unmatched-list').replaceChildren()
   search.oninput = side.onchange = filter.onchange = null
-  for (const id of ['plan-add','see-checks','plan-first','plan-prev','plan-next','plan-invites','plan-results']) el(id).onclick = null
+  for (const id of ['plan-add','see-checks','plan-first','plan-prev','plan-next']) el(id).onclick = null
   if (!snapshot) {
     for (const id of ['plan-total','plan-groups','plan-expected','plan-paper','plan-checks','plan-orphans','plan-count','plan-warning','plan-page']) el(id).textContent = ''
     return
@@ -97,12 +99,6 @@ export function renderBoard(snapshot: PlanSnapshot | null, responses: AdminRow[]
       cell.append(...candidates.map(responseLink))
       node.after(detail)
     }
-    const meals = actualMeals(row)
-    find('.actual').textContent = row.actual || '확인 전'
-    find('.eaten').textContent = meals ? '식사 ' + (meals.adults + meals.children) + '명' : '미기록'
-    find('.adult').textContent = row.actualAdults !== null || meals ? fmt(row.actualAdults ?? 0) + '명' : '—'
-    find('.child').textContent = row.actualChildren !== null || meals ? fmt(row.actualChildren ?? 0) + '명' : '—'
-    find('.gift').textContent = row.gift === null ? '미기록' : fmt(row.gift) + '원'
     return node
   }
   function show() {
@@ -116,7 +112,6 @@ export function renderBoard(snapshot: PlanSnapshot | null, responses: AdminRow[]
         case 'response': return !!candidates.length
         case 'none': return !candidates.length
         case 'paper': return row.invitation === '실물'
-        case 'missing': return row.gift === null
         default: return true
       }
     })
@@ -132,11 +127,6 @@ export function renderBoard(snapshot: PlanSnapshot | null, responses: AdminRow[]
     el<HTMLButtonElement>('plan-next').disabled = page + 1 >= pages
     board.replaceChildren(...filtered.slice(page * limit, (page + 1) * limit).map(render))
     el('see-checks').textContent = filter.value === 'check' ? '전체 보기' : '모아 보기'
-    const costs = sheet.dataset.mode === 'results'
-    el('plan-invites').setAttribute('aria-pressed', String(!costs))
-    el('plan-results').setAttribute('aria-pressed', String(costs))
-    el('plan-help').textContent = costs ? '실제 식사 인원과 축의금은 비용·정산에 반영돼요.' :
-      '모바일 청첩장 응답은 비교용이에요. 명단과 정산은 직접 편집한 내용으로 계산해요.'
   }
   function resetSearch() { page = 0; show() }
   function changePage(delta: number) {
@@ -149,14 +139,11 @@ export function renderBoard(snapshot: PlanSnapshot | null, responses: AdminRow[]
     search.value = side.value = filter.value = ''
     resetSearch()
   }
-  el('plan-invites').onclick = () => { sheet.dataset.mode = 'invites'; show() }
-  el('plan-results').onclick = () => { sheet.dataset.mode = 'results'; show() }
   el('plan-prev').onclick = () => changePage(-1)
   el('plan-next').onclick = () => changePage(1)
   el('see-checks').onclick = () => {
     search.value = side.value = ''
     filter.value = filter.value === 'check' ? '' : 'check'
-    sheet.dataset.mode = 'invites'
     resetSearch()
     filter.focus()
   }

@@ -26,8 +26,25 @@ const vendorExtras: PrepField[] = [
   { key: 'prepaid', label: '계약금·기납부액 (원)', type: 'number', extra: true },
 ]
 
-// Keep field and step keys stable. Moving a step between sections also needs
-// an ID migration in organizeRoute to preserve the couple's saved responses.
+// Stable keys own the saved record and its relative deadlines. Change where
+// a step appears with todoLinks, never by renaming the storage key.
+export type TodoLink = [owner: string, related: string]
+export const todoLinks: Record<string, TodoLink> = {
+  'guests.guarantee': ['venue', 'guests'],
+  'tasting.reserve': ['venue', 'tasting'],
+  'family.replace': ['venue', 'family'],
+  'family.apply': ['venue', 'family'],
+  'venue.options': ['venue', 'ceremony'],
+  'venue.parking': ['venue', 'cards'],
+  'studio.rush': ['studio', 'cards'],
+  'studio.finish': ['studio', 'cards'],
+  'dress.reserve': ['dress', 'studio'],
+  'makeup.reserve': ['makeup', 'studio'],
+  'hair.visit': ['hair', 'studio'],
+  'guests.lists': ['guests', 'cards'],
+  'flowers.choose': ['flowers', 'dress'],
+}
+
 export const tasks: PrepTask[] = [
   {
     id: 'venue', title: '웨딩홀', phase: 0,
@@ -141,7 +158,8 @@ export const tasks: PrepTask[] = [
     ],
   },
   {
-    id: 'home', title: '신혼집·혼수', phase: 1, infoTitle: '입주 계획과 혼수 예산',
+    id: 'home', title: '신혼집·혼수', phase: 1,
+    // Labels for the read-only archive of earlier preparation records.
     fields: [
       { key: 'move', label: '이사 계획', placeholder: '이사 여부와 지역' },
       { key: 'date', label: '입주 예정일', type: 'date' },
@@ -149,7 +167,7 @@ export const tasks: PrepTask[] = [
       { key: 'goods', label: '필요한 가전·가구' },
     ],
     steps: [
-      ['move', '이사할지 먼저 결정하기', '지금'],
+      ['move', '이사 여부 협의하기'],
     ],
   },
   {
@@ -280,9 +298,9 @@ export const tasks: PrepTask[] = [
       ...vendorExtras,
     ],
     steps: [
-      ['replace', '혼주 1명을 다른 분으로 대체할 수 있는지 확인하기', '신청 전'],
+      ['replace', '{venue}에 혼주 1명을 다른 분으로 대체할 수 있는지 확인하기', '신청 전'],
       ['time', '혼주 헤어·메이크업을 받을 분과 시간 정하기', '신청 전'],
-      ['apply', '혼주 헤어·메이크업 신청하기'],
+      ['apply', '{venue}에 혼주 헤어·메이크업 신청하기'],
     ],
   },
   {

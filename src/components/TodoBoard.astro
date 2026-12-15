@@ -1,5 +1,5 @@
 ---
-import { Plus, Pencil, Trash, ArrowUpRight, RotateCcw, CalendarDays, ChevronDown, NotebookPen, Check, X, ImagePlus, Image as Photo, ListOrdered } from '@lucide/astro'
+import { Plus, Pencil, Trash, ArrowUpRight, CalendarDays, ChevronDown, NotebookPen, Check, X, ImagePlus, Image as Photo, ListOrdered } from '@lucide/astro'
 import { tasks } from '../data/preparation'
 import { resultLimit } from '../lib/preparation'
 import DocumentShelf from './DocumentShelf.astro'
@@ -22,10 +22,6 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
     </select>
   </div>
   <div class="tools">
-    <details id="todo-removed" hidden>
-      <summary><RotateCcw size={14}/>기본 할 일 복원<ChevronDown size={14}/></summary>
-      <div></div>
-    </details>
     <p id="todo-status" role="status"></p>
     <div class="ordering">
       <button type="button" id="todo-sort" hidden>마감일순 보기</button>
@@ -62,10 +58,13 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
   </template>
   <template id="todo-entry">
     <li data-todo>
-      <label>
-        <input type="checkbox" data-step />
-        <span data-text></span>
-      </label>
+      <div class="subject">
+        <label>
+          <input type="checkbox" data-step />
+          <span data-text></span>
+        </label>
+        <button type="button" data-related-task hidden><span></span><ArrowUpRight size={13}/></button>
+      </div>
       <div class="meta">
         <button type="button" data-link><span></span><ArrowUpRight size={14}/></button>
         <button type="button" class="timing" aria-haspopup="dialog"><span data-when></span><small></small></button>
@@ -92,7 +91,7 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
       <fieldset>
         <div class="answer" hidden>
           <label><span></span><input data-result-field disabled maxlength="200"/></label>
-          <small>본식 동선에 반영돼요.</small>
+          <small data-result-target></small>
         </div>
         <textarea data-result-input aria-label="할 일 결과" maxlength={resultLimit} rows="2" placeholder="확인한 내용이나 결정한 사항을 적어 주세요."></textarea>
         <input type="file" data-result-files accept=".jpeg,.jpg,.png,.webp,.heic,.heif" multiple hidden aria-label="결과 사진 선택"/>
@@ -116,9 +115,17 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
     <h2 id="todo-title"></h2>
     <p id="todo-quote" hidden></p>
     <fieldset>
-      <label>준비 항목
-        <select id="todo-task">{tasks.map(t => <option value={t.id}>{t.title}</option>)}</select>
-      </label>
+      <div class="assignment">
+        <label>담당 항목
+          <select id="todo-task">{tasks.map(t => <option value={t.id}>{t.title}</option>)}</select>
+        </label>
+        <label>연결할 항목
+          <select id="todo-related">
+            <option value="">연결 안 함</option>
+            {tasks.filter(t => t.id !== 'route').map(t => <option value={t.id}>{t.title}</option>)}
+          </select>
+        </label>
+      </div>
       <label>할 일
         <input id="todo-text" required maxlength="200" placeholder="예식장에 주차 시간 확인하기" />
       </label>
@@ -165,12 +172,8 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
   .ordering { display: flex; align-items: center; gap: 16px; }
   .ordering button, [data-review-order] { gap: 5px; font-size: 13px; }
   #todo-sort { color: var(--subtle); }
-  #todo-removed { margin-right: auto; }
   summary { min-height: 42px; list-style: none; color: var(--wine); font-size: 13px; }
   summary::-webkit-details-marker { display: none; }
-  #todo-removed[open] :global(svg:last-child) { transform: rotate(180deg); }
-  #todo-removed > div { display: flex; flex-wrap: wrap; gap: 6px; }
-  #todo-removed :global(button) { font-size: 13px; min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 5px; }
   .month { margin-top: 24px; }
   .month:first-child { margin-top: 12px; }
   h3 { font: 400 21px/1.6 var(--serif); padding-block: 6px 10px; color: var(--ink); }
@@ -201,6 +204,10 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
   [data-step]:checked + span { text-decoration: line-through; color: var(--subtle); }
   [data-todo] button { color: var(--subtle); font-size: 13px; }
   .meta { display: contents; }
+  .subject { min-width: 0; }
+  .subject:has([data-related-task]:not([hidden])) label { padding-bottom: 2px; }
+  [data-todo] [data-related-task] { gap: 3px; margin-left: 29px; min-height: 32px; color: var(--wine); }
+  [data-related-task]:hover { text-decoration: underline; text-underline-offset: 3px; }
   [data-link] { justify-content: start; gap: 3px; text-align: left; }
   .timing { min-width: 34px; gap: 0; align-items: flex-start; flex-direction: column; text-align: left; font-variant-numeric: tabular-nums; }
   .timing small { font-size: 12px; }
@@ -263,6 +270,7 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
   fieldset label.keep { display: flex; align-items: center; min-height: 38px; gap: 8px; }
   .keep input { accent-color: var(--wine); width: 17px; height: 17px; }
   fieldset :is(input,select) { display: block; }
+  .assignment { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
   .when { display: grid; grid-template-columns: 1.12fr 1fr; gap: 10px; }
   .tips { flex-wrap: wrap; gap: 0 14px; margin-top: -4px; }
   .tips button { min-height: 36px; font-size: 13px; }
@@ -295,7 +303,8 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
     .timing { gap: 0 4px; flex-direction: row; align-items: center; flex-wrap: wrap; }
     .meta [data-result-toggle] { margin-left: auto; padding-right: 6px; }
     /* Give the task the full first line; keep related actions on the next. */
-    [data-todo].inline label { grid-column: 1 / -1; padding-bottom: 2px; }
+    [data-todo].inline .subject { grid-column: 1 / -1; }
+    [data-todo].inline label { padding-bottom: 2px; }
     .inline .meta { grid-column: 1; margin: 0; }
     .inline .meta [data-result-toggle] { order: -1; margin: 0; padding-right: 0; }
     .inline .meta .timing { justify-content: start; }
@@ -330,7 +339,7 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
     .month:first-child { margin-top: 6px; }
   }
   @media(max-width:370px) {
-    .when { grid-template-columns: 1fr; }
+    .when, .assignment { grid-template-columns: 1fr; }
     [data-todo] button, #todo-count { font-size: 12px; }
   }
 </style>

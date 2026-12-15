@@ -30,6 +30,7 @@ if (presetUrl) history.replaceState(null, '', '#prep')
 
 const views = tasks.map(task => {
   const row = panel.querySelector<HTMLDetailsElement>('[data-task="' + task.id + '"]')!
+  if (task.id === 'home') return { task, row, form: null, inputs: [] }
   const form = row.querySelector<HTMLFormElement>('[data-fields], #venue-contract-form')!
   const inputs = task.id === 'venue' ? [] : [...form.querySelectorAll('input')]
   const submit = form.querySelector<HTMLButtonElement>('[type=submit]')!
@@ -38,7 +39,7 @@ const views = tasks.map(task => {
   if (task.id !== 'venue') bindAmounts(form)
   return { task, row, form, inputs, submit, discard, balance }
 })
-type View = typeof views[number]
+type View = Extract<typeof views[number], { form: HTMLFormElement }>
 type Edit = { view: View; id: string; remove: boolean; opener: HTMLButtonElement }
 let edit: Edit | null = null
 let saved: PrepSnapshot | null = null
@@ -50,7 +51,11 @@ let commitPreparation: (change: (data: Preparation) => void) => Promise<boolean>
 
 export function isResultPhoto(path: string) {
   return Object.values(saved?.prep?.details ?? {}).some(detail =>
-    Object.values(detail.resultImages ?? {}).some(paths => paths.includes(path))) || !!board?.hasDraftPhoto(path)
+    Object.entries(detail.resultImages ?? {}).some(([id, paths]) => !detail.removed?.includes(id) && paths.includes(path))) || !!board?.hasDraftPhoto(path)
+}
+
+export function tripFields(): Record<string, string> {
+  return saved?.prep?.details?.trip?.fields ?? {}
 }
 
 export function documentLayout(scope: string) {
@@ -84,6 +89,25 @@ export function resolveVenue(contract: PlanContract) {
 export function setVenueContract(contract: PlanContract | null) {
   activeVenue = contract
   if (saved) paint(saved.prep ?? preset)
+}
+
+// The home category now has only a checklist. Saved details from older
+// records remain readable on demand without injecting extra tasks or fields.
+function renderHomeHistory(data: Preparation, entries: PrepMemo[]) {
+  const history = get<HTMLDetailsElement>('home-history')
+  const home = tasks.find(task => task.id === 'home')!
+  const lines = home.fields.flatMap(field => {
+    const value = fieldValue(data, home, field.key)
+    return value ? [field.label + ' · ' + value] : []
+  })
+  lines.push(...entries.map(entry => '메모 · ' + entry.text))
+  history.hidden = !lines.length
+  if (history.hidden) history.open = false
+  history.querySelector('ul')!.replaceChildren(...lines.map(text => {
+    const item = document.createElement('li')
+    item.textContent = text
+    return item
+  }))
 }
 
 function renderMemos(row: HTMLDetailsElement, entries: PrepMemo[]) {
@@ -200,6 +224,14 @@ function paint(data: Preparation, reload = false, preserveDrafts = false) {
     const { row } = view
     row.dataset.state = skipped ? 'skipped' : 'todo'
     const remaining = todos.length - count
+    row.querySelector('[data-remaining]')!.textContent = skipped ? '생략' :
+      remaining ? remaining + '개 남음' : ''
+    if (!view.form) {
+      const next = agenda.find(entry => entry.task === task && !entry.todo.checked)
+      row.querySelector('.next')!.textContent = next ? todoText(next.todo, data) : ''
+      renderHomeHistory(data, memos)
+      continue
+    }
     const details = task.fields.filter(field => !field.extra && field.type !== 'tel' && field.key !== 'arrangements')
       .map(field => {
         const value = fieldValue(data, task, field.key)
@@ -208,8 +240,6 @@ function paint(data: Preparation, reload = false, preserveDrafts = false) {
       }).filter(Boolean).slice(0, 4)
     row.querySelector('.next')!.textContent = skipped ? '이번에는 진행하지 않아요' :
       task.id === 'route' ? paintRoute(data) : details.join(' · ') || task.infoTitle || '계약 정보'
-    row.querySelector('[data-remaining]')!.textContent = skipped ? '생략' :
-      remaining ? remaining + '개 남음' : ''
     const skip = row.querySelector('button[data-skip]')
     if (skip) skip.textContent = skipped ? '다시 검토하기' : '이번엔 생략'
     row.querySelector<HTMLElement>('[data-has-note]')!.hidden = !memos.length
@@ -310,10 +340,9 @@ export function setupPreparation(
         if (ticket !== serial) return
         const result = await savePrep(current.revision, next)
         if (ticket !== serial) return
-        // When a result updates an itinerary field, mirror it in the other
+        // When a result updates a preparation field, mirror it in the other
         // editor without overwriting a different, unsaved value.
         for (const view of views) {
-          if (view.task.id !== 'route' && view.task.id !== 'makeup') continue
           for (const input of view.inputs) {
             const before = fieldValue(current.prep ?? preset, view.task, input.name)
             const after = fieldValue(result.prep ?? next, view.task, input.name)
@@ -353,6 +382,9 @@ export function setupPreparation(
   }
   commitPreparation = save
   board = setupTodoBoard(save, openTask, photos)
+  for (const shortcut of panel.querySelectorAll<HTMLButtonElement>('[data-prep-panel]')) {
+    shortcut.onclick = () => switchPanel(shortcut.dataset.prepPanel + '-panel')
+  }
   followups.onclick = () => {
     switchPanel('todo-panel')
     board.showOpen()
@@ -388,6 +420,7 @@ export function setupPreparation(
   }
 
   for (const view of views) {
+    if (!view.form) continue
     const { task, row, form, inputs, submit, discard } = view
     for (const button of row.querySelectorAll<HTMLButtonElement>('[data-fields-toggle], [data-note-toggle]')) {
       const section = get(button.getAttribute('aria-controls')!)

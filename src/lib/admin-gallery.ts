@@ -27,13 +27,6 @@ export async function listSnaps(kind: string, search: string, offset: number, si
   return data
 }
 
-// Use the object extension assigned by the upload form, regardless of guest metadata.
-export function downloadName(item: Snap) {
-  const extension = item.file_path.split('.').pop()
-  const base = item.original_name?.replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N}() _-]/gu, '').trim().slice(0, 100)
-  return (base || item.file_path.split('/').pop()!.split('.')[0]) + '.' + extension
-}
-
 export async function original(item: Snap, signal: AbortSignal): Promise<Blob> {
   if (!privateFiles) throw new Error()
   const { data, error } = await privateFiles.download(item.file_path, {}, { signal, cache: 'no-store' })
