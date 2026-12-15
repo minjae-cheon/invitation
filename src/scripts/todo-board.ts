@@ -1,11 +1,13 @@
 import { wedding } from '../data/wedding'
 import { tasks } from '../data/preparation'
 import {
-  checkTodo, describe, progress, removeTodo, restoreTodos, saveTodo, setTodoResult, setTodoSchedule, todoMonth,
-  removeMemo, type PrepMemo, type PrepTodo, type Preparation, type timeline,
+  checkTodo, describe, progress, removeTodo, restoreTodos, saveTodo, setTodoResult, setTodoSchedule, deadlineStatus, seoulNow, dueText,
+  removeMemo, hasResult, setResultImages, routeField, setField, type PrepMemo, type PrepTodo, type Preparation, type timeline,
 } from '../lib/preparation'
+import { validatePhoto } from '../lib/admin-documents'
+import type { ResultPhotos } from './admin-documents'
 
-type Change = (data: Preparation) => void
+type Change = (data: Preparation) => void | Promise<void>
 type Context = {
   list: HTMLElement
   add: HTMLButtonElement
@@ -13,17 +15,47 @@ type Context = {
   scope?: string
 }
 type Entry = ReturnType<typeof timeline>[number]
-type Draft = { value: string; original: string; error: string }
+type Draft = {
+  value: string
+  original: string
+  answer: string
+  originalAnswer: string
+  images: (string | File)[]
+  originalImages: string[]
+  error: string
+}
+const sameImages = (a: Draft['images'], b: string[]) => a.length === b.length && a.every((path, i) => path === b[i])
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById('todo-' + id) as T
 const clone = (name: string) => get<HTMLTemplateElement>(name).content.firstElementChild!.cloneNode(true) as HTMLElement
-const day = new Intl.DateTimeFormat('ko-KR', { month: 'numeric', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul' })
-const seoul = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' })
+type Clock = ReturnType<typeof seoulNow>
+
+// The short label is shared with the two deadline shortcuts on 결혼 준비.
+export function deadlineLabel(todo: PrepTodo, now: Clock, active = true) {
+  const state = deadlineStatus(todo, now)
+  if (!todo.date) return {
+    label: todo.when ? '권장 · ' + todo.when : '마감일 설정',
+    detail: '', urgent: false,
+  }
+  const date = (todo.date.slice(0, 4) === now.date.slice(0, 4) ? todo.date.slice(5) : todo.date.slice(2)).replaceAll('-', '.')
+  const label = [date, todo.time].filter(Boolean).join(' ') + '까지'
+  const detail = !active ? '' : state === 'overdue' ? '기한 지남' : dueText(todo.date, now.date)
+  return { label, detail, urgent: active && (state === 'overdue' || state === 'today') }
+}
+
+function deadlineGroup(todo: PrepTodo, now: Clock, open: boolean) {
+  if (!todo.date) return { key: 'undated', title: '마감일 미정' }
+  const state = deadlineStatus(todo, now)
+  if (open && state === 'overdue') return { key: state, title: '기한 지남' }
+  if (open && state === 'today') return { key: state, title: '오늘 마감' }
+  const key = todo.date.slice(0, 7)
+  return { key, title: key.slice(0, 4) + '년 ' + Number(key.slice(5)) + '월 마감' }
+}
 
 export function todoText(todo: PrepTodo, data: Preparation) {
   return todo.builtin && !todo.edited ? describe(todo.text, data, wedding.venue) : todo.text
 }
 
-export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, openPrep: (id: string) => void) {
+export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, openPrep: (id: string) => void, photos: ResultPhotos) {
   const panel = get('panel')
   const list = get('list')
   const add = get<HTMLButtonElement>('add')
@@ -116,7 +148,7 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     )) button.disabled = value
   }
 
-  function makeRow(entry: Entry, data: Preparation, today: string, context = board) {
+  function makeRow(entry: Entry, data: Preparation, now: Clock, context = board) {
     const { todo, task, skipped } = entry
     const item = clone('entry')
     item.dataset.todo = todo.id
@@ -129,7 +161,7 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
       const checked = step.checked
       const index = position(context, todo.id)
       const ok = await save(draft => checkTodo(draft, task, todo.id, checked), context)
-      if (ok && context === board && filter === 'open' && checked && !todo.result) justCompleted(todo.id)
+      if (ok && context === board && filter === 'open' && checked && !hasResult(todo)) justCompleted(todo.id)
       if (document.activeElement === document.body) focusRow(context, todo.id, index, '[data-step]')
     }
     const link = item.querySelector<HTMLButtonElement>('[data-link]')!
@@ -137,10 +169,11 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     link.setAttribute('aria-label', task.title + ' 준비 정보 열기')
     link.onclick = () => openPrep(task.id)
     const timing = item.querySelector<HTMLButtonElement>('.timing')!
-    const urgent = !!todo.date && todo.date <= today && !todo.checked && !skipped
+    const { label, detail, urgent } = deadlineLabel(todo, now, !todo.checked && !skipped)
     timing.toggleAttribute('data-urgent', urgent)
-    timing.querySelector('[data-when]')!.textContent = todo.date ? day.format(Date.parse(todo.date)) : todo.when || '날짜 미정'
-    timing.querySelector('small')!.textContent = [todo.time, urgent ? (todo.date === today ? '오늘' : '기한 지남') : ''].filter(Boolean).join(' · ')
+    timing.toggleAttribute('data-due', !!todo.date)
+    timing.querySelector('[data-when]')!.textContent = label
+    timing.querySelector('small')!.textContent = detail
     const edit = item.querySelector<HTMLButtonElement>('[data-edit]')!
     const remove = item.querySelector<HTMLButtonElement>('[data-delete]')!
     edit.setAttribute('aria-label', title + ' 수정 · ' + [...timing.children].map(el => el.textContent).join(' '))
@@ -148,10 +181,10 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     if (context.scope) {
       item.classList.add('inline')
       link.remove()
-      if (!todo.when && !todo.date) timing.remove()
     }
-    timing.setAttribute('aria-label', title + ' 일정 수정 · ' + timing.textContent)
-    timing.onclick = edit.onclick = () => openEditor(context, entry)
+    timing.setAttribute('aria-label', [title, todo.date ? '마감 변경' : '마감일 설정', label, detail].filter(Boolean).join(' · '))
+    timing.onclick = () => openEditor(context, entry, false, undefined, true)
+    edit.onclick = () => openEditor(context, entry)
     remove.onclick = () => openEditor(context, entry, true)
     renderResult(item, entry, context, title)
     return item
@@ -178,11 +211,18 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     const value = box.querySelector<HTMLElement>('[data-result-value]')!
     const more = box.querySelector<HTMLButtonElement>('[data-result-more]')!
     const result = todo.result ?? ''
-    const label = result ? '결과 수정' : '결과 기록'
-    const changed = draft && draft.original !== result
+    const paths = todo.resultImages ?? []
+    const label = hasResult(todo) ? '결과 수정' : '결과 기록'
+    const answer = todo.routeField?.value ?? ''
+    const answerText = box.querySelector<HTMLElement>('[data-result-answer]')!
+    // A saved travel edit may reach this draft from a different preparation form.
+    if (draft && draft.answer === draft.originalAnswer) draft.answer = draft.originalAnswer = answer
+    const changed = draft && (draft.original !== result || !sameImages(draft.originalImages, paths) || draft.originalAnswer !== answer)
+    answerText.hidden = !answer || (!!draft && !changed)
+    answerText.textContent = answer ? todo.routeField!.label + ' · ' + answer : ''
     box.querySelector('form')?.remove()
     box.id = (context === board ? 'timeline-' : 'prep-') + id
-    box.hidden = !draft && !result
+    box.hidden = !draft && !hasResult(todo)
     value.textContent = result
     value.hidden = !result || (!!draft && !changed)
     value.id = box.id + '-value'
@@ -204,33 +244,90 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     toggle.onclick = () => {
       if (busy) return
       if (!draft) {
-        drafts.set(id, { value: result, original: result, error: '' })
+        drafts.set(id, {
+          value: result, original: result, answer, originalAnswer: answer,
+          images: [...paths], originalImages: paths, error: '',
+        })
         refreshResult(id)
       }
       box.querySelector('textarea')!.focus({ preventScroll: true })
       row.scrollIntoView({ block: 'nearest' })
     }
+    // Fetch the private original only when requested, even on a long list of results.
+    const images = box.querySelector<HTMLElement>('[data-result-images]')!
+    images.replaceChildren(...(draft?.images ?? paths).map((image, index) => {
+      const chip = clone('photo')
+      const preview = chip.querySelector<HTMLButtonElement>('[data-result-preview]')!
+      const remove = chip.querySelector<HTMLButtonElement>('[data-result-remove]')!
+      const name = '사진 ' + (index + 1)
+      preview.querySelector('span')!.textContent = name
+      preview.setAttribute('aria-label', title + ' ' + name + ' 보기')
+      preview.onclick = () => photos.open(image)
+      if (draft) {
+        remove.hidden = false
+        remove.setAttribute('aria-label', name + ' 첨부 해제')
+        remove.onclick = () => {
+          if (busy) return
+          draft.images.splice(index, 1)
+          draft.error = ''
+          refreshResult(id)
+          box.querySelector<HTMLButtonElement>('[data-result-add]')!.focus({ preventScroll: true })
+        }
+      }
+      return chip
+    }))
     if (!draft) return
     const editor = clone('result') as HTMLFormElement
     const input = editor.querySelector('textarea')!
     input.setAttribute('aria-label', title + ' 결과')
     input.value = draft.value
     box.append(editor)
+    const files = editor.querySelector<HTMLInputElement>('[data-result-files]')!
+    const addImage = editor.querySelector<HTMLButtonElement>('[data-result-add]')!
+    const hint = editor.querySelector<HTMLElement>('[data-result-hint]')!
+    if (paths.some(path => !draft.images.includes(path))) hint.textContent = '첨부를 빼도 원본은 할 일의 첨부파일에 남아요.'
+    addImage.onclick = () => files.click()
+    files.onchange = () => {
+      const selected = Array.from(files.files ?? [])
+      files.value = ''
+      if (busy || !selected.length) return
+      try {
+        selected.forEach(validatePhoto)
+        draft.images.push(...selected)
+        draft.error = ''
+      } catch (error) {
+        draft.error = error instanceof Error ? error.message : '사진을 첨부하지 못했어요.'
+      }
+      refreshResult(id)
+      box.querySelector<HTMLButtonElement>('[data-result-add]')!.focus({ preventScroll: true })
+    }
     const warning = changed ? '저장된 결과가 바뀌었어요. 확인 후 저장하면 작성 중인 내용으로 바뀌어요.' : ''
     editor.querySelector<HTMLElement>('[data-result-error]')!.textContent = draft.error || warning
-    input.oninput = () => {
+    const field = editor.querySelector<HTMLInputElement>('[data-result-field]')!
+    if (todo.routeField) {
+      field.closest<HTMLElement>('.answer')!.hidden = false
+      field.previousElementSibling!.textContent = todo.routeField.label
+      field.disabled = false
+      field.type = todo.routeField.type
+      field.value = draft.answer
+    }
+    field.oninput = input.oninput = () => {
       draft.value = input.value
+      draft.answer = field.value
       draft.error = ''
       // Keep the other view in sync without replacing the focused textarea.
       for (const item of resultRows(id)) {
         const other = item.querySelector<HTMLTextAreaElement>('[data-result-input]')
         if (!other) continue
-        if (other !== input) other.value = draft.value
+        if (other !== input) {
+          other.value = draft.value
+          item.querySelector<HTMLInputElement>('[data-result-field]')!.value = draft.answer
+        }
         item.querySelector<HTMLElement>('[data-result-error]')!.textContent = warning
-        updateResultButtons(item, todo, draft.value)
+        updateResultButtons(item, todo, draft)
       }
     }
-    updateResultButtons(row, todo, draft.value)
+    updateResultButtons(row, todo, draft)
     const cancel = editor.querySelector<HTMLButtonElement>('[data-result-cancel]')!
     cancel.onclick = () => {
       drafts.delete(id)
@@ -250,12 +347,24 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
       if (busy || !saved) return
       const done = event.submitter?.hasAttribute('data-result-done')
       const text = draft.value.trim()
-      if (!text && (!result || done)) return
+      if (!text && !draft.answer.trim() && !draft.images.length && (!hasResult(todo) || done)) return
       const index = position(context, id)
       try {
-        if (text !== result || done) {
-          const ok = await commit(data => {
+        if (text !== result || draft.answer.trim() !== answer || !sameImages(draft.images, paths) || done) {
+          const ok = await commit(async data => {
             setTodoResult(data, task, id, text)
+            const link = routeField(id)
+            if (link && draft.answer.trim() !== answer) setField(data, link.task, link.field.key, draft.answer)
+            // Replace each staged file with its private key once. If a later
+            // upload or the revision check fails, retry won't duplicate files.
+            const uploaded: string[] = []
+            for (const [i, image] of draft.images.entries()) {
+              if (typeof image !== 'string') hint.textContent = '사진 저장 중… ' + (i + 1) + ' / ' + draft.images.length
+              const path = typeof image === 'string' ? image : await photos.upload(image)
+              draft.images[i] = path
+              uploaded.push(path)
+            }
+            setResultImages(data, task, id, uploaded)
             if (done) checkTodo(data, task, id, true)
           })
           if (!ok) return
@@ -265,19 +374,22 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
         focusRow(context, id, index, '[data-result-toggle]')
       } catch (err) {
         draft.error = err instanceof Error ? err.message : '결과를 저장하지 못했어요.'
+        if (draft.images.some(image => typeof image === 'string' && !paths.includes(image))) {
+          draft.error += ' 업로드한 사진은 할 일의 첨부파일에 보관했어요.'
+        }
         refreshResult(id)
         focusRow(context, id, index, '[data-result-input]')
       }
     }
   }
 
-  function updateResultButtons(row: HTMLElement, todo: PrepTodo, text: string) {
+  function updateResultButtons(row: HTMLElement, todo: PrepTodo, draft: Draft) {
     const save = row.querySelector<HTMLButtonElement>('[data-result-save]')!
     const complete = row.querySelector<HTMLButtonElement>('[data-result-done]')!
-    const empty = !text.trim()
-    save.disabled = empty && !todo.result
-    save.textContent = empty && todo.result ? '결과 지우기' : '저장'
-    complete.hidden = todo.checked || !!(empty && todo.result)
+    const empty = !draft.value.trim() && !draft.answer.trim() && !draft.images.length
+    save.disabled = empty && !hasResult(todo)
+    save.textContent = empty && hasResult(todo) ? '결과 지우기' : '저장'
+    complete.hidden = todo.checked || (empty && hasResult(todo))
     complete.disabled = empty
   }
 
@@ -292,10 +404,11 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
       if (reload) draft.error = ''
       if (!entries.some(e => e.todo.id === id)) drafts.delete(id)
     }
-    const today = seoul.format(new Date())
+    const now = seoulNow()
     for (const { section, restore, empty } of groups) {
       const items = entries.filter(e => e.task.id === section.scope)
-      section.list.replaceChildren(...(data ? items.map(e => makeRow(e, data, today, section)) : []))
+      if (section.scope === 'route') section.list.closest('fieldset')!.hidden = !items.length
+      section.list.replaceChildren(...(data ? items.map(e => makeRow(e, data, now, section)) : []))
       empty.hidden = !!items.length || !data
       restore.hidden = !data?.details?.[section.scope]?.removed?.length
       section.error.textContent = ''
@@ -313,9 +426,9 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     removed.hidden = get('empty').hidden = true
     get('count').textContent = ''
     if (!data) return
-    const today = seoul.format(new Date())
+    const now = seoulNow()
     const visible = entries.filter(e => !category.value || category.value === e.task.id)
-      .filter(e => filter === 'all' || (filter === 'recorded' ? !!e.todo.result :
+      .filter(e => filter === 'all' || (filter === 'recorded' ? hasResult(e.todo) :
         filter === 'done' ? e.todo.checked : !e.todo.checked && !e.skipped))
     get('count').textContent = visible.length + '개'
     get('empty').hidden = visible.length > 0
@@ -324,15 +437,15 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
       filter === 'open' ? '남은 할 일이 없어요.' : '등록된 할 일이 없어요.'
     const months = new Map<string, HTMLElement>()
     for (const entry of visible) {
-      const key = entry.todo.when === '지금' ? '지금' : todoMonth(entry.todo) || '날짜 미정'
+      const { key, title } = deadlineGroup(entry.todo, now, filter === 'open')
       let section = months.get(key)
       if (!section) {
         section = clone('month')
-        const [year, month] = key.split('-')
-        section.querySelector('h3 span')!.textContent = month ? year + '년 ' + Number(month) + '월' : key
+        section.dataset.group = key
+        section.querySelector('h3 span')!.textContent = title
         months.set(key, section)
       }
-      section.querySelector('ul')!.append(makeRow(entry, data, today))
+      section.querySelector('ul')!.append(makeRow(entry, data, now))
     }
     for (const section of months.values()) {
       section.querySelector('h3 small')!.textContent = section.querySelector('ul')!.childElementCount + '개'
@@ -390,7 +503,10 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
 
   function scheduleHint() {
     const hint = !cleared && editing?.todo.when
-    get('hint').textContent = date.value ? '시간은 비워 둬도 돼요.' : hint ? '예정 시기 · ' + hint : '날짜를 비워 두면 미정으로 표시해요.'
+    get('hint').textContent = date.value
+      ? time.value ? '한국 시간 기준이에요.' : '시간을 비우면 한국 시간으로 당일 밤 11시 59분까지예요.'
+      : hint ? '마감일 미정 (권장 시기 ' + hint + ')' : '언제까지 끝내야 하나요? 정해지지 않았다면 비워 두세요.'
+    clearDate.textContent = date.value ? '마감 해제' : '권장 시기 삭제'
     clearDate.hidden = !date.value && !hint
     if (!date.value) time.value = ''
     time.disabled = !date.value
@@ -401,7 +517,7 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     if (group) openEditor(group.section, undefined, false, memo)
   }
 
-  function openEditor(context: Context, entry?: Entry, remove = false, memo?: PrepMemo) {
+  function openEditor(context: Context, entry?: Entry, remove = false, memo?: PrepMemo, focusDate = false) {
     if (!saved || busy) return
     origin = context
     editing = entry
@@ -421,11 +537,16 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     scheduleHint()
     fields.disabled = fields.hidden = remove
     get('quote').hidden = !remove
-    const losesResult = entry && !entry.todo.builtin && (entry.todo.result || drafts.get(entry.todo.id)?.value)
+    const note = entry && drafts.get(entry.todo.id)
+    const losesResult = entry && !entry.todo.builtin && (hasResult(entry.todo) || note?.value || note?.images.length)
     get('quote').textContent = remove ? text.value + (losesResult ? '\n결과 기록도 함께 삭제되며 복원할 수 없어요.' : '') : ''
+    if (remove && losesResult && entry.todo.resultImages?.length) {
+      get('quote').textContent += ' 사진 원본은 할 일의 첨부파일에 남아요.'
+    }
     submit.textContent = remove ? '삭제' : entry || memo ? '저장' : '추가'
     dialog.showModal()
     if (remove) cancel.focus()
+    else if (focusDate) date.focus()
     else text.focus()
   }
 
@@ -439,6 +560,13 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
   cancel.onclick = close
   dialog.oncancel = event => { event.preventDefault(); if (!busy) close() }
   date.oninput = () => { if (!date.value) cleared = true; scheduleHint() }
+  time.oninput = scheduleHint
+  for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-due-days]')) {
+    button.onclick = () => {
+      date.valueAsNumber = Date.parse(seoulNow().date) + Number(button.dataset.dueDays) * 86400000
+      scheduleHint()
+    }
+  }
   clearDate.onclick = () => { date.value = ''; cleared = true; scheduleHint(); date.focus() }
   form.onsubmit = async event => {
     event.preventDefault()
@@ -479,5 +607,6 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     paintBoard()
     filters[0].focus({ preventScroll: true })
   }
-  return { paint, clear, setBusy, fromMemo, showOpen }
+  const hasDraftPhoto = (path: string) => [...drafts.values()].some(draft => draft.images.includes(path))
+  return { paint, clear, setBusy, fromMemo, showOpen, hasDraftPhoto }
 }

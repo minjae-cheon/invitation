@@ -1,13 +1,15 @@
 import { wedding } from '../data/wedding'
+import { paintRoute } from './day-route'
 import { tasks } from '../data/preparation'
 import { demo, readPrep, savePrep, AdminLoginError } from '../lib/rsvp-admin'
 import {
-  dueText, initialPrep, progress, toggle, fieldValue, setField, timeline, setPreparationDone, withCompletion,
+  seoulNow, initialPrep, progress, toggle, fieldValue, setField, timeline, setPreparationDone, organizeRoute,
   saveMemo, removeMemo, type Preparation, type PrepSnapshot, type PrepMemo,
 } from '../lib/preparation'
 import { bindAmounts } from './amount-inputs'
 import { whole, groupAmount } from '../lib/plan-fields'
-import { setupTodoBoard, todoText } from './todo-board'
+import { setupTodoBoard, todoText, deadlineLabel } from './todo-board'
+import type { ResultPhotos } from './admin-documents'
 import type { Attachment } from '../lib/admin-documents'
 import { nextDocumentLayout, type Rename, type DocumentLayout } from '../lib/document-layout'
 
@@ -19,8 +21,6 @@ const followups = get<HTMLButtonElement>('prep-followups')
 const warning = get('prep-warning')
 const dialog = get<HTMLDialogElement>('prep-edit')
 const text = get<HTMLTextAreaElement>('prep-text')
-const filters = panel.querySelectorAll<HTMLButtonElement>('[data-filter]')
-const todayInSeoul = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' })
 const time = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 const presetUrl = location.hash.startsWith('#prep?')
 const preset = initialPrep(presetUrl ? new URLSearchParams(location.hash.slice(6)) : undefined)
@@ -28,7 +28,7 @@ if (presetUrl) history.replaceState(null, '', '#prep')
 
 const views = tasks.map(task => {
   const row = panel.querySelector<HTMLDetailsElement>('[data-task="' + task.id + '"]')!
-  const complete = row.parentElement!.querySelector<HTMLButtonElement>('[data-complete]')!
+  const complete = row.querySelector<HTMLInputElement>('[data-complete]')!
   const form = row.querySelector<HTMLFormElement>('[data-fields]')!
   const inputs = [...form.querySelectorAll('input')]
   const submit = form.querySelector<HTMLButtonElement>('[type=submit]')!
@@ -41,11 +41,16 @@ type View = typeof views[number]
 type Edit = { view: View; id: string; remove: boolean; opener: HTMLButtonElement }
 let edit: Edit | null = null
 let saved: PrepSnapshot | null = null
-let selected = 'all'
 let sheetCount: number | null = null
 let serial = 0
+let clockUpdate = 0
 const previewLayouts = new Map<string, DocumentLayout>()
 let commitPreparation: (change: (data: Preparation) => void) => Promise<boolean>
+
+export function isResultPhoto(path: string) {
+  return Object.values(saved?.prep?.details ?? {}).some(detail =>
+    Object.values(detail.resultImages ?? {}).some(paths => paths.includes(path))) || !!board?.hasDraftPhoto(path)
+}
 
 export function documentLayout(scope: string) {
   return demo ? previewLayouts.get(scope) : saved?.prep?.documentLayouts?.[scope]
@@ -73,37 +78,6 @@ function updateWarning(data: Preparation) {
 export function setContractCount(count: number | null) {
   sheetCount = count
   if (saved) updateWarning(saved.prep ?? preset)
-}
-
-function focusFilter() {
-  panel.querySelector<HTMLButtonElement>('[data-filter][aria-pressed=true]')?.focus({ preventScroll: true })
-}
-
-function filterList(keepOpen = false) {
-  filters.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.filter === selected)))
-  let visible = 0
-  for (const phase of panel.querySelectorAll<HTMLElement>('[data-phase]')) {
-    let count = 0
-    for (const row of phase.querySelectorAll<HTMLDetailsElement>('details[data-task]')) {
-      // Changing completion must not hide an open form mid-edit.
-      // Apply the filter again when the section closes or a filter is selected.
-      if (keepOpen && row.open && !row.hidden) {
-        count++
-        continue
-      }
-      const hide = selected !== 'all' && (selected === 'optional' ? phase.dataset.phase !== '3' : row.dataset.state !== selected)
-      if (hide && row.parentElement!.contains(document.activeElement)) focusFilter()
-      row.hidden = hide
-      if (!row.hidden) count++
-    }
-    visible += count
-    phase.hidden = !count
-    const finished = phase.querySelectorAll('details[data-state=done]').length
-    phase.querySelector('h3 small')!.textContent = selected === 'all' && phase.dataset.phase !== '3'
-      ? finished + ' / ' + count + '개 완료' : count + '개'
-  }
-  get('prep-empty').hidden = visible > 0
-  get('prep-empty').textContent = selected === 'done' ? '아직 완료한 항목이 없어요.' : '남은 준비가 없어요.'
 }
 
 function renderMemos(row: HTMLDetailsElement, entries: PrepMemo[]) {
@@ -168,25 +142,41 @@ function fillFields(view: View, data: Preparation) {
   submit.textContent = '정보 저장'
 }
 
-function nextDates(data: Preparation, today: string, agenda: ReturnType<typeof timeline>) {
+function nextDates(data: Preparation, now: ReturnType<typeof seoulNow>, agenda: ReturnType<typeof timeline>) {
   const upcoming = agenda.filter(e => !e.skipped && !e.todo.checked && e.todo.date)
+  // Re-evaluate at the end of the next due minute or at midnight in Seoul.
+  // This is a local repaint, never a reload of the couple's saved data.
+  window.clearTimeout(clockUpdate)
+  if (saved) {
+    const timed = upcoming.find(({ todo }) => todo.date === now.date && todo.time && todo.time >= now.time)
+    const end = Date.parse(now.date + 'T' + (timed?.todo.time || '23:59') + ':00+09:00') + 60_000
+    const refresh = () => {
+      if (!saved) return
+      if (panel.hasAttribute('aria-busy') || document.activeElement?.closest('[data-result-form]') || document.querySelector('dialog[open]')) {
+        clockUpdate = window.setTimeout(refresh, 5000)
+      } else paint(saved.prep ?? preset)
+    }
+    clockUpdate = window.setTimeout(refresh, Math.max(1000, end - Date.now()))
+  }
   panel.querySelectorAll<HTMLButtonElement>('[data-jump]').forEach((button, index) => {
     const entry = upcoming[index]
     const date = entry?.todo.date
     button.hidden = !date
     button.dataset.jump = entry?.task.id ?? ''
     button.dataset.id = entry?.todo.id ?? ''
-    button.querySelector('b')!.textContent = date ? date.slice(5).replace('-', '.') : ''
-    button.querySelector('small')!.textContent = date ? entry.todo.time || dueText(date, today) : ''
+    const deadline = date && deadlineLabel(entry.todo, now)
+    button.querySelector('b')!.textContent = deadline ? deadline.label : ''
+    button.querySelector('small')!.textContent = deadline ? deadline.detail : ''
     button.querySelector('.due-title')!.textContent = date ? todoText(entry.todo, data) : ''
-    button.dataset.state = date && date <= today ? 'urgent' : 'todo'
+    button.dataset.state = deadline && deadline.urgent ? 'urgent' : 'todo'
   })
 }
 
 function paint(data: Preparation, reload = false, preserveDrafts = false) {
   const { completed, total, items } = progress(data)
   const agenda = timeline(data)
-  const today = todayInSeoul.format(new Date())
+  const now = seoulNow()
+  const today = now.date
   const diff = (Date.parse(wedding.date) - Date.parse(today)) / 86400000
   get('prep-countdown').textContent = diff === 0 ? 'D-Day' : 'D' + (diff > 0 ? '−' : '+') + Math.abs(diff)
   get('prep-total').textContent = String(total)
@@ -204,11 +194,7 @@ function paint(data: Preparation, reload = false, preserveDrafts = false) {
     row.dataset.state = skipped ? 'skipped' : done ? 'done' : 'todo'
     const remaining = todos.length - count
     row.toggleAttribute('data-unstarted', !count && !done)
-    const skippedLabel = row.parentElement!.querySelector<HTMLElement>('.skipped')
-    if (skippedLabel) skippedLabel.hidden = !skipped
-    view.complete.hidden = skipped
-    view.complete.setAttribute('aria-pressed', String(done))
-    view.complete.title = task.title + (done ? ' 완료 취소' : ' 준비 완료')
+    view.complete.checked = done
     row.querySelector('.count')!.textContent = skipped || !todos.length ? '' :
       remaining ? '할 일 ' + remaining + '개 남음' : '할 일 모두 완료'
     const details = task.fields.filter(field => !field.extra && field.type !== 'tel' && field.key !== 'arrangements')
@@ -222,11 +208,11 @@ function paint(data: Preparation, reload = false, preserveDrafts = false) {
       const fields = data.details?.venue?.fields ?? venueDefaults
       row.querySelector('[data-fields-summary]')!.textContent = [fields.date, fields.time].filter(Boolean).join('  ')
     }
-    const when = next?.date ? [next.date.slice(5).replace('-', '.'), next.time].filter(Boolean).join(' ') : next?.when
+    const when = next && (next.date || next.when) ? deadlineLabel(next, now).label : ''
     const hint = next ? (when ? when + ' · ' : '') + todoText(next, data) :
-      done ? (todos.length ? '' : '준비 완료') : '준비가 끝났다면 완료를 눌러 주세요.'
+      done ? '준비 완료' : todos.length ? '' : '준비 내용을 기록해 주세요.'
     row.querySelector('.next')!.textContent = skipped ? '이번에는 진행하지 않아요' :
-      details.join(' · ') || memos[0]?.text || hint
+      task.id === 'route' ? paintRoute(data) : details.join(' · ') || memos[0]?.text || hint
     row.querySelector('[data-remaining]')!.textContent = skipped ? '생략' :
       remaining ? remaining + '개 남음' : todos.length ? '모두 완료' : ''
     const skip = row.querySelector('button[data-skip]')
@@ -239,11 +225,8 @@ function paint(data: Preparation, reload = false, preserveDrafts = false) {
     }
     renderMemos(row, memos)
   }
-  panel.querySelector<HTMLButtonElement>('[data-arrival]')!.hidden =
-    !items.some(item => item.todos.some(t => t.id === 'route.arrival' && !t.checked))
   updateWarning(data)
-  nextDates(data, today, agenda)
-  filterList(!reload || preserveDrafts)
+  nextDates(data, now, agenda)
   board.paint(saved ? data : null, agenda, reload && !preserveDrafts)
 }
 
@@ -264,7 +247,6 @@ export function clearPreparation() {
   previewLayouts.clear()
   saved = null
   sheetCount = null
-  selected = 'all'
   closeEdit()
   for (const {row} of views) {
     row.open = false
@@ -291,7 +273,10 @@ export async function loadPreparation(preserveForms = false) {
       next = await savePrep(next.revision, preset)
     }
     if (ticket !== serial) return
-    saved = next.prep ? { ...next, prep: withCompletion(next.prep) } : next
+    // The local demo deliberately omits file pointers from localStorage.
+    // Keep them for in-page refreshes of the same in-memory revision.
+    if (demo && saved?.revision === next.revision && saved.updated_at === next.updated_at) next = saved
+    saved = next.prep ? { ...next, prep: organizeRoute(next.prep) } : next
     paint(saved.prep ?? preset, true, preserveForms)
     syncStatus()
   } catch (error) {
@@ -304,7 +289,6 @@ export async function loadPreparation(preserveForms = false) {
 
 export function setPrepBusy(busy: boolean) {
   board.setBusy(busy || !saved)
-  for (const view of views) view.complete.disabled = busy || !saved
   for (const group of panel.querySelectorAll<HTMLFieldSetElement>('[data-prep-form]')) group.disabled = busy || !saved
   for (const button of dialog.querySelectorAll('button')) button.disabled = busy
   text.readOnly = busy
@@ -314,9 +298,10 @@ export function setupPreparation(
   run: (action: () => Promise<void>) => Promise<void>,
   switchPanel: (id: string) => void,
   notify: (message: string, success?: boolean) => void,
+  photos: ResultPhotos,
 ) {
   // Both views share a single server revision. Only publish the draft after a successful write.
-  async function save(change: (data: Preparation) => void) {
+  async function save(change: (data: Preparation) => void | Promise<void>) {
     const current = saved
     if (!current) return false
     const ticket = serial
@@ -327,9 +312,20 @@ export function setupPreparation(
       panel.setAttribute('aria-busy', 'true')
       try {
         const next = structuredClone(current.prep ?? preset)
-        change(next)
+        await change(next)
+        if (ticket !== serial) return
         const result = await savePrep(current.revision, next)
         if (ticket !== serial) return
+        // When a result updates an itinerary field, mirror it in the other
+        // editor without overwriting a different, unsaved value.
+        for (const view of views) {
+          if (view.task.id !== 'route' && view.task.id !== 'makeup') continue
+          for (const input of view.inputs) {
+            const before = fieldValue(current.prep ?? preset, view.task, input.name)
+            const after = fieldValue(result.prep ?? next, view.task, input.name)
+            if (before !== after && input.value === before) input.value = after
+          }
+        }
         saved = result
         paint(result.prep ?? next)
         syncStatus()
@@ -351,8 +347,6 @@ export function setupPreparation(
   function openTask(id: string, todoId?: string) {
     const view = views.find(v => v.task.id === id)
     if (!view) return
-    selected = 'all'
-    filterList()
     if (panel.hidden) switchPanel('prep-panel')
     view.row.open = true
     const linked = todoId && [...view.row.querySelectorAll<HTMLElement>('[data-todo]')].find(el => el.dataset.todo === todoId)
@@ -362,25 +356,27 @@ export function setupPreparation(
     else view.row.scrollIntoView({ block: 'start' })
   }
   commitPreparation = save
-  board = setupTodoBoard(save, openTask)
+  board = setupTodoBoard(save, openTask, photos)
   followups.onclick = () => {
     switchPanel('todo-panel')
     board.showOpen()
   }
 
   async function toggleCompletion({ task, row, complete }: View) {
-    const done = complete.getAttribute('aria-pressed') !== 'true'
+    const done = complete.checked
     const ticket = serial
     try {
-      if (!await save(data => setPreparationDone(data, task, done))) return
+      if (!await save(data => setPreparationDone(data, task, done))) {
+        complete.checked = row.dataset.state === 'done'
+        return
+      }
       const suffix = done ? ' 준비를 완료했어요.' : ' 준비를 다시 열었어요.'
       notify(task.title + suffix, true)
     } catch (error) {
       notify(error instanceof Error ? error.message : '준비 상태를 저장하지 못했어요.')
     }
     if (ticket !== serial || panel.hidden || document.activeElement !== document.body) return
-    if (row.hidden) focusFilter()
-    else complete.focus({ preventScroll: true })
+    if (row.open) complete.focus({ preventScroll: true })
   }
 
   async function commit(view: View, change: (data: Preparation) => void, after?: (data: Preparation) => void) {
@@ -414,7 +410,7 @@ export function setupPreparation(
 
   for (const view of views) {
     const { task, row, form, inputs, submit, discard } = view
-    view.complete.onclick = () => void toggleCompletion(view)
+    view.complete.onchange = () => void toggleCompletion(view)
     for (const button of row.querySelectorAll<HTMLButtonElement>('[data-fields-toggle], [data-note-toggle]')) {
       const section = get(button.getAttribute('aria-controls')!)
       button.onclick = event => {
@@ -424,9 +420,6 @@ export function setupPreparation(
           section.querySelector('input')?.focus()
         }
       }
-    }
-    row.ontoggle = () => {
-      if (!row.open && (selected === 'todo' || selected === 'done')) filterList(true)
     }
     discard.onclick = () => {
       if (!saved) return
@@ -473,8 +466,6 @@ export function setupPreparation(
       if (!button) return
       if (button.hasAttribute('data-skip')) {
         void commit(view, data => { data.skipped = toggle(data.skipped, task.id, !data.skipped.includes(task.id)) })
-      } else if (button.hasAttribute('data-arrival')) {
-        openTask('route', 'route.arrival')
       } else if (button.matches('[data-edit], [data-delete], [data-to-task]')) {
         const item = button.closest<HTMLElement>('[data-item]')
         if (!item) return
@@ -516,7 +507,6 @@ export function setupPreparation(
       else saveMemo(data, view.task, text.value, id)
     }, closeEdit)
   }
-  for (const button of filters) button.onclick = () => { selected = button.dataset.filter!; filterList() }
   for (const button of panel.querySelectorAll<HTMLButtonElement>('[data-jump]')) {
     button.onclick = () => openTask(button.dataset.jump!, button.dataset.id)
   }

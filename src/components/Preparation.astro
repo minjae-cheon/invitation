@@ -5,6 +5,7 @@ import {
   Pencil, Trash, Church, RotateCcw, ListPlus, Paperclip,
 } from '@lucide/astro'
 import { phases, tasks } from '../data/preparation'
+import DayRoute from './DayRoute.astro'
 import PreparationRecord from './PreparationRecord.astro'
 
 const icons: Record<string, typeof Camera> = {
@@ -34,80 +35,68 @@ const icons: Record<string, typeof Camera> = {
     ))}
   </div>
   <div class="help">
-    <span id="prep-guide">준비 완료와 할 일은 따로 체크해요.</span>
     <button type="button" id="prep-followups" hidden>남은 할 일 <b></b><ChevronRight size={14}/></button>
-  </div>
-  <div class="toolbar">
-    <div class="filters" role="group" aria-label="준비 상태">
-      {[['all', '전체'], ['todo', '남은 준비'], ['done', '완료'], ['optional', '선택 사항']].map(([id, text]) => (
-        <button type="button" data-filter={id} aria-pressed={id === 'all' ? 'true' : 'false'}>{text}</button>
-      ))}
-    </div>
     <span id="prep-status" role="status"></span>
   </div>
   {phases.map((title, phase) => (
     <section data-phase={phase}>
-      <h3><span>0{phase + 1}</span>{title}<small></small></h3>
+      <h3><span>0{phase + 1}</span>{title}</h3>
       {tasks.filter(t => t.phase === phase).map(task => {
         const Icon = icons[task.id]
         return (
-          <div class="prep-row">
-            <button type="button" data-complete={task.id} disabled aria-pressed="false"
-              aria-label={task.title + ' 준비 완료'} aria-describedby="prep-guide">
-              <span><i><Check size={12} stroke-width={2.5}/></i>완료</span>
-            </button>
-            {phase === 3 && <span class="skipped" hidden>생략</span>}
-            <details data-task={task.id}>
-              <summary>
-                <span class="symbol"><Icon size={20} stroke-width={1.55}/></span>
-                <span class="label">
-                  <span class="name">{task.title}
-                    <span data-has-note hidden><Notebook size={14} aria-label="메모 있음"/></span>
-                    <span data-has-doc><Paperclip size={14} aria-label="첨부파일 있음"/></span>
-                  </span>
-                  <span class="detail-line"><span class="count"></span><span class="next"></span></span>
+          <details data-task={task.id}>
+            <summary>
+              <span class="symbol">
+                <Icon size={20} stroke-width={1.55}/>
+                <span class="finished"><Check size={20} aria-hidden="true"/><span class="sr-only">준비 완료</span></span>
+              </span>
+              <span class="label">
+                <span class="name">{task.title}
+                  <span data-has-note hidden><Notebook size={14} aria-label="메모 있음"/></span>
+                  <span data-has-doc><Paperclip size={14} aria-label="첨부파일 있음"/></span>
                 </span>
-                <ChevronDown size={17} class="angle"/>
-              </summary>
-              <PreparationRecord task={task}/>
-              <fieldset data-prep-form data-inline={task.id} disabled>
-                <legend class="sr-only">{task.title} 할 일</legend>
-                <header>
-                  <h4>할 일 <span data-remaining></span></h4>
-                  <button type="button" data-inline-add aria-label={task.title + ' 할 일 추가'} aria-haspopup="dialog"><Plus size={16}/>할 일 추가</button>
-                </header>
-                <ul data-inline-list></ul>
-                <p data-inline-empty hidden>아직 등록한 할 일이 없어요.</p>
-                <button type="button" data-inline-recover hidden><RotateCcw size={15}/>기본 할 일 복원</button>
-                {task.id === 'venue' && (
-                  <button type="button" data-arrival hidden>본식 동선에서 도착 시각 확인<ChevronRight size={15}/></button>
-                )}
-                {phase === 3 && <button type="button" data-skip={task.id}>이번엔 생략</button>}
-                <p data-inline-error role="alert"></p>
-              </fieldset>
-              <fieldset data-prep-form disabled>
-                <legend class="sr-only">{task.title} 메모</legend>
-                <div class="entries">
-                  <button data-note-toggle type="button" aria-expanded="false" aria-controls={'notes-' + task.id}>
-                    <Notebook size={16}/>참고 메모<span data-note-count></span><ChevronDown size={15}/>
-                  </button>
-                  <div id={'notes-' + task.id} hidden>
-                    <ul data-list="memo"></ul>
-                    <form data-add="memo" autocomplete="off">
-                      <textarea rows="1" maxlength="500" required placeholder={task.id === 'venue' ? '주차 안내, 상담 중 들은 팁 등' : '나중에 다시 볼 정보나 아이디어'} aria-label={task.title + ' 참고 메모'}></textarea>
-                      <button type="submit" aria-label="메모 추가"><Plus size={16}/>추가</button>
-                    </form>
-                  </div>
+                <span class="detail-line"><span class="count"></span><span class="next"></span></span>
+              </span>
+              <ChevronDown size={17} class="angle"/>
+            </summary>
+            {task.id === 'route' && <DayRoute/>}
+            <PreparationRecord task={task}/>
+            <fieldset data-prep-form data-inline={task.id} disabled>
+              <legend class="sr-only">{task.title} 할 일</legend>
+              <header>
+                <h4>할 일 <span data-remaining></span></h4>
+                <button type="button" data-inline-add aria-label={task.title + ' 할 일 추가'} aria-haspopup="dialog"><Plus size={16}/>할 일 추가</button>
+              </header>
+              <ul data-inline-list></ul>
+              <p data-inline-empty hidden>아직 등록한 할 일이 없어요.</p>
+              <button type="button" data-inline-recover hidden><RotateCcw size={15}/>기본 할 일 복원</button>
+              <p data-inline-error role="alert"></p>
+            </fieldset>
+            <fieldset data-prep-form disabled>
+              <legend class="sr-only">{task.title} 메모와 준비 상태</legend>
+              <div class="entries">
+                <button data-note-toggle type="button" aria-expanded="false" aria-controls={'notes-' + task.id}>
+                  <Notebook size={16}/>참고 메모<span data-note-count></span><ChevronDown size={15}/>
+                </button>
+                <div id={'notes-' + task.id} hidden>
+                  <ul data-list="memo"></ul>
+                  <form data-add="memo" autocomplete="off">
+                    <textarea rows="1" maxlength="500" required placeholder={task.id === 'venue' ? '주차 안내, 상담 중 들은 팁 등' : '나중에 다시 볼 정보나 아이디어'} aria-label={task.title + ' 참고 메모'}></textarea>
+                    <button type="submit" aria-label="메모 추가"><Plus size={16}/>추가</button>
+                  </form>
                 </div>
-                <p data-feedback role="status"></p>
-              </fieldset>
-            </details>
-          </div>
+              </div>
+              <div class="status">
+                <label><input type="checkbox" data-complete={task.id}/>{task.title} 준비 완료</label>
+                {phase === 3 && <button type="button" data-skip={task.id}>이번엔 생략</button>}
+              </div>
+              <p data-feedback role="status"></p>
+            </fieldset>
+          </details>
         )
       })}
     </section>
   ))}
-  <p id="prep-empty" hidden></p>
   <template id="prep-entry">
     <li data-item>
       <span data-text></span>
@@ -131,7 +120,7 @@ const icons: Record<string, typeof Camera> = {
 </section>
 
 <style>
-  header, .progress > div, .toolbar, #prep-edit form > div {
+  header, .progress > div, #prep-edit form > div {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
   }
   header { margin-bottom: 20px; }
@@ -167,38 +156,22 @@ const icons: Record<string, typeof Camera> = {
   .help { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; margin-top: 6px; color: var(--subtle); font-size: 13px; }
   #prep-followups { display: inline-flex; align-items: center; gap: 4px; color: var(--wine); min-height: 40px; }
   #prep-followups b { font-weight: 550; }
-  .toolbar { margin-top: 2px; border-bottom: 1px solid var(--line); align-items: end; flex-wrap: wrap-reverse; gap: 0 12px; }
-  .filters { display: flex; gap: clamp(14px,2.4vw,32px); }
-  .filters button { font-size: 14px; padding: 13px 2px; color: var(--subtle); margin-bottom: -1px; border-bottom: 2px solid transparent; }
-  .filters button[aria-pressed=true] { color: var(--wine); border-color: currentColor; font-weight: 550; }
-  #prep-status { font-size: 12px; color: var(--subtle); padding-bottom: 13px; }
-  #prep-empty { text-align: center; margin-top: 46px; color: var(--subtle); }
+  #prep-status { font-size: 12px; margin-left: auto; }
+  .help + [data-phase] { margin-top: 12px; }
   [data-phase] { margin-top: 32px; }
   h3 { font: 400 21px/1.5 var(--serif); display: flex; align-items: baseline; gap: 11px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
   h3 > span { color: var(--wine); font: italic 500 22px/1 var(--display); }
-  h3 small { margin-left: auto; }
   details { border-bottom: 1px solid var(--line); scroll-margin-top: calc(var(--admin-offset) + 12px); }
-  .prep-row { position: relative; --pad: 10px; --gap: 14px; --toggle: 72px; --row-height: 80px; }
-  .prep-row:has(> details[hidden]) { display: none; }
-  [data-complete], .skipped {
-    position: absolute; z-index: 1; right: calc(var(--pad) + 17px + var(--gap)); top: calc(var(--row-height) / 2 - 22px);
-    min-height: 44px; width: var(--toggle); display: grid; place-items: center; font-size: 13px; color: var(--subtle);
-  }
-  [data-complete] > span {
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 32px;
-    border: 1px solid var(--line); border-radius: 20px; color: var(--cocoa); background: var(--paper); font-weight: 500;
-  }
-  [data-complete] i { border-radius: 50%; width: 15px; height: 15px; display: grid; place-items: center; border: 1px solid #a18d81; }
-  [data-complete][aria-pressed=false] i :global(svg) { visibility: hidden; }
-  [data-complete][aria-pressed=true] > span { background: #edf3e8; border-color: #d5e1cb; color: #435c3d; }
-  [data-complete][aria-pressed=true] i { background: #526d49; border-color: #526d49; color: white; }
-  [data-state=done] .symbol { color: #526d49; }
-  @media (hover:hover) {
-    [data-complete]:enabled:hover > span { border-color: currentColor; }
-  }
+  .finished, [data-state=done] .symbol > :global(svg) { display: none; }
+  [data-state=done] .finished { display: flex; color: #526d49; }
+  .status { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 10px; border-top: 1px solid var(--line); }
+  .status label, [data-skip] { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; min-height: 44px; color: var(--wine); cursor: pointer; }
+  [data-complete] { width: 17px; height: 17px; accent-color: var(--wine); }
+  [data-state=skipped] .status label { display: none; }
+  [data-skip] { margin-left: auto; color: var(--subtle); }
   summary {
-    display: grid; align-items: center; grid-template-columns: 28px minmax(0,1fr) var(--toggle) 17px; gap: var(--gap);
-    padding: 10px var(--pad); min-height: var(--row-height); list-style: none;
+    display: grid; align-items: center; grid-template-columns: 28px minmax(0,1fr) 17px; gap: 14px;
+    padding: 10px; min-height: 78px; list-style: none;
   }
   summary::-webkit-details-marker { display: none; }
   .symbol { display: grid; justify-content: center; color: var(--wine); }
@@ -222,13 +195,12 @@ const icons: Record<string, typeof Camera> = {
   @container (max-width: 539px) {
     [data-unstarted] .count { display: none; }
   }
-  summary :global(.angle) { grid-column: 4; color: var(--subtle); }
+  summary :global(.angle) { grid-column: 3; color: var(--subtle); }
   details[open] :global(.angle) { transform: rotate(180deg); }
   details[open] summary { color: var(--wine); }
   @media (hover:hover) {
     summary:hover { background: var(--soft); }
-    .filters button:hover, [data-item] button:hover { color: var(--wine); }
-    [data-item] button:hover { background: var(--soft); }
+    [data-item] button:hover { color: var(--wine); background: var(--soft); }
   }
   fieldset { min-width: 0; margin: 2px 0 26px; }
   textarea {
@@ -245,7 +217,6 @@ const icons: Record<string, typeof Camera> = {
   [data-inline-empty] { margin: 8px 0; }
   [data-inline-list] { border-top: 1px solid var(--line); }
   [data-inline] button:not([data-inline-add]) { font-size: 13px; margin-right: 10px; }
-  [data-inline] [data-arrival] { color: var(--subtle); }
   [data-inline-error]:not(:empty) { color: #a03521; font-size: 14px; margin-top: 6px; }
   [data-inline] button { display: inline-flex; align-items: center; gap: 6px; color: var(--wine); font-size: 14px; min-height: 44px; }
   [data-note-toggle] {
@@ -284,21 +255,15 @@ const icons: Record<string, typeof Camera> = {
     .day { gap: 0 6px; }
     header { margin-bottom: 13px; }
     #prep-countdown { font-size: 23px; }
-    .filters { justify-content: space-between; gap: 10px; width: 100%; }
-    #prep-status { padding-bottom: 0; margin-left: auto; }
-    .toolbar { margin-top: 10px; }
     [data-phase] { margin-top: 22px; }
     h3 { font-size: 19px; padding-bottom: 8px; }
     .help { font-size: 12px; gap: 0 6px; margin-top: 4px; }
     #prep-followups { gap: 2px; }
-    .prep-row { --pad: 1px; --gap: 9px; --toggle: 62px; --row-height: 76px; }
-    summary { grid-template-columns: 23px minmax(0,1fr) var(--toggle) 17px; }
-    [data-complete], .skipped { font-size: 12.5px; }
-    [data-complete] > span { gap: 4px; }
+    summary { grid-template-columns: 23px minmax(0,1fr) 17px; padding-inline: 1px; gap: 9px; min-height: 74px; }
     .name { font-size: 15px; }
     .next { font-size: 12.5px; }
     .count { font-size: 12px; }
-    .entries, [data-inline] { margin-inline: 0; }
+    .entries, .status, [data-inline] { margin-inline: 0; }
     [data-item] [data-text] { grid-column: 1/-1; padding-bottom: 0; }
     [data-to-task] { grid-column: 2; }
     .overview:has([data-jump][hidden]) { grid-template-columns: 1fr; }
@@ -312,8 +277,7 @@ const icons: Record<string, typeof Camera> = {
   @media (max-width:359px) {
     [data-jump] { font-size: 12px; padding-inline: 8px; }
     .day small { font-size: 11px; }
-    .prep-row { --gap: 6px; }
-    .help { margin-top: 10px; }
+    summary { gap: 6px; }
     .name { font-size: 14px; }
   }
 </style>

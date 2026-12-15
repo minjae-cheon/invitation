@@ -7,22 +7,27 @@ import VenueContract from './VenueContract.astro'
 interface Props { task: PrepTask }
 const { task } = Astro.props
 const venue = task.id === 'venue'
+const route = task.id === 'route'
+const collapsed = venue || route
+const formId = task.id + '-info'
 const primary = task.fields.filter(field => !field.extra)
 const extra = task.fields.filter(field => field.extra)
 const extraId = task.id + '-additional'
 const titleId = task.id + '-record-title'
 ---
-<div class:list={['record', {venue}]}>
+<div class:list={['record', {venue, route}]}>
   {venue && <VenueContract/>}
   <fieldset data-prep-form class="records" disabled>
     <legend class="sr-only">{task.title} 기록</legend>
-    {venue && (
-      <button data-fields-toggle type="button" aria-expanded="false" aria-controls="venue-info" id={titleId}>
-        <span>예식 정보와 연락처</span><span data-fields-summary></span><ChevronDown size={16}/>
+    {collapsed && (
+      <button data-fields-toggle type="button" aria-expanded="false" aria-controls={formId} id={titleId}>
+        <span>{route ? '이동 정보 수정' : '예식 정보와 연락처'}</span>
+        {venue && <span data-fields-summary></span>}
+        <ChevronDown size={16}/>
       </button>
     )}
-    <form data-fields autocomplete="off" aria-labelledby={titleId} id={venue ? 'venue-info' : undefined} hidden={venue}>
-      {!venue && (
+    <form data-fields autocomplete="off" aria-labelledby={titleId} id={collapsed ? formId : undefined} hidden={collapsed}>
+      {!collapsed && (
         <header>
           <h4 id={titleId}><FileText size={17} stroke-width={1.6}/>{task.infoTitle}</h4>
           {extra.length > 0 && <span data-balance aria-live="polite"></span>}
@@ -46,6 +51,7 @@ const titleId = task.id + '-record-title'
             연락처·비용<ChevronDown size={15}/>
           </button>
         )}
+        {route && <small>헤어·메이크업과 본식 시간은 각 준비 항목에서 수정해 주세요.</small>}
         {task.id === 'guests' && <small>정산에는 계약 정보에 적은 보증 인원을 사용해요.</small>}
         <button type="button" data-discard hidden>취소</button>
         <button type="submit" class="solid">정보 저장</button>
@@ -58,6 +64,11 @@ const titleId = task.id + '-record-title'
 <style>
   .record { margin: 2px 0 12px; }
   .record:not(.venue) { border: 1px solid var(--line); border-radius: 8px; overflow: clip; }
+  .record.route { margin-top: 0; border-radius: 0 0 8px 8px; border-top: 0; }
+  .route [data-fields-toggle] {
+    width: 100%; min-height: 48px; padding: 0 clamp(12px,2.2vw,22px); justify-content: space-between;
+    color: var(--wine); font-weight: 500; font-size: 14px;
+  }
   .venue .records { border-bottom: 1px solid var(--line); }
   fieldset, label { min-width: 0; }
   header, h4, .save, button { display: flex; align-items: center; gap: 6px; }

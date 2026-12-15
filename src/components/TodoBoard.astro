@@ -1,5 +1,5 @@
 ---
-import { Plus, Pencil, Trash, ArrowUpRight, RotateCcw, CalendarDays, ChevronDown, NotebookPen, Check, X } from '@lucide/astro'
+import { Plus, Pencil, Trash, ArrowUpRight, RotateCcw, CalendarDays, ChevronDown, NotebookPen, Check, X, ImagePlus, Image as Photo } from '@lucide/astro'
 import { tasks } from '../data/preparation'
 import { resultLimit } from '../lib/preparation'
 import DocumentShelf from './DocumentShelf.astro'
@@ -55,15 +55,32 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
       <button type="button" data-edit aria-haspopup="dialog"><Pencil size={15}/></button>
       <button type="button" data-delete aria-haspopup="dialog"><Trash size={16}/></button>
       <div class="result" hidden>
+        <p data-result-answer hidden></p>
         <p data-result-value></p>
         <button type="button" data-result-more aria-expanded="false" hidden><span>더 보기</span><ChevronDown size={14}/></button>
+        <div class="photos" data-result-images></div>
       </div>
     </li>
+  </template>
+  <template id="todo-photo">
+    <span class="photo">
+      <button type="button" data-result-preview aria-haspopup="dialog"><Photo size={15}/><span></span></button>
+      <button type="button" data-result-remove hidden><X size={15}/></button>
+    </span>
   </template>
   <template id="todo-result">
     <form data-result-form autocomplete="off">
       <fieldset>
+        <div class="answer" hidden>
+          <label><span></span><input data-result-field disabled maxlength="200"/></label>
+          <small>본식 동선에 반영돼요.</small>
+        </div>
         <textarea data-result-input aria-label="할 일 결과" maxlength={resultLimit} rows="2" placeholder="확인한 내용이나 결정한 사항을 적어 주세요."></textarea>
+        <input type="file" data-result-files accept=".jpeg,.jpg,.png,.webp,.heic,.heif" multiple hidden aria-label="결과 사진 선택"/>
+        <div class="add-photo">
+          <button type="button" data-result-add><ImagePlus size={16}/>사진 첨부</button>
+          <span data-result-hint>사진 한 장당 최대 20MB</span>
+        </div>
         <p data-result-error role="alert"></p>
         <div class="result-actions">
           <button type="button" data-result-cancel>취소</button>
@@ -90,13 +107,16 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
         <input type="checkbox" id="todo-keep-note"/>참고 메모에도 남기기
       </label>
       <div class="when">
-        <label>날짜<input id="todo-date" type="date" /></label>
-        <label>시간<input id="todo-time" type="time" /></label>
+        <label>마감일<input id="todo-date" type="date" max="9999-12-31" aria-describedby="todo-hint" /></label>
+        <label>마감 시간 (선택)<input id="todo-time" type="time" aria-describedby="todo-hint" /></label>
       </div>
       <div class="tips">
-        <p id="todo-hint"></p>
-        <button type="button" id="todo-clear-date">날짜 지우기</button>
+        <button type="button" data-due-days="0">오늘</button>
+        <button type="button" data-due-days="1">내일</button>
+        <button type="button" data-due-days="7">일주일 뒤</button>
+        <button type="button" id="todo-clear-date">마감 해제</button>
       </div>
+      <p id="todo-hint"></p>
     </fieldset>
     <p id="todo-error" role="alert"></p>
     <footer>
@@ -110,7 +130,7 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
   header, .bar, .views, .tools, h3, [data-todo] label, button, summary, .tips, footer {
     display: flex; align-items: center; gap: 8px;
   }
-  header, .bar, .tips { justify-content: space-between; }
+  header, .bar { justify-content: space-between; }
   button { min-height: 44px; justify-content: center; color: var(--wine); font-size: 14px; }
   button:focus-visible, summary:focus-visible, li { scroll-margin-top: calc(var(--admin-offset) + 16px); }
   #todo-count { font: 400 13px/1.6 var(--sans); color: var(--subtle); margin-left: 4px; vertical-align: middle; }
@@ -133,7 +153,7 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
   h3 small { margin-left: auto; color: var(--subtle); font: 400 12px/1.6 var(--sans); }
   ul { border-top: 1px solid var(--line); }
   [data-todo] {
-    display: grid; grid-template-columns: minmax(0,1fr) 130px 112px 104px 42px 42px;
+    display: grid; grid-template-columns: minmax(0,1fr) 126px 132px 104px 42px 42px;
     align-items: center; border-bottom: 1px solid var(--line); padding-block: 6px;
   }
   [data-todo] label { min-width: 0; gap: 10px; padding: 10px 12px 10px 0; cursor: pointer; }
@@ -145,9 +165,18 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
   [data-link] { justify-content: start; gap: 3px; text-align: left; }
   .timing { min-width: 34px; gap: 0; align-items: flex-start; flex-direction: column; text-align: left; font-variant-numeric: tabular-nums; }
   .timing small { font-size: 12px; }
-  .timing[data-urgent] { color: #9a3f29; font-weight: 500; }
+  .timing small:empty { display: none; }
+  .timing[data-due] [data-when] { font-weight: 550; color: var(--ink); }
+  .timing[data-urgent] [data-when] { color: inherit; }
+  .month[data-group=overdue] h3 { color: #9a3f29; }
+  [data-when], .timing small { white-space: nowrap; }
+  [data-todo] .timing[data-urgent] { color: #9a3f29; font-weight: 500; }
   [data-todo] [data-result-toggle] { color: var(--wine); gap: 5px; font-weight: 500; }
   .result { grid-column: 1 / -1; margin: 0 0 8px 29px; min-width: 0; }
+  [data-result-answer] { margin-bottom: 4px; color: var(--wine); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+  .answer { display: flex; align-items: center; gap: 3px 12px; flex-wrap: wrap; margin-bottom: 4px; }
+  .result .answer label { display: grid; gap: 4px; flex: 1 1 150px; padding: 0; cursor: auto; max-width: 330px; }
+  .answer small { font-size: 12px; color: var(--subtle); }
   [data-result-value] {
     color: var(--ink); padding: 2px 12px; border-left: 2px solid #d6b5a7; font-size: 14px;
     line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere;
@@ -155,6 +184,14 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
   [data-result-value]:not(.expanded) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
   .result [data-result-more] { min-height: 36px; padding-inline: 12px; gap: 5px; color: var(--wine); }
   [data-result-more][aria-expanded=true] :global(svg) { transform: rotate(180deg); }
+  .photos, .photo, .add-photo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .photos:not(:empty) { margin-block: 6px; }
+  .photo { background: white; gap: 0; border-radius: 5px; border: 1px solid var(--line); }
+  .result .photo button { min-height: 38px; padding-inline: 10px; gap: 5px; color: var(--wine); }
+  .result .photo [data-result-remove] { min-width: 38px; border-left: 1px solid var(--line); }
+  .result .add-photo { color: var(--subtle); column-gap: 10px; font-size: 12px; }
+  .result [data-result-add] { min-height: 38px; gap: 5px; color: var(--wine); }
+  .result [data-result-hint] { flex: 1 1 130px; }
   [data-result-form] { scroll-margin-block: calc(var(--admin-offset) + 12px) 20px; }
   [data-result-form] fieldset { gap: 6px; }
   [data-result-input] {
@@ -188,8 +225,14 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
   .keep input { accent-color: var(--wine); width: 17px; height: 17px; }
   fieldset :is(input,select) { display: block; }
   .when { display: grid; grid-template-columns: 1.12fr 1fr; gap: 10px; }
-  .tips { color: var(--subtle); font-size: 13px; min-height: 40px; }
-  .tips button { flex-shrink: 0; font-size: 13px; }
+  .tips { flex-wrap: wrap; gap: 0 14px; margin-top: -4px; }
+  .tips button { min-height: 36px; font-size: 13px; }
+  #todo-clear-date { margin-left: auto; color: var(--subtle); }
+  #todo-hint { font-size: 13px; color: var(--subtle); margin-top: -6px; }
+  @media (max-width: 370px) {
+    .tips { gap: 0 9px; }
+    .tips button { font-size: 12px; }
+  }
   #todo-error:not(:empty), #todo-failure:not(:empty) { color: #963f2e; margin-top: 12px; font-size: 14px; }
   footer { margin-top: 20px; }
   footer button { flex: 1; }

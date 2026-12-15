@@ -1,0 +1,61 @@
+---
+import { Clock3 } from '@lucide/astro'
+
+const steps = [
+  ['start', '헤어·메이크업 시작'],
+  ['finish', '헤어·메이크업 종료 예정'],
+  ['departure', '예식장으로 출발'],
+  ['arrival', '예식장 도착'],
+  ['ceremony', '본식 시작'],
+]
+---
+<section id="day-route" aria-labelledby="day-route-title">
+  <header>
+    <h4 id="day-route-title"><Clock3 size={17} stroke-width={1.6}/>당일 일정</h4>
+    <time data-route-date></time>
+  </header>
+  <ol>
+    {steps.map(([key, name]) => (
+      <li data-route-step={key}>
+        <span data-clock></span>
+        <div>{name}<p></p></div>
+      </li>
+    ))}
+  </ol>
+  <p class="changing">드레스 착용 장소<span data-route-changing></span></p>
+</section>
+
+<style>
+  #day-route { background: var(--soft); padding: 16px clamp(14px,2.2vw,22px); border-radius: 8px 8px 0 0; }
+  header, h4 { display: flex; align-items: center; gap: 6px; }
+  header { justify-content: space-between; flex-wrap: wrap; margin-bottom: 20px; }
+  h4 { font-size: 16px; font-weight: 550; }
+  h4 :global(svg), [data-clock] { color: var(--wine); }
+  time, p { font-size: 13px; color: var(--subtle); font-weight: 400; }
+  ol { list-style: none; padding: 0; margin: 0; }
+  li {
+    position: relative; display: grid; grid-template-columns: 52px 1fr; gap: 28px;
+    font-size: 14px; font-weight: 500; line-height: 22px; overflow-wrap: anywhere;
+  }
+  li:not(:last-child) { padding-bottom: 16px; }
+  [data-clock] { font-variant-numeric: tabular-nums; font-size: 16px; }
+  li:not([data-timed]) [data-clock] { font-size: 13px; font-weight: 400; color: var(--subtle); }
+  li:not(:last-child)::before, li::after { content: ""; position: absolute; left: 62px; }
+  li:not(:last-child)::before { width: 1px; top: 11px; height: 100%; background: #d6c7ba; }
+  li::after {
+    top: 7px; transform: translateX(-50%); width: 8px; height: 8px; border-radius: 50%;
+    background: var(--soft); border: 1px solid #ab978b; box-sizing: border-box;
+  }
+  li[data-timed]::after { background: var(--wine); border-color: var(--wine); }
+  [data-route-step=ceremony]::after { box-shadow: 0 0 0 4px #834e4819; }
+  .changing { display: flex; gap: 12px; border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; }
+  .changing span { flex: 1; color: var(--ink); overflow-wrap: anywhere; }
+  @container (min-width: 800px) {
+    ol { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); }
+    li { display: block; padding-right: 14px; }
+    li:not(:last-child) { padding-bottom: 0; }
+    [data-clock] { display: block; height: 48px; font-size: 18px; }
+    li:not(:last-child)::before { left: 4px; top: 34px; width: 100%; height: 1px; }
+    li::after { left: 4px; top: 30px; }
+  }
+</style>

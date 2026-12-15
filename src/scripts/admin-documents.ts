@@ -1,10 +1,11 @@
 import { AdminLoginError, demo } from '../lib/rsvp-admin'
 import {
   acceptedFiles, attachDocument, clearExampleFiles, deleteDocument, documentName, DocumentError,
-  DocumentSetupError, listDocuments, originalDocument, type Attachment,
+  DocumentSetupError, listDocuments, originalDocument, photoContent, type Attachment,
 } from '../lib/admin-documents'
 import { arrangeDocuments, validateDocumentName, type Rename } from '../lib/document-layout'
-import { documentLayout, saveDocumentLayout } from './preparation'
+import { isResultImagePath } from '../lib/preparation'
+import { documentLayout, isResultPhoto, saveDocumentLayout } from './preparation'
 import { bindDocumentOrder } from './document-order'
 import { showPdf } from './document-pdf'
 import setupSql from '../../supabase/enable-wedding-documents.sql?raw'
@@ -40,6 +41,7 @@ type Shelf = ReturnType<typeof shelf>
 
 export function setupDocuments(onAuthFailure: () => void) {
   const shelves = [...document.querySelectorAll<HTMLElement>('[data-doc-scope]')].map(shelf)
+  const todoShelf = shelves.find(s => s.scope === 'todo')!
   const template = el<HTMLTemplateElement>('entry')
   const rename = el<HTMLDialogElement>('rename-dialog')
   const renameForm = el<HTMLFormElement>('rename-form')
@@ -99,10 +101,10 @@ export function setupDocuments(onAuthFailure: () => void) {
   viewer.oncancel = event => { if (confirm.disabled) event.preventDefault() }
   viewer.onclose = () => { if (!viewer.open) release() }
 
-  function open(item: Attachment) {
+  function open(name: string) {
     release()
     viewing = new AbortController()
-    el('name').textContent = documentName(item)
+    el('name').textContent = name
     viewer.showModal()
     viewer.scrollTop = 0
     return viewing.signal
@@ -169,18 +171,19 @@ export function setupDocuments(onAuthFailure: () => void) {
     return false
   }
 
-  async function show(item: Attachment) {
-    const signal = open(item)
+  async function show(item: Attachment | File) {
+    const name = documentName(item instanceof File ? { file_path: item.name, original_name: item.name } : item)
+    const signal = open(name)
     preview.textContent = '불러오는 중…'
     try {
-      const file = await originalDocument(item, signal)
+      const file = item instanceof File ? await photoContent(item) : await originalDocument(item, signal)
       if (signal.aborted || !viewer.open) return
       download.href = url = URL.createObjectURL(file)
-      download.download = documentName(item)
+      download.download = name
       download.hidden = false
       if (file.type.startsWith('image/')) {
         const img = document.createElement('img')
-        img.alt = documentName(item)
+        img.alt = name
         img.onerror = () => { if (!signal.aborted) preview.textContent = fallback }
         img.src = url
         preview.replaceChildren(img)
@@ -255,6 +258,46 @@ export function setupDocuments(onAuthFailure: () => void) {
 
   function shelfItems(s: Shelf) {
     return arrangeDocuments(documents.filter(item => item.file_path.startsWith(s.scope + '/')), documentLayout(s.scope))
+  }
+
+  function photoUnavailable() {
+    if (mode === 'setup') return '할 일 상단에서 비공개 보관함을 먼저 설정해 주세요.'
+    if (mode === 'retry') return '할 일 상단에서 첨부파일을 다시 불러와 주세요.'
+    if (mode === 'locked') return '다시 로그인해 주세요.'
+    return '첨부파일을 처리하고 있어요. 잠시 후 다시 시도해 주세요.'
+  }
+
+  const resultPhotos = {
+    async upload(file: File): Promise<string> {
+      if (mode !== 'ready' || writing) throw new DocumentError(photoUnavailable())
+      const { signal } = session
+      writing = true
+      controls()
+      try {
+        await photoContent(file)
+        signal.throwIfAborted()
+        const item = await attachDocument(todoShelf.scope, file)
+        signal.throwIfAborted()
+        documents.unshift(item)
+        render(todoShelf)
+        return item.file_path
+      } catch (error) {
+        if (signal.aborted || handled(error)) throw new DocumentError(photoUnavailable())
+        throw new DocumentError(message(error))
+      } finally {
+        if (!signal.aborted) finishWrite()
+      }
+    },
+    open(photo: string | File): void {
+      if (mode === 'locked') return
+      if (photo instanceof File) return void show(photo)
+      const item = mode === 'ready' && isResultImagePath(photo) &&
+        shelfItems(todoShelf).find(entry => entry.file_path === photo)
+      if (item) return void show(item)
+      open('결과 사진')
+      el('error').textContent = mode === 'ready' ?
+        '보관함에 사진이 없어요. 목록을 새로고침해 주세요.' : photoUnavailable()
+    },
   }
 
   async function saveLayout(s: Shelf, items: Attachment[], change?: Rename) {
@@ -339,7 +382,11 @@ export function setupDocuments(onAuthFailure: () => void) {
 
   function askRemove(s: Shelf, item: Attachment) {
     if (writing || mode !== 'ready') return
-    const signal = open(item)
+    const signal = open(documentName(item))
+    if (s === todoShelf && isResultPhoto(item.file_path)) {
+      preview.textContent = '할 일에 연결된 사진이에요. 결과 수정에서 사진을 뺀 뒤 저장하고 다시 삭제해 주세요.'
+      return
+    }
     preview.textContent = '이 첨부파일을 삭제할까요? 두 사람의 보관함에서 삭제되며 복구할 수 없어요.'
     confirm.hidden = cancel.hidden = false
     cancel.focus()
@@ -502,5 +549,7 @@ export function setupDocuments(onAuthFailure: () => void) {
     }
   }
   retry.onclick = () => { void load() }
-  return { load, clear, renderAll }
+  return { load, clear, renderAll, resultPhotos }
 }
+
+export type ResultPhotos = ReturnType<typeof setupDocuments>['resultPhotos']

@@ -181,7 +181,8 @@ export async function savePrep(revision: number, prep: Preparation): Promise<Pre
   if (!supabase) {
     if (localPrep().revision !== revision) throw new Error(stale)
     const result = { revision: revision + 1, updated_at: new Date().toISOString(), prep }
-    try { localStorage.setItem(prepKey, JSON.stringify(result)) }
+    // Demo files live in memory only. Don't leave broken photo links on a later visit.
+    try { localStorage.setItem(prepKey, JSON.stringify(result, (key, value) => key === 'resultImages' ? undefined : value)) }
     catch { throw new Error('저장하지 못했어요. 이 브라우저의 사이트 저장 공간을 확인해 주세요.') }
     return result
   }

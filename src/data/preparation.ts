@@ -1,6 +1,6 @@
 import { wedding } from './wedding.ts'
 
-export const phases = ['먼저 확인할 일', '3월부터 4월까지', '본식 전 최종 확인', '선택 사항'] as const
+export const phases = ['먼저 확인할 일', '3월부터 4월까지', '본식 전 최종 확인', '필요할 때만'] as const
 export type PrepField = {
   key: string
   label: string
@@ -25,7 +25,8 @@ const vendorExtras: PrepField[] = [
   { key: 'prepaid', label: '계약금·기납부액 (원)', type: 'number', extra: true },
 ]
 
-// Stable field and step keys preserve existing entries when labels or order change.
+// Keep field and step keys stable. Moving a step between sections also needs
+// an ID migration in organizeRoute to preserve the couple's saved responses.
 export const tasks: PrepTask[] = [
   {
     id: 'venue', title: '웨딩홀', phase: 0,
@@ -39,6 +40,7 @@ export const tasks: PrepTask[] = [
     ],
     steps: [
       ['contract', '계약서에서 예식 일시와 홀, 예약 변경 조건 확인하기', '지금'],
+      ['arrival', '{venue}에 몇 시까지 도착해야 하는지 확인하기', '지금'],
       ['options', '홀 장식과 음향 등 기본 제공 항목 확인하기'],
       ['parking', '하객 주차와 연회장 이용 방법 확인하기'],
     ],
@@ -76,6 +78,7 @@ export const tasks: PrepTask[] = [
       ['reserve', '{studio} 제휴 드레스숍에 본식일 예약이 가능한지 확인하기', '지금'],
       ['fitting', '피팅하고 드레스숍 결정하기', '지금'],
       ['alter', '본식 드레스 가봉하기', '4월 말~5월 중순'],
+      ['change', '본식 드레스를 어디에서 입을지 정하기', '4월 말~5월 중순'],
     ],
   },
   {
@@ -89,6 +92,7 @@ export const tasks: PrepTask[] = [
     ],
     steps: [
       ['reserve', '{studio} 제휴 숍에 6월 12일 오전 예약이 가능한지 확인하기', '지금'],
+      ['finish', '이동 시간을 고려해 헤어·메이크업 종료 시각 정하기', '4월 말~5월 중순'],
     ],
   },
   {
@@ -269,14 +273,10 @@ export const tasks: PrepTask[] = [
     fields: [
       { key: 'changing', label: '드레스 착용 장소' },
       { key: 'transport', label: '이동 수단', placeholder: '예식장까지 타고 갈 차' },
-      { key: 'departure', label: '출발 시간', type: 'time' },
+      { key: 'departure', label: '예식장으로 출발', type: 'time' },
       { key: 'arrival', label: '예식장 도착 시간', type: 'time' },
     ],
-    steps: [
-      ['arrival', '{venue}에 몇 시까지 도착해야 하는지 확인하기', '지금'],
-      ['change', '본식 드레스를 어디에서 입을지 정하기', '4월 말~5월 중순'],
-      ['finish', '이동 시간을 고려해 헤어·메이크업 종료 시각 정하기', '4월 말~5월 중순'],
-    ],
+    steps: [],
   },
   {
     id: 'hair', title: '헤어 변형', phase: 3, infoTitle: '출장 예약과 스타일',

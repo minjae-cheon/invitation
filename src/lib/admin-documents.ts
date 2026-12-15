@@ -30,7 +30,7 @@ function valid(item: Attachment) {
   return /^[a-z]+\/[0-9a-f-]{36}\.[a-z]+$/.test(item.file_path) && Object.hasOwn(types, suffix(item.file_path))
 }
 
-export function documentName(item: Attachment) {
+export function documentName(item: Pick<Attachment, 'file_path' | 'original_name'>) {
   const ext = suffix(item.file_path)
   const clean = item.original_name?.replace(/[\p{Cc}\\/:*?"<>|\u202a-\u202e\u2066-\u2069]/gu, '').trim().replace(/^\.+/, '')
   if (clean && suffix(clean) === ext) return clean
@@ -58,11 +58,48 @@ export async function listDocuments(signal: AbortSignal): Promise<Attachment[]> 
   return data.filter(valid)
 }
 
-export async function attachDocument(scope: string, file: File): Promise<Attachment> {
+function validateDocument(file: File) {
   const ext = suffix(file.name)
   if (!Object.hasOwn(types, ext)) throw new DocumentError('지원하지 않는 형식이에요.')
   if (!file.size) throw new DocumentError('빈 파일은 첨부할 수 없어요.')
   if (file.size > maxBytes) throw new DocumentError('파일 하나당 20MB까지 첨부할 수 있어요.')
+  return ext
+}
+
+export function validatePhoto(file: File): void {
+  const ext = suffix(file.name)
+  if (!Object.hasOwn(types, ext) || !types[ext].startsWith('image/')) {
+    throw new DocumentError('JPG, PNG, WebP, HEIC 또는 HEIF 사진을 선택해 주세요.')
+  }
+  validateDocument(file)
+}
+
+// A file picker's accept hint and reported MIME type vary across mobile browsers.
+// Check the container before previewing a staged file or uploading its original.
+export async function photoContent(file: File): Promise<Blob> {
+  validatePhoto(file)
+  const type = types[suffix(file.name)]
+  const bytes = new Uint8Array(await file.slice(0, 64).arrayBuffer())
+  const tag = (offset: number) => String.fromCharCode(...bytes.subarray(offset, offset + 4))
+  let match = false
+  if (type === 'image/jpeg') {
+    match = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+  } else if (type === 'image/png') {
+    match = bytes[0] === 0x89 && tag(1) === 'PNG\r' && bytes[5] === 10 && bytes[6] === 26 && bytes[7] === 10
+  } else if (type === 'image/webp') {
+    match = tag(0) === 'RIFF' && tag(8) === 'WEBP'
+  } else if (tag(4) === 'ftyp') {
+    const end = Math.min(bytes.length, new DataView(bytes.buffer).getUint32(0))
+    for (let i = 8; i + 4 <= end; i += 4) {
+      if (i !== 12 && /^(hei[csxm]|hev[csxm]|mif1|msf1)$/.test(tag(i))) match = true
+    }
+  }
+  if (!match) throw new DocumentError('사진 형식과 확장자가 맞지 않아요. 다른 사진을 선택해 주세요.')
+  return file.slice(0, file.size, type)
+}
+
+export async function attachDocument(scope: string, file: File): Promise<Attachment> {
+  const ext = validateDocument(file)
   const path = scope + '/' + crypto.randomUUID() + '.' + ext
   const item = { file_path: path, original_name: file.name, bytes: file.size, created_at: new Date().toISOString() }
   const blob = file.slice(0, file.size, types[ext])

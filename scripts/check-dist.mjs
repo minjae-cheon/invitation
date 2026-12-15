@@ -54,7 +54,7 @@ assert.match(admin, /<section\b[^>]*id="todo-panel"[^>]*hidden/)
 assert.match(admin, /<section\b[^>]*id="gallery-panel"[^>]*hidden/)
 assert(admin.includes('href="/invitation/snap/"') && admin.includes('href="/invitation/snap-qr.svg"'))
 for (const id of ['responses', 'headcount', 'meals', 'suspected', 'exclude', 'distinct', 'undo',
-  ...panels, 'prep-edit', 'prep-confirm', 'prep-cancel', 'prep-text', 'prep-progress', 'prep-followups', 'prep-guide', 'venue-contract',
+  ...panels, 'prep-edit', 'prep-confirm', 'prep-cancel', 'prep-text', 'prep-progress', 'prep-followups', 'prep-status', 'venue-contract',
   'session-check', 'venue-contract-form', 'venue-terms', 'todo-keep-note',
   'doc-rename-dialog', 'doc-rename-input', 'doc-rename-save', 'doc-rename-cancel',
   'todo-list', 'todo-month', 'todo-entry', 'todo-add', 'todo-removed', 'todo-editor', 'todo-text', 'todo-clear-date', 'todo-save', 'todo-cancel',
@@ -67,8 +67,9 @@ for (const id of ['responses', 'headcount', 'meals', 'suspected', 'exclude', 'di
   assert(admin.includes(`id="${id}"`), 'Missing admin control: ' + id)
 }
 assert.doesNotMatch(admin, /docs\.google\.com\/spreadsheets\/d\/[-_A-Za-z0-9]+/, 'Do not publish a source sheet link')
-assert.deepEqual([...admin.matchAll(/<button\b[^>]*data-complete="([^"]+)"[^>]*aria-pressed="false"/g)].map(match => match[1]),
-  tasks.map(task => task.id), 'Missing independent preparation completion controls')
+assert.doesNotMatch(admin, /<button\b[^>]*\sdata-(?:complete|filter)=/, 'Unexpected preparation list controls')
+assert.deepEqual([...admin.matchAll(/<input\b[^>]*type="checkbox"[^>]*data-complete="([^"]+)"/g)].map(match => match[1]),
+  tasks.map(task => task.id), 'Missing preparation completion checkboxes')
 assert.equal(admin.match(/<details\b[^>]*data-task=/g)?.length, 19, 'Missing preparation tasks')
 assert.equal(admin.match(/<button\b[^>]*\sdata-jump(?=[\s=>])/g)?.length, 2, 'Missing preparation deadlines')
 for (const title of ['할 일', '하객 명단', '모바일 청첩장 응답']) {
@@ -78,6 +79,7 @@ assert.doesNotMatch(admin, /기준 명단|하객 응답/)
 for (const task of tasks) {
   const body = admin.split(`data-task="${task.id}"`)[1]?.split('</details>')[0]
   assert(body && body.includes('data-fields'), 'Missing task form: ' + task.id)
+  assert(body.indexOf(`data-complete="${task.id}"`) > body.indexOf('</summary>'), 'Completion must stay inside task details: ' + task.id)
   for (const field of task.fields) {
     assert(body.includes(`name="${field.key}"`), 'Missing field: ' + task.id + '.' + field.key)
   }
@@ -108,7 +110,11 @@ const pdfVersion = JSON.parse(readFileSync(new URL('../node_modules/pdfjs-dist/p
 for (const name of ['pdf.min.js', 'pdf.worker.min.js', 'cmaps/Adobe-Korea1-UCS2.bcmap', 'LICENSE']) {
   checkResource('admin/pdf/' + pdfVersion + '/' + name, site)
 }
-assert(admin.includes('data-arrival'), 'Missing direct access to venue arrival time')
+assert(!admin.includes('data-arrival'), 'Remove the duplicate venue arrival shortcut')
+const route = admin.split('data-task="route"')[1].split('</details>')[0]
+assert(route.includes('id="day-route"') && route.indexOf('id="day-route"') < route.indexOf('id="route-info"'))
+for (const step of ['start', 'finish', 'departure', 'arrival', 'ceremony']) assert(route.includes('data-route-step="' + step + '"'))
+assert(admin.includes('마감일') && admin.includes('마감 시간'))
 assert.equal(admin.match(/id="todo-editor"/g)?.length, 1, 'Use one task editor for both views')
 assert(admin.indexOf('id="todo-editor"') > admin.indexOf('</section>', admin.indexOf('id="todo-entry"')),
   'Task editor must remain accessible with the main timeline hidden')
@@ -121,7 +127,7 @@ assert.match(admin, /<input\b[^>]*id="todo-date"[^>]*type="date"/)
 assert.match(admin, /<input\b[^>]*id="todo-time"[^>]*type="time"/)
 assert.match(admin, /<template\b[^>]*id="todo-entry".*?data-step\b.*?data-link\b.*?data-edit\b.*?data-delete\b/s)
 assert.deepEqual([...admin.matchAll(/<button\b[^>]*\sdata-show="([^"]+)"/g)].map(m => m[1]), ['open', 'done', 'recorded', 'all'])
-for (const control of ['toggle', 'input', 'save', 'done', 'cancel', 'error', 'value']) {
+for (const control of ['toggle', 'input', 'save', 'done', 'cancel', 'error', 'value', 'preview', 'files', 'images', 'remove', 'add']) {
   assert(admin.includes('data-result-' + control), 'Missing task result control: ' + control)
 }
 

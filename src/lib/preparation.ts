@@ -8,6 +8,8 @@ type Schedule = { date: string; time?: string }
 export type PrepTodo = PrepMemo & Partial<Schedule> & {
   when?: string
   result?: string
+  resultImages?: string[]
+  routeField?: { label: string; type: 'time' | 'text'; value: string }
   // A related deadline used for sorting only. This is never saved as an appointment.
   before?: string
   builtin: boolean
@@ -19,6 +21,7 @@ type TaskDetails = {
   todos?: PrepMemo[]
   edits?: Record<string, string>
   results?: Record<string, string>
+  resultImages?: Record<string, string[]>
   // Absence keeps the suggested timing. A null override explicitly clears it.
   schedules?: Record<string, Schedule | null>
   removed?: string[]
@@ -94,6 +97,22 @@ export function setField(data: Preparation, task: PrepTask, key: string, value: 
   }
 }
 
+// A confirmation deadline and the answer about the wedding day are distinct.
+// Write the answer into the itinerary's original field, never a second copy.
+const routeFields = new Map([
+  ['venue.arrival', { scope: 'route', key: 'arrival' }],
+  ['dress.change', { scope: 'route', key: 'changing' }],
+  ['makeup.finish', { scope: 'makeup', key: 'finish' }],
+])
+
+export function routeField(id: string) {
+  const link = routeFields.get(id)
+  if (!link) return
+  const task = tasks.find(item => item.id === link.scope)!
+  const field = task.fields.find(item => item.key === link.key)!
+  return { task, field }
+}
+
 function taskTodos(data: Preparation, task: PrepTask): PrepTodo[] {
   const extra = data.details?.[task.id]
   const todos: PrepTodo[] = []
@@ -123,6 +142,14 @@ function taskTodos(data: Preparation, task: PrepTask): PrepTodo[] {
   for (const todo of todos) {
     const result = extra?.results?.[todo.id]
     if (result) todo.result = result
+    const photos = extra?.resultImages?.[todo.id]?.filter(isResultImagePath)
+    if (photos?.length) todo.resultImages = photos
+    const link = routeField(todo.id)
+    if (link) todo.routeField = {
+      label: link.field.label,
+      type: link.field.type === 'time' ? 'time' : 'text',
+      value: fieldValue(data, link.task, link.field.key),
+    }
   }
   return todos
 }
@@ -161,6 +188,26 @@ export function checkTodo(data: Preparation, task: PrepTask, id: string, checked
 }
 
 // Results stay tied to the task, independent of renaming, scheduling or reopening it.
+// Keep binaries in the private document bucket. The record holds only opaque paths.
+export function isResultImagePath(path: string) {
+  return /^todo\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.(?:jpe?g|png|webp|heic|heif)$/.test(path)
+}
+
+export function hasResult(todo: PrepTodo) {
+  return !!(todo.result || todo.resultImages?.length || todo.routeField?.value)
+}
+
+export function setResultImages(data: Preparation, task: PrepTask, id: string, paths: string[]) {
+  findTodo(data, task, id)
+  if (!paths.every(isResultImagePath)) throw new Error('결과에 첨부할 사진을 확인해 주세요.')
+  if (paths.length) {
+    const images = details(data, task).resultImages ??= {}
+    images[id] = [...new Set(paths)]
+  } else {
+    delete data.details?.[task.id]?.resultImages?.[id]
+  }
+}
+
 export const resultLimit = 500
 export function setTodoResult(data: Preparation, task: PrepTask, id: string, value: string) {
   findTodo(data, task, id)
@@ -176,9 +223,9 @@ export function setTodoResult(data: Preparation, task: PrepTask, id: string, val
 
 export function setTodoSchedule(data: Preparation, task: PrepTask, id: string, date: string, time: string) {
   const custom = findTodo(data, task, id)
-  if (date && !isDate(date)) throw new Error('할 일의 날짜를 확인해 주세요.')
-  if (time && !date) throw new Error('시간을 지정하려면 날짜를 먼저 선택해 주세요.')
-  if (time && !isTime(time)) throw new Error('할 일의 시간을 확인해 주세요.')
+  if (date && !isDate(date)) throw new Error('마감일을 확인해 주세요.')
+  if (time && !date) throw new Error('마감 시간을 지정하려면 마감일을 먼저 선택해 주세요.')
+  if (time && !isTime(time)) throw new Error('마감 시간을 확인해 주세요.')
   if (!date && custom) {
     delete data.details?.[task.id]?.schedules?.[id]
     return
@@ -197,6 +244,7 @@ export function removeTodo(data: Preparation, task: PrepTask, id: string) {
     extra.todos = extra.todos?.filter(entry => entry.id !== id)
     delete extra.schedules?.[id]
     delete extra.results?.[id]
+    delete extra.resultImages?.[id]
     data.checked = toggle(data.checked, id, false)
   }
 }
@@ -238,9 +286,9 @@ export function removeMemo(data: Preparation, task: PrepTask, id: string) {
 
 // Freeze the old checklist-derived statuses before the first edit. Merely
 // opening a shared record never writes to the server or advances its revision.
-function completedIds(data: Preparation) {
+function completedIds(data: Preparation, checklist = tasks) {
   if (Array.isArray(data.completed)) return data.completed
-  return tasks.filter(task => {
+  return checklist.filter(task => {
     const todos = taskTodos(data, task)
     return todos.length > 0 && todos.every(todo => todo.checked)
   }).map(task => task.id)
@@ -248,6 +296,47 @@ function completedIds(data: Preparation) {
 
 export function withCompletion(data: Preparation): Preparation {
   return { ...data, completed: completedIds(data) }
+}
+
+// Only these built-in steps moved. The itinerary, its notes, and any tasks the
+// couple added there keep their original storage keys.
+const routeMoves = [['venue', 'arrival'], ['dress', 'change'], ['makeup', 'finish']] as const
+
+export function organizeRoute(data: Preparation): Preparation {
+  const next = structuredClone(data)
+  if (!Array.isArray(next.completed)) {
+    // Older snapshots inferred progress from the checklist. Freeze it against
+    // the old sections before a new step can reopen a completed booking.
+    const previous = structuredClone(tasks)
+    const route = previous.find(task => task.id === 'route')!
+    for (const [scope, key] of routeMoves) {
+      const { steps } = previous.find(task => task.id === scope)!
+      const index = steps.findIndex(([step]) => step === key)
+      if (index >= 0) route.steps.push(...steps.splice(index, 1))
+    }
+    next.completed = completedIds(next, previous)
+  }
+  const from = next.details?.route
+  for (const [scope, key] of routeMoves) {
+    const old = 'route.' + key
+    const id = scope + '.' + key
+    if (next.checked.includes(old)) next.checked = toggle(toggle(next.checked, old, false), id, true)
+    if (!from) continue
+    if (from.removed?.includes(old)) {
+      from.removed = from.removed.filter(step => step !== old)
+      const target = next.details![scope] ??= {}
+      target.removed = toggle(target.removed ?? [], id, true)
+    }
+    for (const field of ['edits', 'schedules', 'results', 'resultImages'] as const) {
+      const source = from[field]
+      if (!source || !Object.hasOwn(source, old)) continue
+      const target = next.details![scope] ??= {}
+      const records = target[field] ??= {}
+      if (!Object.hasOwn(records, id)) Object.assign(records, { [id]: source[old] })
+      delete source[old]
+    }
+  }
+  return next
 }
 
 export function setPreparationDone(data: Preparation, task: PrepTask, done: boolean) {
@@ -276,7 +365,7 @@ export function progress(data: Preparation) {
   return { items, completed, total: core.length }
 }
 
-// Sort rough windows alongside dated tasks without inventing calendar deadlines.
+// Sort suggested windows within the undated list without inventing deadlines.
 // These ranks are only used for comparison within the month, never displayed.
 const windows: Record<string, [month: string, rank: number]> = {
   '3월부터': ['03', 0], '3월': ['03', 0], '3~4월': ['03', 0], '3월까지': ['03', 32],
@@ -291,25 +380,27 @@ export function todoMonth(todo: PrepTodo) {
   return month ? year + '-' + month : ''
 }
 
-function order(todo: PrepTodo) {
+function hintOrder(todo: PrepTodo) {
   if (todo.before) return todo.before
-  if (todo.date) return todo.date + 'T' + (todo.time ?? '')
   if (todo.when === '지금') return ''
   const period = todo.when && windows[todo.when]
   if (!period) return 'undated'
   return year + '-' + period[0] + '-' + String(period[1]).padStart(2, '0')
 }
 
-// The wedding-day itinerary belongs with the final arrangements, but the hall's
-// required arrival time is needed before booking the morning appointment.
-const firstChecks: Record<string, number> = { 'venue.contract': 0, 'route.arrival': 1, 'makeup.reserve': 2 }
+// Check the hall's required arrival time before booking the morning appointment.
+const firstChecks: Record<string, number> = { 'venue.contract': 0, 'venue.arrival': 1, 'makeup.reserve': 2 }
 
 export function timeline(data: Preparation) {
   return progress(data).items.flatMap(({ task, todos, skipped }) =>
     todos.map(todo => ({ task, todo, skipped }))
   ).sort(({ todo: a }, { todo: b }) => {
+    // A date without a time stays open through the end of the day.
+    if (a.date && b.date) return a.date.localeCompare(b.date) || (a.time ?? '24:00').localeCompare(b.time ?? '24:00')
+    if (a.date) return -1
+    if (b.date) return 1
     if (a.when === '지금' && b.when === '지금') return (firstChecks[a.id] ?? 3) - (firstChecks[b.id] ?? 3)
-    return order(a).localeCompare(order(b))
+    return hintOrder(a).localeCompare(hintOrder(b))
   })
 }
 
@@ -320,6 +411,23 @@ export function describe(text: string, data: Preparation, venue: string) {
     guarantee: data.guarantee == null ? '' : ' ' + data.guarantee + '명',
   }
   return text.replace(/\{(venue|studio|guarantee)\}/g, (_, key: keyof typeof values) => values[key])
+}
+
+const seoulClock = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+  hourCycle: 'h23', hour: '2-digit', minute: '2-digit',
+})
+
+export function seoulNow(at = new Date()) {
+  const parts = Object.fromEntries(seoulClock.formatToParts(at).map(({ type, value }) => [type, value]))
+  return { date: parts.year + '-' + parts.month + '-' + parts.day, time: parts.hour + ':' + parts.minute }
+}
+
+export function deadlineStatus(todo: PrepTodo, now: ReturnType<typeof seoulNow>) {
+  if (!todo.date) return 'undated'
+  if (todo.date < now.date) return 'overdue'
+  if (todo.date > now.date) return 'upcoming'
+  return todo.time && todo.time < now.time ? 'overdue' : 'today'
 }
 
 export function dueText(iso: string, today: string) {

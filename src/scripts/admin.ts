@@ -355,7 +355,7 @@ get('close').onclick = () => dialog.close()
 dialog.onclose = () => { if (!dialog.open) clearDetail() }
 
 search.oninput = side.onchange = status.onchange = showRows
-setupPreparation(run, id => switchPanel(id, true), notify)
+setupPreparation(run, id => switchPanel(id, true), notify, documents.resultPhotos)
 get('refresh').onclick = () => {
   void run(async () => {
     const ticket = session
