@@ -2,12 +2,13 @@
 import {
   Camera, Ribbon, Sparkles, Footprints, Plane, HandHeart, House, Users, Mail, Shirt, Flower, ContactRound,
   Mic, Utensils, Brush, Flower2, Scissors, Smartphone, ChevronDown, ChevronRight, Notebook, Check, Plus,
-  Pencil, Trash, RotateCcw,
+  Pencil, Trash, Church, ListChecks, FileText, Paperclip,
 } from '@lucide/astro'
 import { phases, tasks } from '../data/preparation'
+import DocumentShelf from './DocumentShelf.astro'
 
 const icons: Record<string, typeof Camera> = {
-  studio: Camera, dress: Ribbon, makeup: Sparkles, route: Footprints, trip: Plane, meeting: HandHeart, home: House,
+  venue: Church, studio: Camera, dress: Ribbon, makeup: Sparkles, route: Footprints, trip: Plane, meeting: HandHeart, home: House,
   guests: Users, cards: Mail, suit: Shirt, hanbok: Flower, formal: ContactRound, ceremony: Mic,
   tasting: Utensils, family: Brush, flowers: Flower2, hair: Scissors, snap: Smartphone,
 }
@@ -22,19 +23,19 @@ const icons: Record<string, typeof Camera> = {
   <div class="overview">
     <div class="progress">
       <div><span>필수 준비</span><span><b id="prep-done">0</b> / <span id="prep-total"></span>개 완료</span></div>
-      <progress id="prep-progress" aria-label="필수 항목 완료율" value="0" max="16"></progress>
+      <progress id="prep-progress" aria-label="필수 항목 완료율" value="0" max={tasks.filter(t => t.phase !== 3).length}></progress>
     </div>
-    {tasks.filter(t => t.due).map(task => (
-      <button type="button" data-jump={task.id}>
-        <span class="day">5월 {Number(task.due!.slice(-2))}일 <small></small></span>
-        <span>{task.id === 'tasting' ? '여율리 시식' : '혼주 헤어·메이크업 신청'}</span>
+    {[0, 1].map(() => (
+      <button type="button" data-jump="" hidden>
+        <span class="day"><b></b><small></small></span>
+        <span class="due-title"></span>
         <ChevronRight size={16}/>
       </button>
     ))}
   </div>
   <div class="toolbar">
     <div class="filters" role="group" aria-label="준비 상태">
-      {[['all', '전체'], ['todo', '남은 일'], ['done', '완료'], ['optional', '선택 사항']].map(([id, text]) => (
+      {[['all', '전체'], ['todo', '진행 중'], ['done', '완료'], ['optional', '선택 사항']].map(([id, text]) => (
         <button type="button" data-filter={id} aria-pressed={id === 'all' ? 'true' : 'false'}>{text}</button>
       ))}
     </div>
@@ -50,13 +51,16 @@ const icons: Record<string, typeof Camera> = {
             <summary>
               <span class="symbol"><Icon size={20} stroke-width={1.55}/><Check size={19}/></span>
               <span class="label">
-                <span class="name">{task.title}<span data-has-note hidden><Notebook size={14} aria-label="메모 있음"/></span></span>
+                <span class="name">{task.title}
+                  <span data-has-note hidden><Notebook size={14} aria-label="메모 있음"/></span>
+                  <span data-has-doc><Paperclip size={14} aria-label="첨부파일 있음"/></span>
+                </span>
                 <span class="next"></span>
               </span>
               <span class="count"></span>
               <ChevronDown size={17} class="angle"/>
             </summary>
-            <fieldset disabled>
+            <fieldset data-prep-form disabled>
               <legend class="sr-only">{task.title} 기록</legend>
               <form data-fields autocomplete="off">
                 <div class="fields">
@@ -70,21 +74,15 @@ const icons: Record<string, typeof Camera> = {
                   ))}
                 </div>
                 <div class="save">
+                  {task.id === 'venue' && <button type="button" id="venue-contract" aria-haspopup="dialog" data-request><FileText size={16}/>계약 정보</button>}
                   {task.id === 'guests' && <small>정산에는 계약 정보에 적은 보증 인원을 사용해요.</small>}
                   <button type="submit" class="solid">정보 저장</button>
                 </div>
               </form>
-              <div class="entries">
-                <div class="subhead">
-                  <h4>할 일</h4>
-                  <button type="button" data-restore hidden><RotateCcw size={14}/>기본 할 일 복원</button>
-                </div>
-                <ul data-list="todo"></ul>
-                <form data-add="todo" autocomplete="off">
-                  <input type="text" maxlength="200" required placeholder="새 할 일" aria-label={task.title + ' 할 일'}/>
-                  <button type="submit" aria-label="할 일 추가"><Plus size={16}/>추가</button>
-                </form>
-              </div>
+            </fieldset>
+            <DocumentShelf scope={task.id} />
+            <fieldset data-prep-form disabled>
+              <legend class="sr-only">{task.title} 메모</legend>
               <div class="entries">
                 <h4>메모</h4>
                 <ul data-list="memo"></ul>
@@ -93,7 +91,10 @@ const icons: Record<string, typeof Camera> = {
                   <button type="submit" aria-label="메모 추가"><Plus size={16}/>추가</button>
                 </form>
               </div>
-              {phase === 3 && <button type="button" data-skip={task.id}>이번엔 생략</button>}
+              <div class="task-links">
+                <button type="button" data-todos={task.id}><ListChecks size={17}/><span>할 일 보기</span><ChevronRight size={15}/></button>
+                {phase === 3 && <button type="button" data-skip={task.id}>이번엔 생략</button>}
+              </div>
               <p data-feedback role="status"></p>
             </fieldset>
           </details>
@@ -104,7 +105,7 @@ const icons: Record<string, typeof Camera> = {
   <p id="prep-empty" hidden></p>
   <template id="prep-entry">
     <li data-item>
-      <label><input type="checkbox" data-step/><span><span data-text></span><small></small></span></label>
+      <span data-text></span>
       <button type="button" data-edit aria-haspopup="dialog"><Pencil size={16}/></button>
       <button type="button" data-delete aria-haspopup="dialog"><Trash size={16}/></button>
     </li>
@@ -124,7 +125,7 @@ const icons: Record<string, typeof Camera> = {
 </section>
 
 <style>
-  header, .progress > div, .toolbar, .subhead, .save, #prep-edit form > div {
+  header, .progress > div, .toolbar, .task-links, .save, #prep-edit form > div {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
   }
   header { margin-bottom: 20px; }
@@ -134,6 +135,8 @@ const icons: Record<string, typeof Camera> = {
     display: grid; align-items: center; grid-template-columns: 1.14fr .9fr 1fr;
     padding: 18px 0; background: var(--soft); border-radius: 5px;
   }
+  .overview:has([data-jump][hidden]) { grid-template-columns: 1fr 1fr; }
+  .overview:has([data-jump]:first-of-type[hidden]) { grid-template-columns: 1fr; }
   .overview > * { padding-inline: clamp(18px,2.15vw,30px); }
   .progress > div { font-size: 14px; font-weight: 500; }
   .progress > div span + span { color: var(--subtle); font-weight: 400; font-size: 13px; }
@@ -143,10 +146,13 @@ const icons: Record<string, typeof Camera> = {
   progress::-webkit-progress-value { background: var(--wine); }
   progress::-moz-progress-bar { background: var(--wine); }
   [data-jump] {
-    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 3px 4px;
+    display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 3px 4px;
     text-align: left; font-size: 14px; border-left: 1px solid var(--line); min-height: 54px;
   }
   [data-jump] span { grid-column: 1; }
+  [data-jump], [data-jump] span { min-width: 0; }
+  .due-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .day b { font-weight: 550; }
   [data-jump] :global(svg) { grid-column: 2; grid-row: 1 / 3; color: var(--subtle); }
   [data-jump]:hover { color: var(--wine); }
   .day { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 9px; color: var(--wine); font-weight: 550; }
@@ -176,6 +182,8 @@ const icons: Record<string, typeof Camera> = {
   .label { display: grid; gap: 3px; min-width: 0; }
   .name { display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 16px; }
   .name span { color: var(--wine); }
+  [data-has-doc] { display: none; }
+  details:has(:global([data-doc-item])) [data-has-doc] { display: inline-flex; }
   .next, .count { color: var(--subtle); font-size: 13px; white-space: nowrap; }
   .next { overflow: hidden; text-overflow: ellipsis; }
   .count { font-variant-numeric: tabular-nums; }
@@ -202,24 +210,21 @@ const icons: Record<string, typeof Camera> = {
   .fields input { margin-top: 5px; }
   textarea { resize: vertical; field-sizing: content; max-height: 28dvh; }
   .save { justify-content: end; margin-top: 16px; }
+  .task-links { margin: 18px 24px 0; border-top: 1px solid var(--line); padding-top: 8px; }
+  #venue-contract, .task-links button { display: inline-flex; align-items: center; gap: 6px; color: var(--wine); font-size: 14px; min-height: 44px; }
+  #venue-contract { margin-right: auto; }
   .save button { flex-shrink: 0; min-width: 102px; }
   .save small { margin-right: auto; }
-  .entries { margin: 20px 24px 0; }
+  .entries { margin: 0 24px; }
   h4 { font-weight: 550; font-size: 15px; line-height: 36px; }
   [data-item] { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; border-bottom: 1px solid var(--line); font-size: 14px; }
-  [data-item] label { display: flex; align-items: flex-start; gap: 11px; padding-block: 11px; cursor: pointer; }
-  [data-item] input { accent-color: var(--wine); width: 18px; height: 18px; margin-top: 3px; flex: none; cursor: pointer; }
-  [data-item] input:checked + span [data-text] { color: var(--subtle); text-decoration: line-through; }
-  [data-item] small:not(:empty) { display: inline-block; margin-left: 9px; }
-  [data-text], #prep-quote { white-space: pre-wrap; }
+  [data-text], #prep-quote { white-space: pre-wrap; overflow-wrap: anywhere; }
   [data-list=memo] [data-text] { padding-block: 12px; }
   [data-item] button { display: grid; place-items: center; width: 44px; min-height: 44px; color: var(--subtle); border-radius: 5px; }
   [data-add] { display: flex; align-items: end; gap: 8px; margin-top: 10px; }
-  [data-add] button, [data-restore], [data-skip] { color: var(--wine); font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+  [data-add] button { color: var(--wine); font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
   [data-add] button { min-height: 46px; width: 83px; flex-shrink: 0; border: 1px solid var(--line); border-radius: 5px; background: white; }
   [data-add] button:hover { border-color: var(--wine); }
-  [data-restore], [data-skip] { min-height: 44px; font-size: 13px; }
-  [data-skip] { margin: 12px 0 0 24px; }
   #prep-edit { padding: 24px; width: min(440px, 92vw); max-height: 88dvh; overflow: auto; }
   #prep-edit h2 { font: 400 22px/1.5 var(--serif); margin-bottom: 18px; }
   #prep-edit form > div { margin-top: 20px; }
@@ -238,7 +243,6 @@ const icons: Record<string, typeof Camera> = {
     #prep-countdown { font-size: 23px; }
     .filters { justify-content: space-between; gap: 10px; width: 100%; }
     #prep-status { padding-bottom: 0; margin-left: auto; }
-    [data-item] small:not(:empty) { display: block; margin: 3px 0 0; }
     .toolbar { margin-top: 10px; }
     [data-phase] { margin-top: 22px; }
     h3 { font-size: 19px; margin-bottom: 8px; }
@@ -249,8 +253,9 @@ const icons: Record<string, typeof Camera> = {
     [data-fields] { padding: 14px; }
     .fields { gap: 10px; }
     .fields input:not([type=checkbox]) { padding-inline: 7px; }
-    .entries, [data-skip] { margin-inline: 0; }
-    .entries { margin-top: 16px; }
+    .entries, .task-links { margin-inline: 0; }
+    .overview:has([data-jump][hidden]) { grid-template-columns: 1fr; }
+    .overview:has([data-jump][hidden]) [data-jump] { min-height: 44px; }
     [data-add] button { width: 74px; }
   }
   @media (max-width:440px) {

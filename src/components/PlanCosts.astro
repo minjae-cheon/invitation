@@ -1,16 +1,18 @@
 ---
+import DocumentShelf from './DocumentShelf.astro'
 import { Settings2 } from '@lucide/astro'
 ---
 <section id="cost-panel" hidden aria-label="비용·정산">
+  <header>
+    <div>
+      <h2>비용·정산</h2>
+      <p id="cost-venue"></p>
+    </div>
+    <button id="cost-edit" data-request aria-haspopup="dialog" aria-controls="contract-dialog"><Settings2 size={16} aria-hidden="true"/>계약 정보</button>
+  </header>
+  <DocumentShelf scope="cost" compact />
   <p id="cost-empty">하객 명단을 열 수 없어요. 새로고침해 주세요.</p>
   <div id="cost-content" hidden>
-    <header>
-      <div>
-        <h2>비용·정산</h2>
-        <p id="cost-venue"></p>
-      </div>
-      <button id="cost-edit" data-request aria-haspopup="dialog" aria-controls="contract-dialog"><Settings2 size={16} aria-hidden="true"/>계약 정보</button>
-    </header>
     <div class="summary">
       {['예상 총비용', '실제 총비용'].map(label => (
         <div>

@@ -1,4 +1,5 @@
 ---
+import DocumentShelf from './DocumentShelf.astro'
 import { ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FolderOpen, Pencil, Plus, Search, Settings2, X } from '@lucide/astro'
 ---
 <section id="plan-panel" aria-label="하객 명단" hidden>
@@ -9,6 +10,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FolderOpen, Pe
     </div>
     <button class="action" id="plan-add" data-request aria-haspopup="dialog" aria-controls="guest-dialog"><Plus size={17} aria-hidden="true"/>하객 추가</button>
   </header>
+  <DocumentShelf scope="plan" compact />
   <p id="plan-empty" hidden>저장한 명단을 열 수 없어요. 새로고침해 주세요.</p>
   <div id="plan-content" hidden>
     <dl class="overview">

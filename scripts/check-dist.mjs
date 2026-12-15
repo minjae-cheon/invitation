@@ -26,6 +26,11 @@ function checkResource(ref, parent) {
 function checkPage(route) {
   const html = read(route + 'index.html')
   const url = new URL(route, site)
+  if (route !== 'admin/') {
+    assert(!html.includes('href="/invitation/admin/'), 'Keep admin separate from guest pages: ' + route)
+    assert.doesNotMatch(html, /\sid="(?:organizer|dashboard|plan-panel|plan-file|cost-panel|plan-dialog|guest-dialog|contract-dialog|prep-panel|todo-panel|todo-editor|reply-panel|gallery-panel|gallery-download|doc-viewer|doc-setup)"|\sdata-doc-scope=/,
+      'Do not render admin tools or document shelves on guest pages: ' + route)
+  }
   assert(html.includes(`rel="canonical" href="${url.href}"`), `Wrong canonical URL for ${url.href}`)
   const image = html.match(/property="og:image" content="([^"]+)"/)?.[1]
   assert(image?.startsWith(site.href), `Missing or invalid sharing image for ${url.href}`)
@@ -42,26 +47,27 @@ const snap = checkPage('snap/')
 const admin = checkPage('admin/')
 assert.match(admin, /<form\b[^>]*id="login"[^>]*hidden/)
 assert.match(admin, /<section\b[^>]*id="dashboard"[^>]*hidden/)
-const panels = ['prep-panel', 'plan-panel', 'reply-panel', 'cost-panel', 'gallery-panel']
+const panels = ['prep-panel', 'todo-panel', 'plan-panel', 'reply-panel', 'cost-panel', 'gallery-panel']
 assert.deepEqual([...admin.matchAll(/data-panel="([^"]+)"/g)].map(match => match[1]), panels)
 assert.match(admin, /<button\b[^>]*data-panel="prep-panel"[^>]*aria-pressed="true"/)
+assert.match(admin, /<section\b[^>]*id="todo-panel"[^>]*hidden/)
 assert.match(admin, /<section\b[^>]*id="gallery-panel"[^>]*hidden/)
 assert(admin.includes('href="/invitation/snap/"') && admin.includes('href="/invitation/snap-qr.svg"'))
 for (const id of ['responses', 'headcount', 'meals', 'suspected', 'exclude', 'distinct', 'undo',
-  ...panels, 'prep-edit', 'prep-confirm', 'prep-cancel', 'prep-text', 'prep-progress', 'plan-file', 'plan-url', 'plan-apply', 'plan-list', 'plan-checks',
+  ...panels, 'prep-edit', 'prep-confirm', 'prep-cancel', 'prep-text', 'prep-progress', 'venue-contract',
+  'todo-list', 'todo-month', 'todo-entry', 'todo-add', 'todo-removed', 'todo-editor', 'todo-text', 'todo-clear-date', 'todo-save', 'todo-cancel',
+  'doc-pdf-page', 'doc-pdf-next', 'doc-pdf-prev', 'doc-pdf-zoom',
+  'doc-entry', 'doc-viewer', 'doc-preview', 'doc-download', 'doc-close', 'doc-confirm', 'doc-setup', 'doc-copy', 'doc-editor', 'doc-reload',
+  'plan-file', 'plan-url', 'plan-apply', 'plan-list', 'plan-checks',
   'plan-add', 'plan-sheet', 'plan-results', 'plan-contract', 'plan-approve', 'guest-dialog', 'guest-form', 'guest-save',
   'guest-delete', 'guest-confirm', 'guest-continue', 'contract-dialog', 'contract-save', 'cost-edit',
   'gallery-setup', 'gallery-copy', 'gallery-grid', 'gallery-search', 'gallery-viewer', 'gallery-download']) {
   assert(admin.includes(`id="${id}"`), 'Missing admin control: ' + id)
 }
 assert.doesNotMatch(admin, /docs\.google\.com\/spreadsheets\/d\/[-_A-Za-z0-9]+/, 'Do not publish a source sheet link')
-for (const page of [home, snap]) {
-  assert(!page.includes('href="/invitation/admin/'), 'Keep admin separate from the invitation and guest uploads')
-  assert.doesNotMatch(page, /id="(?:plan-panel|plan-file|cost-panel|plan-dialog|guest-dialog|contract-dialog|prep-panel|reply-panel|gallery-panel|gallery-download)"/, 'Do not render admin tools on guest pages')
-}
-assert.equal(admin.match(/<details\b[^>]*data-task=/g)?.length, 18, 'Missing preparation tasks')
-assert.equal(admin.match(/<button\b[^>]*data-jump=/g)?.length, 2, 'Missing preparation deadlines')
-for (const title of ['하객 명단', '모바일 청첩장 응답']) {
+assert.equal(admin.match(/<details\b[^>]*data-task=/g)?.length, 19, 'Missing preparation tasks')
+assert.equal(admin.match(/<button\b[^>]*\sdata-jump(?=[\s=>])/g)?.length, 2, 'Missing preparation deadlines')
+for (const title of ['할 일', '하객 명단', '모바일 청첩장 응답']) {
   assert(admin.includes(`aria-label="${title}"`), 'Missing menu label: ' + title)
 }
 assert.doesNotMatch(admin, /기준 명단|하객 응답/)
@@ -71,9 +77,35 @@ for (const task of tasks) {
   for (const field of task.fields) {
     assert(body.includes(`name="${field.key}"`), 'Missing field: ' + task.id + '.' + field.key)
   }
-  for (const kind of ['todo', 'memo']) {
-    assert(body.includes(`data-add="${kind}"`) && body.includes(`data-list="${kind}"`), 'Missing task list: ' + kind)
-  }
+  assert(body.includes('data-add="memo"') && body.includes('data-list="memo"'), 'Missing memo list: ' + task.id)
+  assert(body.includes(`data-doc-scope="${task.id}"`), 'Missing document shelf: ' + task.id)
+  assert(body.includes(`data-todos="${task.id}"`), 'Missing link to timeline: ' + task.id)
+  assert.doesNotMatch(body, /data-(?:add|list)="todo"/, 'Manage todos on the separate timeline')
+}
+// The reader is fetched only after login, when the user opens a PDF.
+const pdfVersion = JSON.parse(readFileSync(new URL('../node_modules/pdfjs-dist/package.json', import.meta.url))).version
+for (const name of ['pdf.min.js', 'pdf.worker.min.js', 'cmaps/Adobe-Korea1-UCS2.bcmap', 'LICENSE']) {
+  checkResource('admin/pdf/' + pdfVersion + '/' + name, site)
+}
+const taskIds = tasks.map(task => task.id)
+for (const id of ['todo-category', 'todo-task']) {
+  const options = admin.split(`id="${id}"`)[1]?.split('</select>')[0] ?? ''
+  assert.deepEqual([...options.matchAll(/<option\b[^>]*value="([^"]+)"/g)].map(m => m[1]), taskIds, 'Missing categories: ' + id)
+}
+assert.match(admin, /<input\b[^>]*id="todo-date"[^>]*type="date"/)
+assert.match(admin, /<input\b[^>]*id="todo-time"[^>]*type="time"/)
+assert.match(admin, /<template\b[^>]*id="todo-entry".*?data-step\b.*?data-link\b.*?data-edit\b.*?data-delete\b/s)
+assert.deepEqual([...admin.matchAll(/<button\b[^>]*\sdata-show="([^"]+)"/g)].map(m => m[1]), ['open', 'done', 'all'])
+
+// Each preparation item and each of the five other admin panels has its own document shelf.
+const scopes = [...taskIds, ...panels.slice(1).map(id => id.replace(/-panel$/, ''))]
+const shelves = [...admin.matchAll(/<section\b[^>]*\sdata-doc-scope="([^"]+)"[^>]*>(.*?)<\/section>/gs)]
+assert.equal(new Set(shelves.map(m => m[1])).size, 24, 'Expected 24 distinct document scopes')
+assert.deepEqual(shelves.map(m => m[1]).sort(), scopes.sort())
+assert.match(admin, /<template\b[^>]*id="doc-entry".*?data-doc-open\b.*?data-doc-download\b.*?data-doc-delete\b/s)
+for (const [, scope, shelf] of shelves) {
+  assert.match(shelf, /<input\b[^>]*data-doc-input\b[^>]*type="file"[^>]*multiple/, 'Missing file picker: ' + scope)
+  assert(shelf.includes('data-doc-add') && shelf.includes('data-doc-list'), 'Missing document controls: ' + scope)
 }
 const legacyMinimal = checkPage('minimal/')
 const legacySnap = checkPage('minimal/snap/')
@@ -211,4 +243,5 @@ assert.match(calendar, /^BEGIN:VCALENDAR.*BEGIN:VEVENT.*END:VEVENT.*END:VCALENDA
 assert(calendar.includes('DTSTART:' + start), 'Calendar start differs from the invitation')
 assert.match(read('snap-qr.svg'), /<svg\b[^>]*viewBox=.*<path\b[^>]* d="[^"]+".*<\/svg>/s, 'Invalid QR SVG')
 
+console.log(`Verified ${taskIds.length} preparation categories, timeline, ${shelves.length} document shelves and admin separation.`)
 console.log(`Verified both invitations, snap pages, comparisons, ${openings.length} openings, ${prints.length} illustrations, ${photos.length} gallery photos, ${checked.size} local resources, music, calendar and QR SVG.`)

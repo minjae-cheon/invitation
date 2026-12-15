@@ -2,10 +2,12 @@ import { wedding } from '../data/wedding'
 import { tasks } from '../data/preparation'
 import { demo, readPrep, savePrep, AdminLoginError } from '../lib/rsvp-admin'
 import {
-  describe, dueText, initialPrep, progress, toggle, fieldValue, setField, saveTodo, removeTodo, restoreTodos,
-  checkTodo, saveMemo, removeMemo, type Preparation, type PrepSnapshot, type PrepTodo, type PrepMemo,
+  dueText, initialPrep, progress, toggle, fieldValue, setField, timeline,
+  saveMemo, removeMemo, type Preparation, type PrepSnapshot, type PrepMemo,
 } from '../lib/preparation'
+import { setupTodoBoard, todoText } from './todo-board'
 
+let board: ReturnType<typeof setupTodoBoard>
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const panel = get('prep-panel')
 const status = get('prep-status')
@@ -23,11 +25,11 @@ const views = tasks.map(task => {
   const row = panel.querySelector<HTMLDetailsElement>('[data-task="' + task.id + '"]')!
   const form = row.querySelector<HTMLFormElement>('[data-fields]')!
   const inputs = [...form.querySelectorAll('input')]
-  return { task, row, form, inputs }
+  const submit = form.querySelector<HTMLButtonElement>('[type=submit]')!
+  return { task, row, form, inputs, submit }
 })
 type View = typeof views[number]
-type Kind = 'todo' | 'memo'
-type Edit = { view: View; kind: Kind; id: string; remove: boolean; opener: HTMLButtonElement }
+type Edit = { view: View; id: string; remove: boolean; opener: HTMLButtonElement }
 let edit: Edit | null = null
 let saved: PrepSnapshot | null = null
 let selected = 'all'
@@ -37,7 +39,7 @@ let serial = 0
 function updateWarning(data: Preparation) {
   warning.hidden = data.guarantee === null || sheetCount === null || data.guarantee === sheetCount
   warning.textContent = warning.hidden ? '' : '준비 목록은 성인 ' + data.guarantee + '명, 계약 정보는 보증 ' + sheetCount +
-    '명이에요. 여율리에 최종 인원을 확인해 주세요. 정산에는 계약 정보를 사용해요.'
+    '명이에요. 웨딩홀에 최종 인원을 확인해 주세요. 정산에는 계약 정보를 사용해요.'
 }
 
 export function setContractCount(count: number | null) {
@@ -50,7 +52,7 @@ function filterList() {
   let visible = 0
   for (const phase of panel.querySelectorAll<HTMLElement>('[data-phase]')) {
     let count = 0
-    for (const row of phase.querySelectorAll<HTMLDetailsElement>('details')) {
+    for (const row of phase.querySelectorAll<HTMLDetailsElement>('details[data-task]')) {
       row.hidden = selected !== 'all' && (selected === 'optional' ? phase.dataset.phase !== '3' : row.dataset.state !== selected)
       if (!row.hidden) count++
     }
@@ -62,33 +64,16 @@ function filterList() {
   get('prep-empty').textContent = selected === 'done' ? '아직 완료한 항목이 없어요.' : '남은 준비가 없어요.'
 }
 
-function todoText(todo: PrepTodo, data: Preparation) {
-  return todo.builtin && !todo.edited ? describe(todo.text, data, wedding.venue) : todo.text
-}
-
-function renderList(row: HTMLDetailsElement, kind: Kind, entries: PrepMemo[], data: Preparation) {
-  const list = row.querySelector<HTMLElement>('[data-list=' + kind + ']')!
+function renderMemos(row: HTMLDetailsElement, entries: PrepMemo[]) {
+  const list = row.querySelector<HTMLElement>('[data-list=memo]')!
   const template = get<HTMLTemplateElement>('prep-entry')
-  const name = kind === 'todo' ? '할 일' : '메모'
   // Keep existing controls when an unrelated entry changes.
   const existing = new Map([...list.querySelectorAll<HTMLElement>('[data-item]')].map(node => [node.dataset.item, node]))
   const nodes = entries.map((entry, index) => {
     const item = existing.get(entry.id) ?? template.content.firstElementChild!.cloneNode(true) as HTMLElement
     item.dataset.item = entry.id
-    const body = item.querySelector('[data-text]')!
-    if (kind === 'todo') {
-      const label = item.querySelector('label')!
-      const todo = entry as PrepTodo
-      const checkbox = label.querySelector('input')!
-      checkbox.dataset.step = todo.id
-      checkbox.checked = todo.checked
-      body.textContent = todoText(todo, data)
-      label.querySelector('small')!.textContent = todo.when ?? ''
-    } else {
-      body.textContent = entry.text
-      item.querySelector('label')?.replaceWith(body)
-    }
-    const prefix = name + ' ' + (index + 1)
+    item.querySelector('[data-text]')!.textContent = entry.text
+    const prefix = '메모 ' + (index + 1)
     item.querySelector('[data-edit]')!.setAttribute('aria-label', prefix + ' 수정')
     item.querySelector('[data-delete]')!.setAttribute('aria-label', prefix + ' 삭제')
     return item
@@ -98,9 +83,30 @@ function renderList(row: HTMLDetailsElement, kind: Kind, entries: PrepMemo[], da
   }
 }
 
-function fillFields({task, inputs, form}: View, data: Preparation) {
-  for (const input of inputs) input.value = fieldValue(data, task, input.name)
-  form.querySelector('button')!.textContent = '정보 저장'
+const venueDefaults: Record<string, string> = {
+  venue: wedding.venue, hall: wedding.hall, date: wedding.date, time: wedding.time,
+}
+function fillFields({task, inputs, submit}: View, data: Preparation) {
+  const defaults = task.id === 'venue' && !data.details?.venue?.fields
+  for (const input of inputs) {
+    input.value = fieldValue(data, task, input.name) || (defaults ? venueDefaults[input.name] ?? '' : '')
+  }
+  submit.textContent = '정보 저장'
+}
+
+function nextDates(data: Preparation, today: string) {
+  const upcoming = timeline(data).filter(e => !e.skipped && !e.todo.checked && e.todo.date)
+  panel.querySelectorAll<HTMLButtonElement>('[data-jump]').forEach((button, index) => {
+    const entry = upcoming[index]
+    const date = entry?.todo.date
+    button.hidden = !date
+    button.dataset.jump = entry?.task.id ?? ''
+    button.dataset.id = entry?.todo.id ?? ''
+    button.querySelector('b')!.textContent = date ? date.slice(5).replace('-', '.') : ''
+    button.querySelector('small')!.textContent = date ? entry.todo.time || dueText(date, today) : ''
+    button.querySelector('.due-title')!.textContent = date ? todoText(entry.todo, data) : ''
+    button.dataset.state = date && date <= today ? 'urgent' : 'todo'
+  })
 }
 
 function paint(data: Preparation, reload = false) {
@@ -113,39 +119,38 @@ function paint(data: Preparation, reload = false) {
   const bar = get<HTMLProgressElement>('prep-progress')
   bar.max = total
   bar.value = completed
-  for (const [index, { task, done, skipped, count, todos, memos, canRestore }] of items.entries()) {
+  for (const [index, { task, done, skipped, count, todos, memos }] of items.entries()) {
     const view = views[index]
     const { row } = view
     const next = todos.find(todo => !todo.checked)
     row.dataset.state = skipped ? 'skipped' : done ? 'done' : 'todo'
     row.querySelector('.count')!.textContent = skipped ? '생략' : done ? '완료' : count + ' / ' + todos.length
+    const details = task.fields.map(field => fieldValue(data, task, field.key)).filter(Boolean)
+    if (task.id === 'venue' && !details.length) details.push(wedding.venue, wedding.hall)
+    const hint = next ? (next.when ? next.when + ' · ' : '') + todoText(next, data) :
+      done ? '할 일을 모두 마쳤어요.' : '할 일을 추가해 주세요.'
     row.querySelector('.next')!.textContent = skipped ? '이번에는 진행하지 않아요' :
-      next ? (next.when ? next.when + ' · ' : '') + todoText(next, data) :
-      done ? memos[0]?.text ?? '할 일을 모두 마쳤어요.' : '할 일을 추가해 주세요.'
+      details.join(' · ') || memos[0]?.text || hint
+    row.querySelector('[data-todos] span')!.textContent = '할 일 보기 · ' + count + ' / ' + todos.length + ' 완료'
     const skip = row.querySelector('button[data-skip]')
     if (skip) skip.textContent = skipped ? '다시 검토하기' : '이번엔 생략'
     row.querySelector<HTMLElement>('[data-has-note]')!.hidden = !memos.length
-    row.querySelector<HTMLButtonElement>('[data-restore]')!.hidden = !canRestore
     if (reload) {
       fillFields(view, data)
       row.querySelectorAll<HTMLFormElement>('form[data-add]').forEach(form => form.reset())
       row.querySelector('[data-feedback]')!.textContent = ''
     }
-    renderList(row, 'todo', todos, data)
-    renderList(row, 'memo', memos, data)
-    if (task.due) {
-      const jump = panel.querySelector<HTMLButtonElement>('[data-jump="' + task.id + '"]')!
-      const iso = wedding.date.slice(0, 4) + '-' + task.due
-      jump.querySelector('small')!.textContent = done ? '완료' : dueText(iso, today)
-      jump.dataset.state = done ? 'done' : iso <= today ? 'urgent' : 'todo'
-    }
+    renderMemos(row, memos)
   }
   updateWarning(data)
+  nextDates(data, today)
   filterList()
+  board.paint(saved ? data : null)
 }
 
-function syncStatus() {
-  status.textContent = saved?.updated_at ? time.format(new Date(saved.updated_at)) + ' 저장됨' : ''
+function syncStatus(message?: string) {
+  status.textContent = get('todo-status').textContent = message ??
+    (saved?.updated_at ? time.format(new Date(saved.updated_at)) + ' 저장됨' : '')
 }
 
 function closeEdit() {
@@ -163,11 +168,13 @@ export function clearPreparation() {
   closeEdit()
   for (const {row} of views) row.open = false
   paint(initialPrep(), true)
-  status.textContent = ''
+  board.clear()
+  syncStatus('')
 }
 
 export async function loadPreparation() {
   const ticket = ++serial
+  get('todo-failure').textContent = ''
   get('prep-mode').hidden = !demo
   get('prep-mode').textContent = '미리보기의 준비 기록은 이 브라우저에만 저장돼요.'
   try {
@@ -185,30 +192,27 @@ export async function loadPreparation() {
     if (error instanceof AdminLoginError) throw error
     if (ticket !== serial) return
     if (!saved) paint(initialPrep(), true)
-    status.textContent = error instanceof Error ? error.message : '목록을 읽지 못했어요.'
+    syncStatus(error instanceof Error ? error.message : '목록을 읽지 못했어요.')
   }
 }
 
 export function setPrepBusy(busy: boolean) {
-  for (const group of panel.querySelectorAll<HTMLFieldSetElement>('fieldset')) group.disabled = busy || !saved
+  board.setBusy(busy || !saved)
+  for (const group of panel.querySelectorAll<HTMLFieldSetElement>('[data-prep-form]')) group.disabled = busy || !saved
   for (const button of dialog.querySelectorAll('button')) button.disabled = busy
   text.readOnly = busy
 }
 
-export function setupPreparation(run: (action: () => Promise<void>) => Promise<void>) {
-  async function commit(view: View, change: (data: Preparation) => void, after?: (data: Preparation) => void) {
+export function setupPreparation(run: (action: () => Promise<void>) => Promise<void>, switchPanel: (id: string) => void) {
+  // Both views share a single server revision. Only publish the draft after a successful write.
+  async function save(change: (data: Preparation) => void) {
     const current = saved
-    if (!current) return
+    if (!current) return false
     const ticket = serial
-    const feedback = view.row.querySelector<HTMLElement>('[data-feedback]')!
-    const focused = edit?.opener ?? document.activeElement
-    const nearby = focused?.closest('li')?.nextElementSibling?.querySelector<HTMLElement>('[data-edit]')
-      ?? focused?.closest('li')?.previousElementSibling?.querySelector<HTMLElement>('[data-edit]')
-      ?? focused?.closest('.entries')?.querySelector<HTMLElement>('[data-add] button')
-    const origin = focused?.closest('form, .entries')
+    let ok = false
+    let failure: Error | undefined
     await run(async () => {
-      status.textContent = '저장 중…'
-      feedback.textContent = get('prep-error').textContent = ''
+      syncStatus('저장 중…')
       panel.setAttribute('aria-busy', 'true')
       try {
         const next = structuredClone(current.prep ?? preset)
@@ -216,25 +220,53 @@ export function setupPreparation(run: (action: () => Promise<void>) => Promise<v
         const result = await savePrep(current.revision, next)
         if (ticket !== serial) return
         saved = result
-        const persisted = result.prep ?? next
-        paint(persisted)
+        paint(result.prep ?? next)
         syncStatus()
-        after?.(persisted)
+        ok = true
       } catch (error) {
         if (ticket !== serial) return
         if (error instanceof AdminLoginError) throw error
         paint(current.prep ?? preset)
-        const message = error instanceof Error ? error.message : '다시 시도해 주세요.'
-        status.textContent = '저장되지 않았어요. ' + message
-        if (dialog.open) get('prep-error').textContent = message
-        else {
-          if (origin && view.row.contains(origin)) origin.after(feedback)
-          feedback.textContent = message
-        }
+        failure = error instanceof Error ? error : new Error('다시 시도해 주세요.')
+        syncStatus('저장되지 않았어요. ' + failure.message)
       } finally {
         panel.removeAttribute('aria-busy')
       }
     })
+    if (failure) throw failure
+    return ok && ticket === serial
+  }
+
+  board = setupTodoBoard(save, id => {
+    const view = views.find(v => v.task.id === id)
+    if (!view) return
+    selected = 'all'
+    filterList()
+    switchPanel('prep-panel')
+    view.row.open = true
+    view.row.querySelector('summary')!.focus({ preventScroll: true })
+    view.row.scrollIntoView({ block: 'start' })
+  })
+
+  async function commit(view: View, change: (data: Preparation) => void, after?: (data: Preparation) => void) {
+    const ticket = serial
+    const feedback = view.row.querySelector<HTMLElement>('[data-feedback]')!
+    const focused = edit?.opener ?? document.activeElement
+    const nearby = focused?.closest('li')?.nextElementSibling?.querySelector<HTMLElement>('[data-edit]')
+      ?? focused?.closest('li')?.previousElementSibling?.querySelector<HTMLElement>('[data-edit]')
+      ?? focused?.closest('.entries')?.querySelector<HTMLElement>('[data-add] button')
+    const origin = focused?.closest('form, .entries')
+    feedback.textContent = get('prep-error').textContent = ''
+    try {
+      if (await save(change)) after?.(saved?.prep ?? preset)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '다시 시도해 주세요.'
+      if (dialog.open) get('prep-error').textContent = message
+      else {
+        if (origin && view.row.contains(origin)) origin.after(feedback)
+        feedback.textContent = message
+      }
+    }
     // Disabling the fieldset temporarily blurs the focused control.
     if (ticket !== serial || panel.hidden || dialog.open || document.activeElement !== document.body) return
     if (focused instanceof HTMLElement && view.row.contains(focused) && !focused.hidden) {
@@ -245,9 +277,9 @@ export function setupPreparation(run: (action: () => Promise<void>) => Promise<v
   }
 
   for (const view of views) {
-    const { task, row, form, inputs } = view
+    const { task, row, form, inputs, submit } = view
     form.oninput = () => {
-      form.querySelector('button')!.textContent = '변경 저장'
+      submit.textContent = '변경 저장'
     }
     form.onsubmit = event => {
       event.preventDefault()
@@ -255,23 +287,13 @@ export function setupPreparation(run: (action: () => Promise<void>) => Promise<v
         for (const input of inputs) setField(data, task, input.name, input.value)
       }, data => {
         fillFields(view, data)
-        form.querySelector('button')!.textContent = '저장됨'
+        submit.textContent = '저장됨'
       })
     }
-    for (const add of row.querySelectorAll<HTMLFormElement>('form[data-add]')) {
-      const input = add.querySelector<HTMLInputElement | HTMLTextAreaElement>('input, textarea')!
-      add.onsubmit = event => {
-        event.preventDefault()
-        const insert = add.dataset.add === 'todo' ? saveTodo : saveMemo
-        void commit(view, data => insert(data, task, input.value), () => add.reset())
-      }
-    }
-    row.onchange = event => {
-      const input = event.target
-      if (!(input instanceof HTMLInputElement) || !input.dataset.step) return
-      const id = input.dataset.step
-      const checked = input.checked
-      void commit(view, data => checkTodo(data, task, id, checked))
+    const add = row.querySelector<HTMLFormElement>('form[data-add=memo]')!
+    add.onsubmit = event => {
+      event.preventDefault()
+      void commit(view, data => saveMemo(data, task, add.querySelector('textarea')!.value), () => add.reset())
     }
     row.onclick = event => {
       if (!(event.target instanceof Element)) return
@@ -279,22 +301,22 @@ export function setupPreparation(run: (action: () => Promise<void>) => Promise<v
       if (!button) return
       if (button.hasAttribute('data-skip')) {
         void commit(view, data => { data.skipped = toggle(data.skipped, task.id, !data.skipped.includes(task.id)) })
-      } else if (button.hasAttribute('data-restore')) {
-        void commit(view, data => restoreTodos(data, task))
+      } else if (button.hasAttribute('data-todos')) {
+        switchPanel('todo-panel')
+        board.show(task.id)
       } else if (button.matches('[data-edit], [data-delete]')) {
-        const item = button.closest<HTMLElement>('[data-item]')!
-        const kind = item.closest<HTMLElement>('[data-list]')!.dataset.list as Kind
+        const item = button.closest<HTMLElement>('[data-item]')
+        if (!item) return
         const remove = button.hasAttribute('data-delete')
-        const label = kind === 'todo' ? '할 일' : '메모'
-        edit = { view, kind, id: item.dataset.item!, remove, opener: button }
+        edit = { view, id: item.dataset.item!, remove, opener: button }
         const value = item.querySelector('[data-text]')!.textContent ?? ''
-        get('prep-title').textContent = remove ? (kind === 'todo' ? '할 일을 삭제할까요?' : '메모를 삭제할까요?') : label + ' 수정'
+        get('prep-title').textContent = remove ? '메모를 삭제할까요?' : '메모 수정'
         get('prep-quote').textContent = remove ? value : ''
         get('prep-confirm').textContent = remove ? '삭제' : '저장'
         text.hidden = text.disabled = remove
         text.value = remove ? '' : value
-        text.setAttribute('aria-label', label)
-        text.maxLength = kind === 'todo' ? 200 : 500
+        text.setAttribute('aria-label', '메모')
+        text.maxLength = 500
         dialog.showModal()
         if (remove) get('prep-cancel').focus()
         else text.focus()
@@ -309,26 +331,21 @@ export function setupPreparation(run: (action: () => Promise<void>) => Promise<v
   dialog.querySelector('form')!.onsubmit = event => {
     event.preventDefault()
     if (!edit) return
-    const { view, kind, id, remove } = edit
-    // Leaving a suggested task unchanged must retain its studio/venue placeholders.
+    const { view, id, remove } = edit
     if (!remove && text.value.trim() === edit.opener.closest('[data-item]')?.querySelector('[data-text]')?.textContent) {
       closeEdit()
       return
     }
     void commit(view, data => {
-      if (remove) (kind === 'todo' ? removeTodo : removeMemo)(data, view.task, id)
-      else (kind === 'todo' ? saveTodo : saveMemo)(data, view.task, text.value, id)
+      if (remove) removeMemo(data, view.task, id)
+      else saveMemo(data, view.task, text.value, id)
     }, closeEdit)
   }
   for (const button of filters) button.onclick = () => { selected = button.dataset.filter!; filterList() }
   for (const button of panel.querySelectorAll<HTMLButtonElement>('[data-jump]')) {
     button.onclick = () => {
-      selected = 'all'
-      filterList()
-      const row = panel.querySelector<HTMLDetailsElement>('[data-task="' + button.dataset.jump + '"]')!
-      row.open = true
-      row.querySelector('summary')!.focus({ preventScroll: true })
-      row.scrollIntoView({ block: 'start' })
+      switchPanel('todo-panel')
+      board.show(button.dataset.jump!, button.dataset.id)
     }
   }
 }

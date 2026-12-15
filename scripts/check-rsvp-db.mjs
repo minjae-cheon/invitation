@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { tasks } from '../src/data/preparation.ts'
-import { checkTodo, progress, removeTodo, saveMemo, saveTodo, setField } from '../src/lib/preparation.ts'
+import { checkTodo, progress, removeTodo, saveMemo, saveTodo, setField, setTodoSchedule } from '../src/lib/preparation.ts'
 
 // Everything runs in memory. Supply only the Supabase objects used by setup.sql.
 const setup = readFileSync(new URL('../supabase/setup.sql', import.meta.url), 'utf8')
@@ -10,6 +10,10 @@ const galleryPatch = readFileSync(new URL('../supabase/enable-snap-gallery.sql',
 const gallerySql = galleryPatch.split('begin;\n')[1].split('notify pgrst')[0]
 assert(gallerySql.includes('public.list_wedding_snaps') && setup.includes(gallerySql),
   'The standalone gallery patch and the full installation must install the same SQL')
+const documentPatch = readFileSync(new URL('../supabase/enable-wedding-documents.sql', import.meta.url), 'utf8')
+const documentSql = documentPatch.split('begin;\n')[1].split('notify pgrst')[0]
+assert(documentSql.includes('public.list_wedding_documents') && setup.includes(documentSql),
+  'The standalone document patch and the full installation must install the same SQL')
 const bootstrap = `
   create role anon;
   create role authenticated;
@@ -105,6 +109,23 @@ async function check(upgrade) {
     await assert.rejects(gallery(), /rsvp_forbidden/)
     assert.deepEqual(await asRole('authenticated', 'select * from storage.objects'), [])
   }
+  const documents = () => rpc('authenticated', 'list_wedding_documents')
+  const docBucket = 'wedding-documents'
+  const docId = '00000000-0000-4000-8000-000000000002'
+  const docPath = 'venue/' + docId + '.pdf'
+  const addDocument = (role, name = docPath, index = 0) => asRole(role, `
+    insert into storage.objects(bucket_id,name,created_at,user_metadata,metadata)
+    values ($1,$2,now() + $3::integer * interval '1 hour',
+            jsonb_build_object('originalName','계약서.' || split_part($2,'.',2)),
+            jsonb_build_object('size',1024 + $3::integer))
+  `, [docBucket, name, index])
+  const noDocuments = async (role, error = { code: '42501' }) => {
+    await assert.rejects(rpc(role, 'list_wedding_documents'), error)
+    await assert.rejects(addDocument(role), { code: '42501' })
+    assert.deepEqual(await asRole(role, 'select name from storage.objects where bucket_id=$1', [docBucket]), [])
+    assert.deepEqual(await asRole(role, 'delete from storage.objects where bucket_id=$1 returning name', [docBucket]), [])
+    assert.deepEqual(await asRole(role, 'update storage.objects set metadata=null where bucket_id=$1 returning name', [docBucket]), [])
+  }
   const setWindow = (kind, clause) => rows(`update public.invitation_windows set ${clause} where kind=$1`, [kind])
   const active = "opens_at=now()-interval '1 day', closes_at=now()+interval '1 day'"
   const open = (kind) => setWindow(kind, 'enabled=true, ' + active)
@@ -120,12 +141,14 @@ async function check(upgrade) {
     if (upgrade) await db.exec(legacy)
     const bucket = await rows('select * from storage.buckets')
     const originals = await rows('select * from storage.objects')
-    // The pre-gallery deployment upgrades with just the small SQL Editor patch.
-    await db.exec(upgrade ? setup.replace(gallerySql, '') : setup)
+    // Each small SQL Editor patch can be applied independently to the old deployment.
+    await db.exec(upgrade ? setup.replace(documentSql, '').replace(gallerySql, '') : setup)
     if (upgrade) {
+      const documentResult = await db.exec(documentPatch)
+      assert.deepEqual(documentResult.at(-1).rows, [{ documents: 'OK', wedding_documents: 'PRIVATE', admins: 0 }])
       const result = await db.exec(galleryPatch)
       assert.deepEqual(result.at(-1).rows, [{ gallery: 'OK', wedding_snap: 'PRIVATE', admins: 0 }])
-      assert.deepEqual(await rows('select * from storage.buckets'), bucket)
+      assert.deepEqual(await rows('select * from storage.buckets where id <> $1', [docBucket]), bucket)
       assert.deepEqual(await rows("select enabled from public.invitation_windows where kind='snap'"), [
         { enabled: false },
       ])
@@ -161,6 +184,8 @@ async function check(upgrade) {
 
     // Storage roles have table grants. Only the upload policy permits guest writes.
     assert.deepEqual(await rows("select public from storage.buckets where id='wedding-snap'"), [{ public: false }])
+    assert.deepEqual(await rows('select public, file_size_limit from storage.buckets where id=$1', [docBucket]),
+      [{ public: false, file_size_limit: 20 * 1024 * 1024 }])
     const path = '00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002.png'
     const upload = (name = path, bucketId = 'wedding-snap') =>
       asRole('anon', 'insert into storage.objects(bucket_id,name) values ($1,$2)', [bucketId, name])
@@ -169,6 +194,8 @@ async function check(upgrade) {
       await assert.rejects(upload(), { code: '42501' })
     }
     await open('snap')
+    await noDocuments('anon')
+    await noDocuments('authenticated')
     await assert.rejects(upload('photo.png'), { code: '42501' })
     await assert.rejects(upload(path, 'other'), { code: '42501' })
     await upload()
@@ -233,6 +260,7 @@ async function check(upgrade) {
     const [{ id }] = await rows('insert into auth.users values (gen_random_uuid()) returning id')
     await rows("select set_config('request.jwt.claim.sub',$1,false)", [id])
     await noGallery()
+    await noDocuments('authenticated')
     await assert.rejects(list(), /rsvp_forbidden/)
     await assert.rejects(getPlan(), /rsvp_forbidden/)
     await assert.rejects(savePlan(0, null), /rsvp_forbidden/)
@@ -293,6 +321,33 @@ async function check(upgrade) {
     await db.exec("select set_config('request.jwt.claim.sub','',false)")
     await noGallery()
     await rows("select set_config('request.jwt.claim.sub',$1,false)", [id])
+
+    // Every section can keep private documents even when guests cannot upload snaps.
+    await setWindow('snap', closedWindows[0])
+    assert.deepEqual(await documents(), [])
+    const scopes = [...tasks.map(task => task.id), 'plan', 'reply', 'cost', 'gallery', 'todo']
+    const extensions = 'pdf jpg jpeg png webp heic heif doc docx xls xlsx ppt pptx hwp hwpx txt csv'.split(' ')
+    const names = scopes.map((scope, i) => scope + '/' + docId + '.' + extensions[i % extensions.length])
+    for (const [i, name] of names.entries()) await addDocument('authenticated', name, i)
+    for (const name of ['document.pdf', 'venue/contract.pdf', 'venue/../contract.pdf', 'venue/' + docPath,
+      docPath.replace('venue', 'unlisted'), docPath.replace('.pdf', '.html'), docPath + '.exe']) {
+      await assert.rejects(addDocument('authenticated', name), { code: '42501' })
+    }
+    const savedDocuments = await documents()
+    assert.deepEqual(savedDocuments.map(doc => doc.file_path), names.toReversed())
+    assert.deepEqual(savedDocuments.map(doc => doc.bytes), names.map((_, i) => 1024 + i).toReversed())
+    assert.equal(savedDocuments.at(-1).original_name, '계약서.pdf')
+    assert.ok(Number.isFinite(Date.parse(savedDocuments.at(-1).created_at)))
+    assert.equal((await asRole('authenticated', 'select * from storage.objects where bucket_id=$1', [docBucket])).length, names.length)
+    assert.deepEqual(await asRole('authenticated', 'update storage.objects set metadata=null returning name'), [])
+    assert.deepEqual(await gallery(), firstPage)
+    await noDocuments('anon')
+    await rows('update storage.buckets set public=true where id=$1', [docBucket])
+    await noDocuments('authenticated', /documents_unavailable/)
+    await assert.rejects(db.exec(documentPatch), /documents_unavailable/)
+    await db.exec('rollback')
+    await rows('update storage.buckets set public=false where id=$1', [docBucket])
+    assert.deepEqual(await documents(), savedDocuments)
     const prep = {
       version: 1, checked: ['example'], skipped: ['extra'], studio: '', guarantee: null,
       notes: { example: '테스트 메모', studio: '기존 메모' },
@@ -385,6 +440,9 @@ async function check(upgrade) {
       const result = await db.exec(galleryPatch)
       assert.deepEqual(result.at(-1).rows, [{ gallery: 'OK', wedding_snap: 'PRIVATE', admins: 1 }])
       assert.deepEqual(await gallery(), firstPage)
+      const docResult = await db.exec(documentPatch)
+      assert.deepEqual(docResult.at(-1).rows, [{ documents: 'OK', wedding_documents: 'PRIVATE', admins: 1 }])
+      assert.deepEqual(await documents(), savedDocuments)
     }
     await db.exec(setup)
     assert.deepEqual(await rows('select * from storage.objects order by name'), uploads)
@@ -392,6 +450,10 @@ async function check(upgrade) {
     const [partner] = await rows('insert into auth.users values (gen_random_uuid()) returning id')
     await rows('insert into public.rsvp_admins(user_id) values ($1)', [partner.id])
     await rows("select set_config('request.jwt.claim.sub',$1,false)", [partner.id])
+    assert.deepEqual(await gallery(), firstPage)
+    assert.deepEqual(await documents(), savedDocuments)
+    assert.deepEqual(await asRole('authenticated',
+      'delete from storage.objects where bucket_id=$1 and name=$2 returning name', [docBucket, names[0]]), [{ name: names[0] }])
     assert.deepEqual(await gallery(), firstPage)
     assert.deepEqual(await getPlan(), saved)
     // RSVP edits, sheet imports and re-running setup leave shared preparation data intact.
@@ -405,6 +467,7 @@ async function check(upgrade) {
     setField(partnerPrep, guests, 'guarantee', '7')
     removeTodo(partnerPrep, studio, 'studio.rush')
     const extra = saveTodo(partnerPrep, studio, '소품 준비')
+    setTodoSchedule(partnerPrep, studio, extra, '2027-04-10', '13:00')
     checkTodo(partnerPrep, studio, extra, true)
     saveMemo(partnerPrep, studio, '두 번째 메모')
     saveMemo(partnerPrep, guests, '인원 확인 중')
@@ -416,6 +479,7 @@ async function check(upgrade) {
     assert.equal(replaced.revision, 2)
     assert.deepEqual(replaced.plan.rows, [])
     await rows("select set_config('request.jwt.claim.sub',$1,false)", [id])
+    assert.deepEqual(await documents(), savedDocuments.slice(0, -1))
     await assert.rejects(savePrep(savedPrep.revision, prep), /prep_conflict/)
     await assert.rejects(savePlan(saved.revision, plan), /plan_conflict/)
     assert.deepEqual(await getPlan(), replaced)
@@ -426,7 +490,10 @@ async function check(upgrade) {
     const shared = await getPrep()
     assert.deepEqual(shared, revisedPrep)
     const studioItem = progress(shared.prep).items.find(item => item.task.id === 'studio')
-    assert.equal(studioItem.todos.find(t => t.id === extra).checked, true)
+    const sharedTodo = studioItem.todos.find(t => t.id === extra)
+    assert.equal(sharedTodo.checked, true)
+    assert.equal(sharedTodo.date, '2027-04-10')
+    assert.equal(sharedTodo.time, '13:00')
     assert(!studioItem.todos.some(t => t.id === 'studio.rush'))
     assert.deepEqual(studioItem.memos.map(m => m.text), ['기존 메모', '두 번째 메모'])
     const clearedPrep = await savePrep(revisedPrep.revision, null)
@@ -439,6 +506,11 @@ async function check(upgrade) {
     assert.deepEqual(await rows('select * from public.invitation_windows order by kind'), windows)
     await rows('delete from auth.users where id=$1', [id])
     await noGallery()
+    // The document guard remains in effect even alongside another permissive policy.
+    await db.exec(`create policy mock_allow_all_documents on storage.objects for all to anon, authenticated
+      using (bucket_id='wedding-documents') with check (bucket_id='wedding-documents')`)
+    await noDocuments('anon')
+    await noDocuments('authenticated')
     await assert.rejects(list(), /rsvp_forbidden/)
     await assert.rejects(getPlan(), /rsvp_forbidden/)
     await assert.rejects(savePlan(cleared.revision, plan), /rsvp_forbidden/)

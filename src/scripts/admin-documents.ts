@@ -1,0 +1,372 @@
+import { AdminLoginError, demo } from '../lib/rsvp-admin'
+import {
+  acceptedFiles, attachDocument, clearExampleFiles, deleteDocument, documentName, DocumentError,
+  DocumentSetupError, listDocuments, originalDocument, type Attachment,
+} from '../lib/admin-documents'
+import { showPdf } from './document-pdf'
+import setupSql from '../../supabase/enable-wedding-documents.sql?raw'
+
+const el = <T extends HTMLElement = HTMLElement>(key: string) => document.getElementById('doc-' + key) as T
+const format = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul', year: 'numeric', month: 'numeric', day: 'numeric', hourCycle: 'h23',
+  hour: '2-digit', minute: '2-digit',
+})
+const hint = 'PDF, 사진, 한글, 오피스, 텍스트 · 파일당 20MB'
+const fallback = '원본을 저장한 뒤 해당 파일을 지원하는 앱에서 열어 주세요.'
+const fileSize = (n: number) => n < 1048576 ? Math.ceil(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB'
+const message = (error: unknown) => error instanceof DocumentError ? error.message : '처리하지 못했어요. 잠시 후 다시 시도해 주세요.'
+
+function shelf(root: HTMLElement) {
+  const get = <T extends HTMLElement = HTMLElement>(key: string) => root.querySelector<T>('[data-doc-' + key + ']')!
+  const body = get('body')
+  const toggle = root.querySelector<HTMLButtonElement>('[data-doc-toggle]')
+  function expand(open: boolean) {
+    if (!toggle) return
+    toggle.setAttribute('aria-expanded', String(open))
+    body.hidden = !open
+  }
+  if (toggle) toggle.onclick = () => expand(body.hidden)
+  return {
+    scope: root.dataset.docScope!, expand, list: get('list'), status: get('status'), count: get('count'),
+    input: get<HTMLInputElement>('input'), add: get<HTMLButtonElement>('add'), help: get('hint'),
+    setup: get<HTMLButtonElement>('sql'), retry: get<HTMLButtonElement>('retry'),
+  }
+}
+type Shelf = ReturnType<typeof shelf>
+
+export function setupDocuments(onAuthFailure: () => void) {
+  const shelves = [...document.querySelectorAll<HTMLElement>('[data-doc-scope]')].map(shelf)
+  const template = el<HTMLTemplateElement>('entry')
+  const viewer = el<HTMLDialogElement>('viewer')
+  const preview = el('preview')
+  const native = el<HTMLAnchorElement>('native')
+  const download = el<HTMLAnchorElement>('download')
+  const confirm = el<HTMLButtonElement>('confirm')
+  const cancel = el<HTMLButtonElement>('cancel')
+  const close = el<HTMLButtonElement>('close')
+  const setup = el<HTMLDialogElement>('setup')
+  const retry = el<HTMLButtonElement>('reload')
+  const source = el<HTMLTextAreaElement>('source')
+  const explanation = el('setup-message')
+  const downloads = new Set<string>()
+  let documents: Attachment[] = []
+  let mode: 'locked' | 'loading' | 'setup' | 'retry' | 'ready' = 'locked'
+  let session = new AbortController()
+  let reading = new AbortController()
+  let viewing = new AbortController()
+  let writing = false
+  let reload = false
+  let url = ''
+
+  function release() {
+    viewing.abort()
+    preview.replaceChildren()
+    if (url) URL.revokeObjectURL(url)
+    url = ''
+    for (const link of [native, download]) {
+      link.hidden = true
+      link.removeAttribute('href')
+    }
+    download.removeAttribute('download')
+    confirm.onclick = null
+    confirm.hidden = cancel.hidden = true
+    confirm.disabled = cancel.disabled = close.disabled = false
+    el('name').textContent = el('error').textContent = ''
+    viewer.removeAttribute('data-large')
+  }
+
+  close.onclick = cancel.onclick = () => viewer.close()
+  viewer.oncancel = event => { if (confirm.disabled) event.preventDefault() }
+  viewer.onclose = () => { if (!viewer.open) release() }
+
+  function open(item: Attachment) {
+    release()
+    viewing = new AbortController()
+    el('name').textContent = documentName(item)
+    viewer.showModal()
+    viewer.scrollTop = 0
+    return viewing.signal
+  }
+
+  function controls() {
+    for (const s of shelves) {
+      s.add.hidden = mode === 'setup' || mode === 'retry'
+      s.input.disabled = s.add.disabled = mode !== 'ready' || writing
+      s.setup.hidden = mode !== 'setup'
+      s.retry.hidden = mode !== 'retry'
+      s.help.textContent = mode === 'setup' ? '비공개 보관함을 한 번 설정하면 계약서와 관련 문서를 첨부할 수 있어요.' :
+        mode === 'retry' ? '첨부파일 목록을 불러오지 못했어요.' : demo ? '미리보기 파일은 이 화면을 닫거나 새로고침하면 사라져요.' : hint
+      s.list.querySelectorAll<HTMLButtonElement>('[data-doc-delete]').forEach(button => {
+        button.disabled = writing || mode !== 'ready'
+      })
+    }
+    retry.disabled = mode === 'loading'
+  }
+
+  function clear() {
+    session.abort()
+    session = new AbortController()
+    reading.abort()
+    viewer.close()
+    release()
+    setup.close()
+    source.hidden = true
+    source.value = explanation.textContent = ''
+    for (const address of downloads) URL.revokeObjectURL(address)
+    downloads.clear()
+    clearExampleFiles()
+    documents = []
+    writing = reload = false
+    mode = 'locked'
+    for (const s of shelves) {
+      s.input.value = s.count.textContent = s.status.textContent = ''
+      s.list.replaceChildren()
+      s.expand(false)
+    }
+    controls()
+  }
+
+  function handled(error: unknown) {
+    if (error instanceof AdminLoginError) {
+      clear()
+      onAuthFailure()
+      return true
+    }
+    if (error instanceof DocumentSetupError) {
+      mode = 'setup'
+      viewer.close()
+      documents = []
+      for (const s of shelves) {
+        s.status.textContent = s.count.textContent = ''
+        s.list.replaceChildren()
+      }
+      controls()
+      return true
+    }
+    return false
+  }
+
+  async function show(item: Attachment) {
+    const signal = open(item)
+    preview.textContent = '불러오는 중…'
+    try {
+      const file = await originalDocument(item, signal)
+      if (signal.aborted || !viewer.open) return
+      download.href = url = URL.createObjectURL(file)
+      download.download = documentName(item)
+      download.hidden = false
+      if (file.type.startsWith('image/')) {
+        const img = document.createElement('img')
+        img.alt = documentName(item)
+        img.onerror = () => { if (!signal.aborted) preview.textContent = fallback }
+        img.src = url
+        preview.replaceChildren(img)
+      } else if (file.type === 'application/pdf' && (await file.slice(0, 5).text()) === '%PDF-') {
+        if (signal.aborted) return
+        native.href = url
+        native.hidden = false
+        viewer.setAttribute('data-large', '')
+        await showPdf(file, signal)
+        return
+      } else if (file.type.startsWith('text/')) {
+        const limit = 128 * 1024
+        const bytes = await file.slice(0, limit).arrayBuffer()
+        if (signal.aborted) return
+        const pre = document.createElement('pre')
+        pre.tabIndex = 0
+        // A preview can cut a Korean character mid-sequence at the byte limit.
+        const options = { stream: file.size > limit }
+        try {
+          pre.textContent = new TextDecoder('utf-8', { fatal: true }).decode(bytes, options)
+        } catch {
+          pre.textContent = new TextDecoder('euc-kr').decode(bytes, options)
+        }
+        preview.replaceChildren(pre)
+        if (file.size > limit) el('error').textContent = '앞부분만 표시했어요. 전체 내용은 원본에서 확인해 주세요.'
+      } else {
+        if (!signal.aborted) preview.textContent = fallback
+        return
+      }
+      viewer.setAttribute('data-large', '')
+    } catch (error) {
+      if (signal.aborted || handled(error)) return
+      preview.textContent = ''
+      el('error').textContent = message(error)
+    }
+  }
+
+  async function saveOriginal(s: Shelf, item: Attachment, button: HTMLButtonElement) {
+    const { signal } = session
+    button.disabled = true
+    s.status.textContent = '원본을 준비하고 있어요.'
+    try {
+      const file = await originalDocument(item, signal)
+      if (signal.aborted) return
+      const link = document.createElement('a')
+      const address = URL.createObjectURL(file)
+      downloads.add(address)
+      link.href = address
+      link.download = documentName(item)
+      document.body.append(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => {
+        if (downloads.delete(address)) URL.revokeObjectURL(address)
+      }, 30000)
+      s.status.textContent = ''
+    } catch (error) {
+      if (!signal.aborted && !handled(error)) s.status.textContent = message(error)
+    } finally {
+      button.disabled = false
+    }
+  }
+
+  function finishWrite() {
+    writing = false
+    controls()
+    if (reload) void load()
+  }
+
+  function askRemove(s: Shelf, item: Attachment) {
+    if (writing || mode !== 'ready') return
+    const signal = open(item)
+    preview.textContent = '이 첨부파일을 삭제할까요? 두 사람의 보관함에서 삭제되며 복구할 수 없어요.'
+    confirm.hidden = cancel.hidden = false
+    cancel.focus()
+    confirm.onclick = async () => {
+      if (writing || signal.aborted) return
+      writing = confirm.disabled = cancel.disabled = close.disabled = true
+      controls()
+      el('error').textContent = '삭제 중…'
+      try {
+        await deleteDocument(item)
+        if (signal.aborted) return
+        documents = documents.filter(entry => entry.file_path !== item.file_path)
+        viewer.close()
+        render(s)
+        s.status.textContent = '첨부파일을 삭제했어요.'
+      } catch (error) {
+        if (!signal.aborted && !handled(error)) el('error').textContent = message(error)
+      } finally {
+        if (!signal.aborted) {
+          confirm.disabled = cancel.disabled = close.disabled = false
+          finishWrite()
+          if (!viewer.open) s.add.focus({ preventScroll: true })
+        }
+      }
+    }
+  }
+
+  function render(s: Shelf) {
+    const items = documents.filter(item => item.file_path.startsWith(s.scope + '/'))
+    s.count.textContent = items.length ? String(items.length) : ''
+    s.list.replaceChildren(...items.map(item => {
+      const row = template.content.firstElementChild!.cloneNode(true) as HTMLElement
+      const name = documentName(item)
+      const time = new Date(item.created_at)
+      const info = [Number.isFinite(+time) && format.format(time), item.bytes && fileSize(item.bytes)].filter(Boolean)
+      row.querySelector('bdi')!.textContent = name
+      row.querySelector('small')!.textContent = info.join(' · ')
+      row.querySelector<HTMLButtonElement>('[data-doc-open]')!.onclick = () => { void show(item) }
+      const save = row.querySelector<HTMLButtonElement>('[data-doc-download]')!
+      const remove = row.querySelector<HTMLButtonElement>('[data-doc-delete]')!
+      save.setAttribute('aria-label', name + ' 원본 저장')
+      save.onclick = () => { void saveOriginal(s, item, save) }
+      remove.setAttribute('aria-label', name + ' 삭제')
+      remove.onclick = () => askRemove(s, item)
+      return row
+    }))
+  }
+
+  async function add(s: Shelf, files: File[]) {
+    if (!files.length || writing || mode !== 'ready') return
+    const { signal } = session
+    writing = true
+    s.expand(true)
+    controls()
+    const failed: string[] = []
+    try {
+      // Sequential writes keep memory bounded when several photos are selected on mobile.
+      for (const [index, file] of files.entries()) {
+        s.status.textContent = '첨부 중… ' + (index + 1) + ' / ' + files.length
+        try {
+          const item = await attachDocument(s.scope, file)
+          if (signal.aborted) return
+          documents.unshift(item)
+        } catch (error) {
+          if (signal.aborted || handled(error)) return
+          failed.push(file.name + ' · ' + message(error))
+        }
+      }
+      render(s)
+      const done = files.length - failed.length
+      s.status.textContent = [done && done + '개 파일을 첨부했어요.', ...failed].filter(Boolean).join('\n')
+    } finally {
+      if (!signal.aborted) finishWrite()
+    }
+  }
+
+  async function load() {
+    if (writing) {
+      reload = true
+      return
+    }
+    reload = false
+    reading.abort()
+    reading = new AbortController()
+    const { signal } = reading
+    mode = 'loading'
+    controls()
+    try {
+      const result = await listDocuments(signal)
+      if (signal.aborted) return
+      mode = 'ready'
+      documents = result
+      for (const s of shelves) {
+        s.status.textContent = ''
+        render(s)
+      }
+      setup.close()
+      controls()
+    } catch (error) {
+      if (signal.aborted) return
+      if (!handled(error)) {
+        mode = 'retry'
+        controls()
+      }
+      if (setup.open) explanation.textContent = '아직 연결되지 않았어요. SQL 실행 결과를 확인한 뒤 다시 시도해 주세요.'
+    }
+  }
+
+  for (const s of shelves) {
+    s.input.accept = acceptedFiles
+    s.add.onclick = () => s.input.click()
+    s.input.onchange = () => {
+      const files = Array.from(s.input.files ?? [])
+      s.input.value = ''
+      void add(s, files)
+    }
+    s.retry.onclick = () => { void load() }
+    s.setup.onclick = () => {
+      source.hidden = true
+      explanation.textContent = ''
+      setup.showModal()
+    }
+  }
+  el('dismiss').onclick = () => setup.close()
+  el('copy').onclick = async () => {
+    const { signal } = session
+    try {
+      await navigator.clipboard.writeText(setupSql)
+      if (!signal.aborted) explanation.textContent = '복사했어요. SQL Editor에 붙여넣어 주세요.'
+    } catch {
+      if (signal.aborted) return
+      source.value = setupSql
+      source.hidden = false
+      source.select()
+      explanation.textContent = '아래 내용을 직접 복사해 주세요.'
+    }
+  }
+  retry.onclick = () => { void load() }
+  return { load, clear }
+}

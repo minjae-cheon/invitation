@@ -1,11 +1,15 @@
 import { tasks, type PrepTask } from '../data/preparation.ts'
+import { year } from '../data/wedding.ts'
 
 export type PrepMemo = { id: string; text: string }
-export type PrepTodo = PrepMemo & { when?: string; builtin: boolean; edited: boolean; checked: boolean }
+type Schedule = { date: string; time?: string }
+export type PrepTodo = PrepMemo & Partial<Schedule> & { when?: string; builtin: boolean; edited: boolean; checked: boolean }
 type TaskDetails = {
   fields?: Record<string, string>
   todos?: PrepMemo[]
   edits?: Record<string, string>
+  // Absence keeps the suggested timing. A null override explicitly clears it.
+  schedules?: Record<string, Schedule | null>
   removed?: string[]
   memos?: PrepMemo[]
 }
@@ -45,6 +49,13 @@ export function fieldValue(data: Preparation, task: PrepTask, key: string) {
   return data.details?.[task.id]?.fields?.[key] ?? ''
 }
 
+function isDate(value: string) {
+  return /^\d{4}-\d\d-\d\d$/.test(value) && !value.startsWith('0000') &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value
+}
+
+const isTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
+
 export function setField(data: Preparation, task: PrepTask, key: string, value: string) {
   const field = task.fields.find(f => f.key === key)
   if (!field) throw new Error('준비 항목의 입력란을 확인해 주세요.')
@@ -54,11 +65,10 @@ export function setField(data: Preparation, task: PrepTask, key: string, value: 
   if (field.type === 'number' && text && (!/^\d+$/.test(text) || !Number.isSafeInteger(Number(text)))) {
     throw new Error(field.label + '에 0 이상의 정수를 입력해 주세요.')
   }
-  if (field.type === 'date' && text && (!/^\d{4}-\d\d-\d\d$/.test(text) ||
-    !Number.isFinite(Date.parse(text)) || new Date(text).toISOString().slice(0, 10) !== text)) {
+  if (field.type === 'date' && text && !isDate(text)) {
     throw new Error(field.label + ' 입력란에 올바른 날짜를 입력해 주세요.')
   }
-  if (field.type === 'time' && text && !/^([01]\d|2[0-3]):[0-5]\d$/.test(text)) {
+  if (field.type === 'time' && text && !isTime(text)) {
     throw new Error(field.label + ' 입력란에 올바른 시간을 입력해 주세요.')
   }
   if (task.id === 'studio' && key === 'studio') {
@@ -81,10 +91,13 @@ function taskTodos(data: Preparation, task: PrepTask): PrepTodo[] {
     const id = stepKey(task, key)
     if (extra?.removed?.includes(id)) continue
     const edit = extra?.edits?.[id]
-    todos.push({ id, text: edit ?? template, when, builtin: true, edited: edit !== undefined, checked: data.checked.includes(id) })
+    const override = extra?.schedules?.[id]
+    const suggested = task.due && task.dueStep === key ? { date: year + '-' + task.due } : { when }
+    const schedule = override === undefined ? suggested : override
+    todos.push({ id, text: edit ?? template, ...schedule, builtin: true, edited: edit !== undefined, checked: data.checked.includes(id) })
   }
   for (const todo of extra?.todos ?? []) {
-    todos.push({ ...todo, builtin: false, edited: false, checked: data.checked.includes(todo.id) })
+    todos.push({ ...todo, ...extra?.schedules?.[todo.id], builtin: false, edited: false, checked: data.checked.includes(todo.id) })
   }
   return todos
 }
@@ -122,14 +135,28 @@ export function checkTodo(data: Preparation, task: PrepTask, id: string, checked
   data.checked = toggle(data.checked, id, checked)
 }
 
+export function setTodoSchedule(data: Preparation, task: PrepTask, id: string, date: string, time: string) {
+  const custom = findTodo(data, task, id)
+  if (date && !isDate(date)) throw new Error('할 일의 날짜를 확인해 주세요.')
+  if (time && !date) throw new Error('시간을 지정하려면 날짜를 먼저 선택해 주세요.')
+  if (time && !isTime(time)) throw new Error('할 일의 시간을 확인해 주세요.')
+  if (!date && custom) {
+    delete data.details?.[task.id]?.schedules?.[id]
+    return
+  }
+  const schedules = details(data, task).schedules ??= {}
+  schedules[id] = !date ? null : time ? { date, time } : { date }
+}
+
 export function removeTodo(data: Preparation, task: PrepTask, id: string) {
   const custom = findTodo(data, task, id)
   const extra = details(data, task)
   if (!custom) {
-    // Keep any edits and previous check so restoring a default is lossless.
+    // Keep edits, schedule and previous check so restoring a default is lossless.
     extra.removed = toggle(extra.removed ?? [], id, true)
   } else {
     extra.todos = extra.todos?.filter(entry => entry.id !== id)
+    delete extra.schedules?.[id]
     data.checked = toggle(data.checked, id, false)
   }
 }
@@ -179,7 +206,7 @@ export function progress(data: Preparation) {
     const done = !skipped && todos.length > 0 && count === todos.length
     const canRestore = !!data.details?.[task.id]?.removed?.length
     const todo = todos.find(todo => !todo.checked)
-    const next: PrepTask['steps'][number] | undefined = todo && [todo.id.slice(task.id.length + 1), todo.text, todo.when]
+    const next: PrepTask['steps'][number] | undefined = todo && [todo.id.slice(task.id.length + 1), todo.text, todo.date ?? todo.when]
     return { task, optional, skipped, done, next, count, todos, memos, canRestore }
   })
   const core = items.filter(item => !item.optional)
@@ -187,10 +214,41 @@ export function progress(data: Preparation) {
   return { items, completed, total: core.length }
 }
 
+// Sort rough windows alongside dated tasks without inventing calendar deadlines.
+// These ranks are only used for comparison within the month, never displayed.
+const windows: Record<string, [month: string, rank: number]> = {
+  '3월부터': ['03', 0], '3월': ['03', 0], '3~4월': ['03', 0], '3월까지': ['03', 32],
+  '4월부터': ['04', 0], '4월쯤': ['04', 0], '4월 말~5월 중순': ['04', 21],
+  '5월': ['05', 0], '5월 초까지': ['05', 10], '5월 중순 발송 전': ['05', 14], '5월 중순 이후': ['05', 16],
+}
+
+export function todoMonth(todo: PrepTodo) {
+  if (todo.date) return todo.date.slice(0, 7)
+  const month = todo.when && windows[todo.when]?.[0]
+  return month ? year + '-' + month : ''
+}
+
+function order(todo: PrepTodo) {
+  if (todo.date) return todo.date + (todo.time ?? '')
+  if (todo.when === '지금') return ''
+  const period = todo.when && windows[todo.when]
+  if (!period) return 'undated'
+  return year + '-' + period[0] + '-' + String(period[1]).padStart(2, '0')
+}
+
+export function timeline(data: Preparation) {
+  return progress(data).items.flatMap(({ task, todos, skipped }) =>
+    todos.map(todo => ({ task, todo, skipped }))
+  ).sort((a, b) => order(a.todo).localeCompare(order(b.todo)))
+}
+
 export function describe(text: string, data: Preparation, venue: string) {
-  return text.replace('{venue}', () => venue)
-    .replace('{studio}', () => data.studio || '스튜디오')
-    .replace('{guarantee}', data.guarantee == null ? '' : ' ' + data.guarantee + '명')
+  const values = {
+    venue: data.details?.venue?.fields?.venue || venue,
+    studio: data.studio || '스튜디오',
+    guarantee: data.guarantee == null ? '' : ' ' + data.guarantee + '명',
+  }
+  return text.replace(/\{(venue|studio|guarantee)\}/g, (_, key: keyof typeof values) => values[key])
 }
 
 export function dueText(iso: string, today: string) {

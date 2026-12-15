@@ -4,6 +4,7 @@ import {
 } from '../lib/rsvp-admin'
 
 import { renderBoard } from './plan-board'
+import { setupDocuments } from './admin-documents'
 import { setupGallery } from './admin-gallery'
 import { setupPreparation, loadPreparation, clearPreparation, setContractCount, setPrepBusy } from './preparation'
 import { captureTransfer, setupSource, closeSource, sourceError } from './plan-source'
@@ -32,9 +33,15 @@ const date = new Intl.DateTimeFormat('ko-KR', {
 let rows: AdminRow[] = []
 let current: AdminRow | undefined
 let busy = false
+let session = 0
 let timeout: number
 
 const panels = [...dashboard.querySelectorAll<HTMLButtonElement>('button[data-panel]')]
+const documents = setupDocuments(() => {
+  lock()
+  notify('첨부 파일 접근 권한을 확인할 수 없어요. 관리자 계정으로 다시 로그인해 주세요.')
+  void signOut()
+})
 const gallery = setupGallery(() => {
   lock()
   notify('갤러리 접근 권한을 확인할 수 없어요. 관리자 계정으로 다시 로그인해 주세요.')
@@ -84,11 +91,13 @@ function clearDetail() {
 }
 
 function lock() {
+  session++
   rows = []
   snapshot = null
   closeSource()
   guestEditor.clear()
   contractEditor.clear()
+  documents.clear()
   clearPreparation()
   renderBoard(null, [], openReview, openGuest, true)
   switchPanel('prep-panel')
@@ -180,18 +189,24 @@ function showRows() {
 }
 
 async function refresh({ loadPlan = false, reset = false } = {}) {
+  const ticket = session
   const nextRows = await listResponses(!demo || !snapshot?.revision)
+  if (ticket !== session) return false
   let warning = ''
   if (loadPlan && (!demo || !snapshot || reset)) {
     try {
-      snapshot = await readSnapshot()
+      const plan = await readSnapshot()
+      if (ticket !== session) return false
+      snapshot = plan
     } catch (error) {
       if (error instanceof AdminLoginError) throw error
       warning = error instanceof Error ? error.message : '하객 명단을 불러오지 못했어요.'
     }
   }
+  if (ticket !== session) return false
   const firstLoad = dashboard.hidden
   if (firstLoad) await loadPreparation()
+  if (ticket !== session) return false
   setContractCount(demo && !snapshot?.revision ? null : snapshot?.plan?.contract.guarantee ?? null)
   rows = nextRows
   rows.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
@@ -209,6 +224,7 @@ async function refresh({ loadPlan = false, reset = false } = {}) {
   renderBoard(snapshot, rows, openReview, openGuest, reset)
   if (firstLoad) {
     openRequestedPanel()
+    void documents.load()
     if (!get('plan-panel').hidden) previewTransfer()
   }
   if (warning) notify(warning)
@@ -251,8 +267,9 @@ function openGuest(row: PlanRow | null) {
   const side = get<HTMLSelectElement>('plan-side').value === 'bride' ? 'bride' : 'groom'
   guestEditor.open(snapshot.plan?.rows ?? [], row, side, get('plan-sheet').dataset.mode === 'results')
 }
-get('plan-contract').onclick = get('cost-edit').onclick = () => {
-  if (snapshot && !busy) contractEditor.open((snapshot.plan ?? emptyPlan()).contract)
+get('venue-contract').onclick = get('plan-contract').onclick = get('cost-edit').onclick = () => {
+  if (!snapshot) return notify('계약 정보를 불러오지 못했어요. 비용·정산에서 새로고침해 주세요.')
+  if (!busy) contractEditor.open((snapshot.plan ?? emptyPlan()).contract)
 }
 const startTransfer = setupSource(() => snapshot, plan => run(async () => {
   if (!snapshot) return
@@ -303,7 +320,7 @@ function review(value: Review) {
   void run(async () => {
     await setReview(row, value)
     dialog.close()
-    await refresh()
+    if (!await refresh()) return
     notify(value === 'excluded' ? '선택한 응답을 집계에서 제외했어요.'
       : value === 'distinct' ? '선택한 응답을 동명이인으로 확인했어요.' : '확인 전 상태로 되돌렸어요.', true)
   })
@@ -330,11 +347,12 @@ get('close').onclick = () => dialog.close()
 dialog.onclose = () => { if (!dialog.open) clearDetail() }
 
 search.oninput = side.onchange = status.onchange = showRows
-setupPreparation(run)
+setupPreparation(run, id => switchPanel(id, true))
 get('refresh').onclick = () => {
+  void documents.load()
   if (dashboard.dataset.view === 'gallery-panel') return void gallery.load()
   void run(async () => {
-    if (!get('prep-panel').hidden) {
+    if (!get('prep-panel').hidden || !get('todo-panel').hidden) {
       await loadPreparation()
       return
     }

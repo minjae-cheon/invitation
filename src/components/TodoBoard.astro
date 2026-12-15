@@ -1,0 +1,161 @@
+---
+import { Plus, Pencil, Trash, ArrowUpRight, RotateCcw, CalendarDays, ChevronDown } from '@lucide/astro'
+import { tasks } from '../data/preparation'
+import DocumentShelf from './DocumentShelf.astro'
+const filters = [['open','남은 일'], ['done','완료'], ['all','전체']]
+---
+<section id="todo-panel" aria-label="할 일" hidden>
+  <header>
+    <h2>할 일 <span id="todo-count"></span></h2>
+    <button type="button" class="solid" id="todo-add" aria-haspopup="dialog" disabled><Plus size={17}/>할 일 추가</button>
+  </header>
+  <DocumentShelf scope="todo" compact />
+  <div class="bar">
+    <div class="views" role="group" aria-label="진행 상태">
+      {filters.map(([key, label]) => <button type="button" data-show={key} aria-pressed={key === 'open' ? 'true' : 'false'}>{label}</button>)}
+    </div>
+    <select id="todo-category" aria-label="준비 항목">
+      <option value="">모든 항목</option>
+      {tasks.map(task => <option value={task.id}>{task.title}</option>)}
+    </select>
+  </div>
+  <div class="tools">
+    <details id="todo-removed" hidden>
+      <summary><RotateCcw size={14}/>기본 할 일 복원<ChevronDown size={14}/></summary>
+      <div></div>
+    </details>
+    <p id="todo-status" role="status"></p>
+  </div>
+  <p id="todo-failure" role="alert"></p>
+  <div id="todo-list"></div>
+  <p id="todo-empty" hidden></p>
+  <template id="todo-month">
+    <section class="month">
+      <h3><CalendarDays size={18} stroke-width={1.5}/><span></span><small></small></h3>
+      <ul></ul>
+    </section>
+  </template>
+  <template id="todo-entry">
+    <li data-todo>
+      <label>
+        <input type="checkbox" data-step />
+        <span data-text></span>
+      </label>
+      <button type="button" data-link><span></span><ArrowUpRight size={14}/></button>
+      <button type="button" data-edit aria-haspopup="dialog">
+        <span class="timing"><span data-when></span><small></small></span><Pencil size={15}/>
+      </button>
+      <button type="button" data-delete aria-haspopup="dialog"><Trash size={16}/></button>
+    </li>
+  </template>
+
+  <dialog id="todo-editor" aria-labelledby="todo-title">
+    <form autocomplete="off">
+      <h2 id="todo-title"></h2>
+      <p id="todo-quote" hidden></p>
+      <fieldset>
+        <label>준비 항목
+          <select id="todo-task">{tasks.map(t => <option value={t.id}>{t.title}</option>)}</select>
+        </label>
+        <label>할 일
+          <input id="todo-text" required maxlength="200" placeholder="예식장에 주차 시간 확인하기" />
+        </label>
+        <div class="when">
+          <label>날짜<input id="todo-date" type="date" /></label>
+          <label>시간<input id="todo-time" type="time" /></label>
+        </div>
+        <div class="tips">
+          <p id="todo-hint"></p>
+          <button type="button" id="todo-clear-date">날짜 지우기</button>
+        </div>
+      </fieldset>
+      <p id="todo-error" role="alert"></p>
+      <footer>
+        <button type="button" id="todo-cancel" class="muted">취소</button>
+        <button type="submit" id="todo-save" class="solid">저장</button>
+      </footer>
+    </form>
+  </dialog>
+</section>
+<style>
+  header, .bar, .views, .tools, h3, [data-todo] label, button, summary, .tips, footer {
+    display: flex; align-items: center; gap: 8px;
+  }
+  header, .bar, .tips { justify-content: space-between; }
+  button { min-height: 44px; justify-content: center; color: var(--wine); font-size: 14px; }
+  button:focus-visible, summary:focus-visible, li { scroll-margin-top: calc(var(--admin-offset) + 16px); }
+  #todo-count { font: 400 13px/1.6 var(--sans); color: var(--subtle); margin-left: 4px; vertical-align: middle; }
+  .bar { border-bottom: 1px solid var(--line); }
+  .views { flex: none; white-space: nowrap; gap: clamp(16px,3vw,32px); }
+  .views button { color: var(--subtle); min-height: 60px; margin-bottom: -1px; border-bottom: 2px solid transparent; }
+  .views [aria-pressed=true] { color: var(--wine); font-weight: 550; border-color: currentColor; }
+  #todo-panel #todo-category { width: clamp(184px,40%,204px); }
+  .tools { justify-content: flex-end; gap: 2px 18px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; color: var(--subtle); }
+  #todo-removed { margin-right: auto; }
+  summary { min-height: 42px; list-style: none; color: var(--wine); font-size: 13px; }
+  summary::-webkit-details-marker { display: none; }
+  #todo-removed[open] :global(svg:last-child) { transform: rotate(180deg); }
+  #todo-removed > div { display: flex; flex-wrap: wrap; gap: 6px; }
+  #todo-removed :global(button) { font-size: 13px; min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 5px; }
+  .month { margin-top: 24px; }
+  .month:first-child { margin-top: 12px; }
+  h3 { font: 400 21px/1.6 var(--serif); padding-block: 6px 10px; color: var(--ink); }
+  h3 :global(svg) { color: var(--wine); }
+  h3 small { margin-left: auto; color: var(--subtle); font: 400 12px/1.6 var(--sans); }
+  ul { border-top: 1px solid var(--line); }
+  [data-todo] {
+    display: grid; grid-template-columns: minmax(0,1fr) 158px 165px 44px; align-items: center; gap: 0 6px;
+    border-bottom: 1px solid var(--line); padding-block: 6px;
+  }
+  [data-todo] label { min-width: 0; gap: 13px; padding: 12px 10px 12px 4px; cursor: pointer; }
+  [data-text], #todo-quote { overflow-wrap: anywhere; }
+  [data-step] { width: 19px; height: 19px; flex: none; accent-color: var(--wine); cursor: pointer; }
+  [data-step]:checked + span { text-decoration: line-through; color: var(--subtle); }
+  [data-todo] button { color: var(--subtle); font-size: 13px; }
+  [data-link] { justify-content: start; gap: 3px; text-align: left; }
+  [data-edit] { justify-content: space-between; gap: 8px; padding-inline: 4px 12px; }
+  .timing { display: flex; flex-direction: column; text-align: left; font-variant-numeric: tabular-nums; }
+  .timing small { font-size: 12px; }
+  .timing[data-urgent] { color: #9a3f29; font-weight: 500; }
+  #todo-empty { padding: 48px 10px; text-align: center; font-size: 15px; color: var(--subtle); }
+  #todo-editor { width: min(450px,94vw); max-height: 90dvh; overflow: auto; padding: clamp(18px,4vw,26px); }
+  #todo-editor h2 { font: 400 23px/1.4 var(--serif); margin-bottom: 16px; }
+  #todo-quote { max-height: 36dvh; overflow-y: auto; white-space: pre-wrap; }
+  fieldset, fieldset label { display: grid; gap: 12px; min-width: 0; }
+  fieldset label { gap: 5px; font-size: 13px; color: var(--subtle); }
+  fieldset :is(input,select) { display: block; }
+  .when { display: grid; grid-template-columns: 1.12fr 1fr; gap: 10px; }
+  .tips { color: var(--subtle); font-size: 13px; min-height: 40px; }
+  .tips button { flex-shrink: 0; font-size: 13px; }
+  #todo-error:not(:empty), #todo-failure:not(:empty) { color: #963f2e; margin-top: 12px; font-size: 14px; }
+  footer { margin-top: 20px; }
+  footer button { flex: 1; }
+  @media(hover:hover) {
+    [data-todo]:hover { background: var(--soft); }
+    [data-todo] button:hover, .views button:hover { color: var(--wine); }
+  }
+  @media(max-width:740px) {
+    h3 { font-size: 19px; }
+    [data-todo] { grid-template-columns: minmax(0,1fr) auto 40px; gap: 0 3px; padding: 10px 0 4px; }
+    [data-todo] label { grid-column: 1/-1; padding: 4px 0; gap: 10px; align-items: start; }
+    [data-step] { margin-top: 3px; }
+    [data-link] { margin-left: 29px; }
+    [data-edit] { gap: 12px; padding: 0 5px; min-width: 85px; }
+    .timing { align-items: flex-end; }
+    #todo-editor input { padding-inline: 7px; }
+  }
+  @media(max-width:379px) {
+    .bar { flex-wrap: wrap; gap: 0; }
+    #todo-panel #todo-category { order: -1; width: 100%; }
+    .views { gap: 24px; }
+    .views button { min-height: 48px; }
+    .tools { margin-top: 4px; }
+    .month:first-child { margin-top: 6px; }
+  }
+  @media(max-width:370px) {
+    .when { grid-template-columns: 1fr; }
+    [data-link] { margin-left: 0; }
+    [data-todo] button, #todo-count { font-size: 12px; }
+    [data-edit] { gap: 5px; }
+  }
+</style>

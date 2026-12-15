@@ -83,7 +83,7 @@ html:has(#organizer) { background: #fffdf8; scrollbar-gutter: stable; }
 #login input { display: block; width: 100%; margin-top: 7px; border: 1px solid var(--line); padding: 11px 13px; background: white; }
 #organizer #login button { width: 100%; margin-top: 30px; font-size: 16px; min-height: 50px; }
 #dashboard { display: grid; grid-template-columns: 234px minmax(0,1fr); gap: clamp(32px,4vw,60px); }
-#dashboard:is([data-view="prep-panel"],[data-view="gallery-panel"]) #demo { display: none; }
+#dashboard:is([data-view="prep-panel"],[data-view="gallery-panel"],[data-view="todo-panel"]) #demo { display: none; }
 #sections { min-width: 0; padding: 54px 0 max(80px,env(safe-area-inset-bottom)); }
 #dashboard .rail {
   position: sticky; top: 0; align-self: start; height: 100dvh; overflow: auto;
@@ -122,7 +122,7 @@ html:has(#organizer) { background: #fffdf8; scrollbar-gutter: stable; }
   #admin-tools button { min-width: 44px; }
   #dashboard nav {
     z-index: 4; position: sticky; top: 0; grid-column: 1/-1; align-self: start;
-    display: grid; grid-template-columns: 1fr 1fr 1.54fr 1fr 1fr; gap: 0; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter);
+    display: grid; grid-template-columns: 1fr .78fr 1fr 1.55fr 1fr .92fr; gap: 0; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter);
     background: var(--paper); border-bottom: 1px solid var(--line);
   }
   #dashboard nav button {
@@ -153,7 +153,14 @@ html:has(#organizer) { background: #fffdf8; scrollbar-gutter: stable; }
   #sections { padding-top: 22px; }
 }
 @media (max-width:540px) {
-  #dashboard nav { grid-template-columns: 1fr 1fr 1.85fr 1fr .85fr; }
+  #dashboard nav { grid-template-columns: 1fr .7fr 1fr 1.8fr 1fr .86fr; }
+}
+#dashboard .short-title { display: none; }
+@media (max-width:404px) {
+  #dashboard nav { grid-template-columns: 1fr .67fr 1fr 1.24fr 1fr .86fr; padding-inline: 2px; }
+  #dashboard nav button { font-size: clamp(11.5px,3.15vw,12.5px); }
+  #dashboard .short-title { display: inline; }
+  #dashboard .long-title { display: none; }
 }
 @media (max-width:375px) {
   #dashboard .masthead img { width: 58px; height: 56px; }

@@ -1,0 +1,111 @@
+---
+import { ArrowUpRight, ChevronLeft, ChevronRight, ZoomIn, Copy, Download, FileText, Trash, X } from '@lucide/astro'
+const project = import.meta.env.PUBLIC_SUPABASE_URL?.trim()
+const projectRef = project && new URL(project).hostname.split('.')[0]
+const sqlEditor = projectRef ? 'https://supabase.com/dashboard/project/' + projectRef + '/sql/new' : 'https://supabase.com/dashboard'
+---
+<template id="doc-entry">
+  <li data-doc-item>
+    <button data-doc-open type="button" aria-haspopup="dialog">
+      <FileText size={19} stroke-width={1.6}/>
+      <span><bdi></bdi><small></small></span>
+    </button>
+    <button data-doc-download type="button" title="원본 저장"><Download size={17}/></button>
+    <button data-doc-delete type="button" aria-haspopup="dialog" title="삭제"><Trash size={16}/></button>
+  </li>
+</template>
+
+<dialog id="doc-viewer" aria-labelledby="doc-name">
+  <header>
+    <h2 id="doc-name" dir="auto"></h2>
+    <button id="doc-close" type="button" aria-label="닫기" autofocus><X size={21}/></button>
+  </header>
+  <div id="doc-preview"></div>
+  <div id="doc-pdf-tools" hidden>
+    <button id="doc-pdf-prev" type="button" aria-label="이전 쪽"><ChevronLeft size={19}/></button>
+    <span id="doc-pdf-page" role="status"></span>
+    <button id="doc-pdf-next" type="button" aria-label="다음 쪽"><ChevronRight size={19}/></button>
+    <button id="doc-pdf-zoom" type="button" aria-label="확대" aria-pressed="false"><ZoomIn size={18}/></button>
+  </div>
+  <p id="doc-error" role="status"></p>
+  <footer>
+    <a id="doc-native" target="_blank" rel="noopener noreferrer" hidden>새 탭에서 보기<ArrowUpRight size={16}/></a>
+    <a id="doc-download" class="solid" hidden><Download size={16}/>원본 저장</a>
+    <button id="doc-cancel" type="button" class="muted" hidden>취소</button>
+    <button id="doc-confirm" type="button" class="solid" hidden>삭제</button>
+  </footer>
+</dialog>
+
+<dialog id="doc-setup" aria-labelledby="doc-setup-title">
+  <header>
+    <h2 id="doc-setup-title">비공개 보관함 설정</h2>
+    <button id="doc-dismiss" type="button" aria-label="닫기" autofocus><X size={21}/></button>
+  </header>
+  <p>관리자끼리만 문서를 공유할 수 있도록 Supabase에서 한 번 설정해 주세요.</p>
+  <ol>
+    <li>설정 SQL을 복사해 주세요.</li>
+    <li>SQL Editor에 붙여넣고 <strong>Run</strong>을 눌러 주세요.</li>
+    <li>결과에 <strong>PRIVATE</strong>이 표시되면 여기로 돌아와 연결을 확인해 주세요.</li>
+  </ol>
+  <div class="links">
+    <button id="doc-copy" class="muted" type="button"><Copy size={15}/>설정 SQL 복사</button>
+    <a id="doc-editor" href={sqlEditor} target="_blank" rel="noopener noreferrer">SQL Editor 열기<ArrowUpRight size={16}/></a>
+  </div>
+  <p id="doc-setup-message" role="status"></p>
+  <textarea id="doc-source" rows="4" aria-label="설정 SQL" readonly hidden></textarea>
+  <button id="doc-reload" class="solid" type="button">연결 확인</button>
+</dialog>
+
+<style>
+  [data-doc-item] { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; }
+  [data-doc-item] + [data-doc-item] { border-top: 1px solid var(--line); }
+  button, a { display: inline-flex; justify-content: center; align-items: center; gap: 6px; min-height: 44px; color: var(--wine); }
+  button:disabled { opacity: .55; }
+  [data-doc-item] button:not([data-doc-open]), header button { width: 44px; border-radius: 5px; color: var(--subtle); }
+  [data-doc-open] { gap: 10px; padding-block: 10px; text-align: left; justify-content: start; }
+  [data-doc-open] span { min-width: 0; }
+  [data-doc-open] bdi { display: block; font-size: 14px; color: var(--ink); word-break: break-word; }
+  [data-doc-open] small { display: block; color: var(--subtle); font-size: 12px; margin-top: 2px; }
+  @media (hover:hover) {
+    [data-doc-open]:hover bdi, a:not(.solid):hover { text-decoration: underline; text-underline-offset: 4px; }
+    [data-doc-item] button:not([data-doc-open]):enabled:hover, header button:hover { background: var(--soft); color: var(--wine); }
+  }
+  dialog { padding: 0 clamp(16px,4vw,24px) 22px; width: min(456px,94vw); max-height: 93dvh; overflow: auto; overscroll-behavior: contain; font-size: 14px; }
+  #doc-viewer[data-large] { width: min(850px,96vw); }
+  header, footer, .links { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  header { margin-bottom: 18px; padding-block: 9px; border-bottom: 1px solid var(--line); background: var(--paper); position: sticky; top: 0; }
+  h2 { font: 400 21px/1.45 var(--serif); }
+  #doc-name { max-height: 25dvh; overflow: auto; font: 500 16px/1.55 var(--sans); overflow-wrap: anywhere; }
+  header button { flex-shrink: 0; margin-right: -10px; }
+  #doc-preview :global(img) { display: block; max-width: 100%; max-height: 65dvh; object-fit: contain; margin-inline: auto; }
+  #doc-preview :global(.pdf-page) { max-height: 58dvh; overflow: auto; background: var(--soft); }
+  #doc-preview :global(canvas) { display: block; margin: auto; width: auto; max-width: 100%; height: auto; max-height: 58dvh; }
+  #doc-preview :global(.zoom canvas) { width: 200%; max-width: none; max-height: none; }
+  #doc-pdf-tools { display: flex; justify-content: center; align-items: center; position: relative; margin-top: 6px; }
+  #doc-pdf-tools button { width: 44px; }
+  #doc-pdf-tools button:disabled { opacity: .25; }
+  #doc-pdf-page { min-width: 70px; text-align: center; font-variant-numeric: tabular-nums; }
+  #doc-pdf-zoom { position: absolute; right: 0; }
+  #doc-pdf-zoom[aria-pressed=true] { background: var(--soft); border-radius: 5px; }
+  #doc-preview :global(p) { margin-top: 10px; color: var(--subtle); font-size: 13px; }
+  #doc-preview :global(pre) { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 55dvh; overflow: auto; padding: 12px; background: white; border: 1px solid var(--line); font: inherit; }
+  footer:not(:has(> :not([hidden]))) { display: none; }
+  footer { margin-top: 16px; flex-wrap: wrap; }
+  #doc-download { margin-left: auto; }
+  #doc-cancel, #doc-confirm { flex: 1; }
+  #doc-error:not(:empty), #doc-setup-message:not(:empty) { margin-top: 12px; color: var(--wine); }
+  #doc-setup ol { margin: 16px 0; list-style: decimal; padding-left: 20px; }
+  #doc-setup li + li { margin-top: 5px; }
+  .links { flex-wrap: wrap; }
+  #doc-reload, #doc-source { width: 100%; margin-top: 16px; }
+  #doc-source { border: 1px solid var(--line); padding: 10px; }
+  @media (max-height:800px) {
+    #doc-preview :global(iframe) { height: max(140px, 54dvh); }
+  }
+  @media (max-width:380px) {
+    #doc-setup .links { flex-direction: column; gap: 4px; }
+    #doc-copy { width: 100%; }
+    footer { gap: 4px; }
+    #doc-native { font-size: 13px; }
+  }
+</style>

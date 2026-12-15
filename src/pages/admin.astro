@@ -1,5 +1,8 @@
 ---
-import { Heart, ChevronRight, LogOut, MessageSquareText, RefreshCw, RotateCcw, Search, X, ListChecks, UsersRound, Wallet, Images } from '@lucide/astro'
+import { Heart, ChevronRight, LogOut, MessageSquareText, RefreshCw, RotateCcw, Search, X, ListChecks, NotebookTabs, UsersRound, Wallet, Images } from '@lucide/astro'
+import DocumentViewer from '../components/DocumentViewer.astro'
+import DocumentShelf from '../components/DocumentShelf.astro'
+import TodoBoard from '../components/TodoBoard.astro'
 import AdminGallery from '../components/AdminGallery.astro'
 import ContractEditor from '../components/ContractEditor.astro'
 import GuestEditor from '../components/GuestEditor.astro'
@@ -14,9 +17,10 @@ import { wedding } from '../data/wedding'
 const portrait = portraitUrl('wedding-look.webp')
 const date = wedding.date.replaceAll('-', ' . ')
 const sections = [
-  { id: 'prep', title: '결혼 준비', icon: ListChecks },
+  { id: 'prep', title: '결혼 준비', icon: NotebookTabs },
+  { id: 'todo', title: '할 일', icon: ListChecks },
   { id: 'plan', title: '하객 명단', icon: UsersRound },
-  { id: 'reply', title: '모바일 청첩장 응답', icon: MessageSquareText },
+  { id: 'reply', title: '모바일 청첩장 응답', short: '청첩장 응답', icon: MessageSquareText },
   { id: 'cost', title: '비용·정산', icon: Wallet },
   { id: 'gallery', title: '갤러리', icon: Images },
 ]
@@ -55,10 +59,10 @@ const totals = [
           </div>
         </div>
         <nav aria-label="결혼식 관리">
-          {sections.map(({ id, title, icon: Icon }) => (
+          {sections.map(({ id, title, short, icon: Icon }) => (
             <button type="button" data-panel={id + '-panel'} aria-controls={id + '-panel'} aria-label={title} aria-pressed={id === 'prep' ? 'true' : 'false'}>
               <Icon size={19} stroke-width={1.6} aria-hidden="true"/>
-              <span>{title}</span>
+              {short ? <><span class="long-title">{title}</span><span class="short-title">{short}</span></> : <span>{title}</span>}
             </button>
           ))}
         </nav>
@@ -73,9 +77,11 @@ const totals = [
           <button id="reset" class="quiet" data-request><RotateCcw size={15}/>초기화</button>
         </aside>
         <Preparation />
+        <TodoBoard />
         <PlanBoard />
         <section id="reply-panel" aria-label="모바일 청첩장 응답" hidden>
           <h2>모바일 청첩장 응답</h2>
+          <DocumentShelf scope="reply" compact />
           <dl class="totals">
             {totals.map(([id, title, unit]) => (
               <div>
@@ -120,6 +126,7 @@ const totals = [
         <AdminGallery />
       </div>
     </section>
+    <DocumentViewer />
     <GuestEditor />
     <ContractEditor />
 

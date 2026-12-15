@@ -1,3 +1,5 @@
+import { wedding } from './wedding.ts'
+
 export const phases = ['먼저 확인할 일', '3월부터 4월까지', '5월 마무리', '선택 사항'] as const
 export type PrepField = {
   key: string
@@ -12,10 +14,27 @@ export type PrepTask = {
   fields: PrepField[]
   steps: [key: string, text: string, when?: string][]
   due?: string
+  dueStep?: string
 }
 
 // Stable field and step keys preserve existing entries when labels or order change.
 export const tasks: PrepTask[] = [
+  {
+    id: 'venue', title: '웨딩홀', phase: 0,
+    fields: [
+      { key: 'venue', label: '웨딩홀 이름', placeholder: wedding.venue },
+      { key: 'hall', label: '예식 홀', placeholder: wedding.hall },
+      { key: 'date', label: '예식일', type: 'date', placeholder: wedding.date },
+      { key: 'time', label: '예식 시간', type: 'time', placeholder: wedding.time },
+      { key: 'contact', label: '담당자 연락처', type: 'tel' },
+      { key: 'arrangements', label: '홀 이용 안내', placeholder: '연회장 위치, 주차 등' },
+    ],
+    steps: [
+      ['contract', '계약서에서 예식 일시와 홀, 예약 변경 조건 확인하기'],
+      ['options', '홀 장식과 음향 등 기본 제공 항목 확인하기'],
+      ['parking', '하객 주차와 연회장 이용 방법 확인하기'],
+    ],
+  },
   {
     id: 'studio', title: '스튜디오', phase: 0,
     fields: [
@@ -198,7 +217,7 @@ export const tasks: PrepTask[] = [
     ],
   },
   {
-    id: 'tasting', title: '시식', phase: 2, due: '05-12',
+    id: 'tasting', title: '시식', phase: 2, due: '05-12', dueStep: 'visit',
     fields: [
       { key: 'date', label: '시식일', type: 'date' },
       { key: 'time', label: '예약 시간', type: 'time' },
@@ -206,11 +225,11 @@ export const tasks: PrepTask[] = [
       { key: 'place', label: '시식 장소' },
     ],
     steps: [
-      ['reserve', '{venue} 시식 미리 예약하기'], ['visit', '시식 다녀오기', '5월 12일까지'],
+      ['reserve', '{venue} 시식 미리 예약하기'], ['visit', '시식 다녀오기'],
     ],
   },
   {
-    id: 'family', title: '혼주 헤어·메이크업', phase: 2, due: '05-15',
+    id: 'family', title: '혼주 헤어·메이크업', phase: 2, due: '05-15', dueStep: 'apply',
     fields: [
       { key: 'shop', label: '예약 장소' },
       { key: 'replace', label: '인원 대체 여부' },
@@ -221,7 +240,7 @@ export const tasks: PrepTask[] = [
     ],
     steps: [
       ['replace', '혼주 1명을 다른 분으로 대체할 수 있는지 확인하기'],
-      ['time', '받으실 분과 시간 정하기'], ['apply', '혼주 헤어·메이크업 신청하기', '5월 15일까지'],
+      ['time', '받으실 분과 시간 정하기'], ['apply', '혼주 헤어·메이크업 신청하기'],
     ],
   },
   {
