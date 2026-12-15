@@ -1,7 +1,35 @@
-import { whole } from '../lib/plan-fields'
+import { groupAmount, whole, wholePattern } from '../lib/plan-fields'
 import type { PlanContract } from '../lib/wedding-plan'
 
 type AmountKey = Exclude<keyof PlanContract, 'venue' | 'date' | 'includeChildren'>
+
+function bindAmounts(fields: HTMLFieldSetElement) {
+  const amounts = fields.querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]')
+  for (const field of amounts) {
+    function format(event: Event) {
+      if (event instanceof InputEvent && event.isComposing) return
+      const inserted = event instanceof InputEvent ? event.data : null
+      const next = groupAmount(field.value, field.selectionStart ?? field.value.length, inserted)
+      if (next.value === field.value) return
+      field.value = next.value
+      field.setSelectionRange(next.caret, next.caret)
+    }
+    field.addEventListener('beforeinput', event => {
+      // Skip the generated separator so Backspace and Delete remove a digit.
+      const pos = field.selectionStart
+      if (!event.cancelable || event.isComposing || pos === null || pos !== field.selectionEnd) return
+      const back = event.inputType === 'deleteContentBackward' && field.value[pos - 1] === ','
+      const forward = event.inputType === 'deleteContentForward' && field.value[pos] === ','
+      if ((!back && !forward) || !wholePattern.test(field.value)) return
+      event.preventDefault()
+      field.setRangeText('', back ? Math.max(0, pos - 2) : pos, back ? pos : pos + 2, 'start')
+      field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: event.inputType }))
+    })
+    field.addEventListener('input', format)
+    field.addEventListener('compositionend', format)
+  }
+  return amounts
+}
 
 export function setupContractEditor(save: (contract: PlanContract) => Promise<boolean>) {
   const dialog = document.querySelector<HTMLDialogElement>('#contract-dialog')!
@@ -12,7 +40,7 @@ export function setupContractEditor(save: (contract: PlanContract) => Promise<bo
   const close = form.querySelector<HTMLButtonElement>('#contract-close')!
   const cancel = form.querySelector<HTMLButtonElement>('#contract-cancel')!
   const input = (key: keyof PlanContract) => form.elements.namedItem(key) as HTMLInputElement | HTMLSelectElement
-  const amounts = fields.querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]')
+  const amounts = bindAmounts(fields)
   let current: PlanContract | null = null
 
   function busy(value: boolean) {
@@ -93,6 +121,7 @@ export function setupVenueContract(save: (contract: PlanContract) => Promise<boo
   const more = form.querySelector<HTMLButtonElement>('#venue-terms')!
   const extra = form.querySelector<HTMLElement>('#venue-extra')!
   const controls = [...fields.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input,select')]
+  bindAmounts(fields)
   let latest: PlanContract | null = null
   let submitting = false
   const display = (v: PlanContract[keyof PlanContract]) =>

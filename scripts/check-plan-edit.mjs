@@ -2,6 +2,28 @@ import assert from 'node:assert/strict'
 import { changeGuest, emptyPlan, newGuest, guestFromForm, percent } from '../src/lib/plan-edit.ts'
 import { planTotals, comparePlan } from '../src/lib/wedding-plan.ts'
 import { planCosts } from '../src/lib/plan-costs.ts'
+import { groupAmount, whole } from '../src/lib/plan-fields.ts'
+
+// Character-by-character typing in either contract form, including existing separators.
+let amount = ''
+for (const [i, expected] of ['1', '12', '123', '1,234', '12,345', '123,456', '1,234,567'].entries()) {
+  const edit = groupAmount(amount + (i + 1))
+  assert.deepEqual(edit, { value: expected, caret: expected.length })
+  amount = edit.value
+}
+assert.equal(whole(amount, '대관료'), 1234567)
+assert.equal(whole(groupAmount('').value, '기타 비용'), null)
+assert.equal(whole(groupAmount('0').value, '기타 비용'), 0)
+assert.deepEqual(groupAmount('1,2934,567', 4), { value: '12,934,567', caret: 4 })
+assert.deepEqual(groupAmount('1,2,567', 3), { value: '12,567', caret: 2 })
+assert.deepEqual(groupAmount(',000,000', 0), { value: '000,000', caret: 0 })
+assert.deepEqual(groupAmount('5000,000', 1), { value: '5,000,000', caret: 1 })
+assert.equal(groupAmount('125,678567', 7, '5,678').value, '125,678,567')
+for (const pasted of ['1,02', '1,,000', '99,', ',', '-1234', '1.05', '1e6', '9007199254740993']) {
+  const edit = groupAmount(pasted, pasted.length, pasted)
+  assert.equal(edit.value, pasted)
+  assert.throws(() => whole(edit.value, '식대'))
+}
 
 function edit(row, changes) {
   const fields = new FormData()
