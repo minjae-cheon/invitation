@@ -6,7 +6,9 @@
 
 이미 청첩장 프로젝트가 있다면 그 프로젝트를 그대로 사용합니다.
 
-1. [Supabase Dashboard](https://supabase.com/dashboard)에서 기존 청첩장 프로젝트를 고릅니다. **SQL Editor → 새 쿼리**에 [최신 setup.sql](./setup.sql) 전체를 붙여넣고 한 번 실행합니다. 이전에 실행한 적이 있어도 기준 명단, 결혼 준비와 응답 집계 기능을 설치하려면 다시 실행해야 합니다. 기존 응답과 접수 일정은 유지됩니다. 예전 버전의 직접 입력은 닫히므로, 이미 실제 접수 중이라면 새 사이트와 함께 전환하세요.
+1. [Supabase Dashboard](https://supabase.com/dashboard)에서 기존 청첩장 프로젝트를 고릅니다. **SQL Editor → + → Create a new snippet**에 [최신 setup.sql](./setup.sql) 전체를 붙여넣고 한 번 실행합니다. 기존 응답, 준비 기록, 파일과 접수 일정은 유지됩니다. 이전 버전의 하객 직접 입력 권한을 정리하고 현재 사이트에 맞는 함수를 설치하므로 이미 실제 접수 중인 경우 사이트도 함께 전환하세요.
+   - 결과에서 `db`가 `OK`, `wedding_snap`이 `PRIVATE`인지 확인합니다. `PUBLIC`이 표시되면 배포 전에 **Storage → wedding-snap**에서 공개 설정을 끄고 기존 읽기 정책도 확인하세요.
+   - `admins`는 등록된 관리자의 수입니다. 0이면 아래 2~3단계로 등록합니다. `rsvp_open`은 현재 참석 응답 접수 여부이고 `snap_start_kst`는 스냅 접수 시작 시각입니다.
 2. **Authentication → Users → Add user → Create new user**에서 관리자용 이메일과 비밀번호로 계정을 만들고 이메일 확인을 완료합니다. 이미 만든 계정은 그대로 사용합니다. 하객은 회원가입이 필요 없습니다.
 3. 위 사용자 목록에서 관리자의 **User UID**를 복사합니다. **Table Editor → rsvp_admins → Insert row**에서 `user_id`에 붙여넣고 저장합니다. 두 분이 각자 로그인하려면 계정마다 한 줄씩 등록하세요. 명단에서 해당 UID를 빼면 다음 조회부터 권한이 사라집니다.
 4. [GitHub 저장소의 Actions 변수](https://github.com/minjae-cheon/invitation/settings/variables/actions)에 프로젝트 주소 `PUBLIC_SUPABASE_URL`과 공개용 키 `PUBLIC_SUPABASE_PUBLISHABLE_KEY`를 설정합니다. 이미 두 값이 연결되어 있다면 바꾸지 않아도 됩니다. [Wedding invitation 워크플로](https://github.com/minjae-cheon/invitation/actions/workflows/pages.yml)에서 **Run workflow → main**으로 재배포합니다. DB 비밀번호, 관리자 로그인 정보, 비공개 키는 저장소에 넣지 마세요.
@@ -40,12 +42,12 @@
 ## 처음 연결하기
 
 1. 청첩장 전용 Supabase 프로젝트를 만듭니다. Dashboard → SQL Editor에서 [setup.sql](./setup.sql)을 한 번 실행합니다. 재실행해도 기존 응답과 변경한 접수 날짜는 유지됩니다. 다른 프로젝트를 재사용하면 기존 Storage 정책이 파일 읽기를 허용할 수 있으므로 전용 프로젝트를 권합니다.
-2. Dashboard의 **Connect**에서 프로젝트 URL과 **Publishable key**를 확인합니다. 로컬에서는 프로젝트 루트의 `.env`에 아래 값을 넣고 개발 서버를 다시 시작합니다. 배포 시에는 GitHub 저장소의 **Settings → Secrets and variables → Actions → Variables**에 같은 이름으로 등록하고 다시 빌드합니다.
+2. Dashboard의 **Connect → Framework**에서 프로젝트 URL과 **Publishable key**를 확인합니다. URL은 `https://`로 시작하며 `Direct`의 데이터베이스 연결 문자열은 사용하지 않습니다. 로컬에서는 프로젝트 루트의 `.env`에 아래 값을 넣고 개발 서버를 다시 시작합니다. 배포 시에는 GitHub 저장소의 **Settings → Secrets and variables → Actions → Variables**에 같은 이름으로 등록하고 다시 빌드합니다.
 
    ```dotenv
    PUBLIC_SUPABASE_URL=https://프로젝트ID.supabase.co
    PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_공개키
-   PUBLIC_SNAP_MAX_MB=200
+   PUBLIC_SNAP_MAX_MB=50
    ```
 
    `PUBLIC_` 값은 브라우저에 공개됩니다. DB 비밀번호, Secret key, `service_role`, S3 키는 넣지 마세요.
@@ -55,7 +57,7 @@
 
 ## 이전 버전에서 방명록 닫기
 
-이전 설정으로 이미 방명록을 만든 프로젝트라면 Dashboard → SQL Editor에서 [disable-guestbook.sql](./disable-guestbook.sql)을 한 번 실행하세요. 기존 글을 보존하면서 공개 조회와 작성을 중지합니다. 참석 응답과 하객 스냅 설정은 유지됩니다. 새 프로젝트는 이 단계가 필요 없습니다.
+최신 [setup.sql](./setup.sql)을 실행하면 예전 방명록의 공개 조회와 작성을 중지하고 기존 글은 보존합니다. 전체 업그레이드에 앞서 방명록만 먼저 닫을 때는 [disable-guestbook.sql](./disable-guestbook.sql)을 사용할 수 있습니다.
 
 ## 접수 기간과 사전 확인
 

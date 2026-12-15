@@ -1,5 +1,6 @@
 -- Run in the SQL Editor of the dedicated invitation project, also for upgrades.
 -- Re-running keeps submissions, the couple's plan and checklist, collection dates, files and bucket settings.
+-- This also closes the retired guestbook without deleting its messages.
 begin;
 
 create table if not exists public.invitation_windows (
@@ -14,6 +15,20 @@ insert into public.invitation_windows (kind, opens_at, closes_at) values
   ('rsvp', now(),                 '2027-06-13 00:00+09'),
   ('snap', '2027-06-05 00:00+09', '2027-06-27 00:00+09')
 on conflict (kind) do nothing;
+
+-- The first release exposed a separate guestbook. Retire both public entry points
+-- in the same transaction as the upgrade to private greetings on RSVPs.
+update public.invitation_windows set enabled = false where kind = 'guestbook' and enabled;
+do $$
+begin
+  if to_regclass('public.guestbook') is not null then
+    revoke insert (name, message) on public.guestbook from public, anon, authenticated;
+  end if;
+  if to_regprocedure('public.latest_guest_messages()') is not null then
+    revoke execute on function public.latest_guest_messages() from public, anon, authenticated;
+  end if;
+end;
+$$;
 
 create table if not exists public.rsvps (
   id uuid primary key default gen_random_uuid(),
@@ -331,3 +346,13 @@ create or replace view public.snap_uploads with (security_invoker = true) as
 revoke all on public.snap_uploads from public, anon, authenticated;
 notify pgrst, 'reload schema';
 commit;
+
+-- SQL Editor result only. No guest details or account identifiers are returned.
+select 'OK' as db,
+  (select case when public then 'PUBLIC' else 'PRIVATE' end
+     from storage.buckets where id = 'wedding-snap') as wedding_snap,
+  (select count(*) from public.rsvp_admins) as admins,
+  (select enabled and now() >= opens_at and now() < closes_at
+     from public.invitation_windows where kind = 'rsvp') as rsvp_open,
+  (select opens_at at time zone 'Asia/Seoul'
+     from public.invitation_windows where kind = 'snap') as snap_start_kst;

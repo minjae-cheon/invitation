@@ -17,6 +17,9 @@ const bootstrap = `
     file_size_limit bigint, allowed_mime_types text[]);
   create table storage.objects(created_at timestamptz, name text, bucket_id text,
     user_metadata jsonb, metadata jsonb);
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to anon, authenticated;
+  grant select, insert, update, delete on storage.objects to anon, authenticated;
   grant usage on schema public to anon, authenticated;
   alter default privileges in schema public grant all on tables to anon, authenticated;
   alter default privileges in schema public grant execute on functions to anon, authenticated;
@@ -26,6 +29,23 @@ const legacy = `
     closes_at timestamptz, enabled boolean);
   insert into public.invitation_windows values ('snap', now(), now()+interval '1 week', false);
   insert into storage.buckets values ('wedding-snap','wedding-snap',false,9876543,'{image/png}');
+  insert into storage.objects(bucket_id,name,user_metadata,metadata)
+    values ('wedding-snap','existing/photo.png','{"originalName":"기존.png"}','{"size":1234}');
+
+  insert into public.invitation_windows values ('guestbook', now(), now()+interval '1 week', true);
+  create table public.guestbook(name text, message text);
+  insert into public.guestbook values ('기존 하객','축하해요');
+  alter table public.guestbook enable row level security;
+  revoke all on public.guestbook from public, anon, authenticated;
+  grant insert (name, message) on public.guestbook to anon;
+  create policy invitation_guestbook on public.guestbook for insert to anon with check (
+    exists (select 1 from public.invitation_windows where kind='guestbook' and enabled)
+  );
+  create function public.latest_guest_messages() returns setof public.guestbook
+    language sql security definer set search_path = '' as $$ select * from public.guestbook $$;
+  revoke all on function public.latest_guest_messages() from public, anon, authenticated;
+  grant execute on function public.latest_guest_messages() to anon;
+
   create table public.rsvps(id uuid primary key default gen_random_uuid(),
     created_at timestamptz not null default now(),
     name text not null check(char_length(btrim(name)) between 1 and 30),
@@ -46,14 +66,17 @@ const legacy = `
 async function check(upgrade) {
   const db = new PGlite()
   const rows = async (sql, args = []) => (await db.query(sql, args)).rows
-  const rpc = async (role, fn, args = []) => {
+  const asRole = async (role, sql, args = []) => {
     await db.exec('set role ' + role)
     try {
-      const placeholders = args.map((_, i) => '$' + (i + 1)).join(',')
-      return (await rows(`select public.${fn}(${placeholders}) as result`, args))[0].result
+      return await rows(sql, args)
     } finally {
       await db.exec('reset role')
     }
+  }
+  const rpc = async (role, fn, args = []) => {
+    const placeholders = args.map((_, i) => '$' + (i + 1)).join(',')
+    return (await asRole(role, `select public.${fn}(${placeholders}) as result`, args))[0].result
   }
   const key = 'a'.repeat(64),
     other = 'b'.repeat(64),
@@ -70,14 +93,21 @@ async function check(upgrade) {
   const savePlan = (revision, plan) => rpc('authenticated', 'save_wedding_plan', [revision, plan])
   const getPrep = () => rpc('authenticated', 'get_wedding_prep')
   const savePrep = (revision, prep) => rpc('authenticated', 'save_wedding_prep', [revision, prep])
-  const setWindow = (clause) => db.exec(`update public.invitation_windows set ${clause} where kind='rsvp'`)
-  const open = () => setWindow("enabled=true, opens_at=now()-interval '1 day', closes_at=now()+interval '1 day'")
+  const setWindow = (kind, clause) => rows(`update public.invitation_windows set ${clause} where kind=$1`, [kind])
+  const active = "opens_at=now()-interval '1 day', closes_at=now()+interval '1 day'"
+  const open = (kind) => setWindow(kind, 'enabled=true, ' + active)
+  const closedWindows = [
+    'enabled=false, ' + active,
+    "enabled=true, opens_at=now()+interval '1 hour'",
+    "opens_at=now()-interval '1 day', closes_at=now()",
+  ]
   const total = async () => (await rows("select * from public.rsvp_summary where side='total'"))[0]
   const prior = upgrade ? 1 : 0
   try {
     await db.exec(bootstrap)
     if (upgrade) await db.exec(legacy)
     const bucket = await rows('select * from storage.buckets')
+    const originals = await rows('select * from storage.objects')
     await db.exec(setup)
     if (upgrade) {
       assert.deepEqual(await rows('select * from storage.buckets'), bucket)
@@ -87,9 +117,23 @@ async function check(upgrade) {
       assert.deepEqual(await rows('select name,message from public.rsvps'), [
         { name: '기존 하객', message: '축하합니다' },
       ])
+      assert.deepEqual(await rows('select * from storage.objects'), originals)
+      assert.deepEqual(await rows("select enabled from public.invitation_windows where kind='guestbook'"), [
+        { enabled: false },
+      ])
+      assert.deepEqual(await rows('select * from public.guestbook'), [{ name: '기존 하객', message: '축하해요' }])
     }
+    const privateRelations = [
+      'rsvps', 'rsvp_admins', 'rsvp_summary', 'rsvp_review', 'wedding_plan', 'wedding_prep', 'snap_uploads',
+    ]
+    if (upgrade) privateRelations.push('guestbook')
     for (const role of ['anon', 'authenticated']) {
-      for (const relation of ['rsvps', 'rsvp_admins', 'rsvp_summary', 'rsvp_review', 'wedding_plan', 'wedding_prep']) {
+      if (upgrade) {
+        const insert = "insert into public.guestbook(name,message) values ('예시','축하')"
+        await assert.rejects(asRole(role, insert), { code: '42501' })
+        await assert.rejects(asRole(role, 'select * from public.latest_guest_messages()'), { code: '42501' })
+      }
+      for (const relation of privateRelations) {
         const [access] = await rows(
           `
           select has_any_column_privilege($1::name,$2::text,'SELECT,INSERT,UPDATE')
@@ -100,7 +144,26 @@ async function check(upgrade) {
       }
     }
 
-    await open()
+    // Storage roles have table grants. Only the upload policy permits guest writes.
+    assert.deepEqual(await rows("select public from storage.buckets where id='wedding-snap'"), [{ public: false }])
+    const path = '00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002.png'
+    const upload = (name = path, bucketId = 'wedding-snap') =>
+      asRole('anon', 'insert into storage.objects(bucket_id,name) values ($1,$2)', [bucketId, name])
+    for (const change of closedWindows) {
+      await setWindow('snap', change)
+      await assert.rejects(upload(), { code: '42501' })
+    }
+    await open('snap')
+    await assert.rejects(upload('photo.png'), { code: '42501' })
+    await assert.rejects(upload(path, 'other'), { code: '42501' })
+    await upload()
+    for (const role of ['anon', 'authenticated']) {
+      assert.deepEqual(await asRole(role, 'select * from storage.objects'), [])
+      await assert.rejects(asRole(role, 'select * from public.snap_uploads'), { code: '42501' })
+    }
+    assert.equal((await rows('select * from public.snap_uploads')).length, originals.length + 1)
+
+    await open('rsvp')
     for (const bad of ['', 'a'.repeat(63), 'z'.repeat(64), null]) {
       await assert.rejects(save(bad, 0), /rsvp_conflict/)
       assert.equal(await read(bad), null)
@@ -126,17 +189,13 @@ async function check(upgrade) {
     await assert.rejects(save(key, 1, { guests: 4 }), /rsvp_conflict/)
     assert.equal((await total()).responses, prior + 1)
 
-    for (const change of [
-      'enabled=false',
-      "enabled=true, opens_at=now()+interval '1 hour'",
-      "opens_at=now()-interval '1 day', closes_at=now()",
-    ]) {
-      await setWindow(change)
+    for (const change of closedWindows) {
+      await setWindow('rsvp', change)
       await assert.rejects(read(key), /rsvp_closed/)
       await assert.rejects(save(key, 2), /rsvp_closed/)
       await assert.rejects(save(other, 0), /rsvp_closed/)
     }
-    await open()
+    await open('rsvp')
     await save(other, 0, { name: '김 민수\u00a0kIM'.normalize('NFD'), meal: false, message: null })
     await save(third, 0, { side: 'bride', attending: false, guests: 0, meal: false })
     assert.deepEqual(await total(), {
@@ -251,7 +310,9 @@ async function check(upgrade) {
     await assert.rejects(savePlan(initial.revision, null), /plan_conflict/)
     assert.deepEqual(await getPlan(), saved)
     const windows = await rows('select * from public.invitation_windows order by kind')
+    const uploads = await rows('select * from storage.objects order by name')
     await db.exec(setup)
+    assert.deepEqual(await rows('select * from storage.objects order by name'), uploads)
     // Both admins see the same snapshot, and a stale save cannot undo a partner's update.
     const [partner] = await rows('insert into auth.users values (gen_random_uuid()) returning id')
     await rows('insert into public.rsvp_admins(user_id) values ($1)', [partner.id])
@@ -290,7 +351,7 @@ async function check(upgrade) {
     await assert.rejects(savePlan(cleared.revision, plan), /rsvp_forbidden/)
     await assert.rejects(getPrep(), /rsvp_forbidden/)
     await assert.rejects(savePrep(clearedPrep.revision, prep), /rsvp_forbidden/)
-    console.log('RSVP checks passed for', upgrade ? 'upgrade' : 'fresh install')
+    console.log('Database and Storage checks passed for', upgrade ? 'upgrade' : 'fresh install')
   } finally {
     await db.close()
   }
