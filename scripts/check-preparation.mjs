@@ -83,7 +83,11 @@ assert.deepEqual(draft, old)
 
 for (const task of tasks) {
   const keys = task.fields.map(f => f.key)
-  assert(keys.length >= 3 && keys.length <= 6)
+  const main = task.fields.filter(f => !f.extra)
+  assert(main.length >= 3 && main.length <= 6)
+  if (task !== venue) assert(task.infoTitle)
+  const additional = task.fields.filter(f => f.extra)
+  if (additional.length) assert.deepEqual(additional.map(f => f.key), ['contact', 'contractTotal', 'prepaid'])
   assert.equal(new Set(keys).size, keys.length)
   for (const field of task.fields) {
     const value = { number: '2', date: '2027-05-01', time: '08:30' }[field.type] ?? '예약 완료'
@@ -93,6 +97,15 @@ for (const task of tasks) {
     assert.equal(fieldValue(draft, task, field.key), '')
   }
 }
+const vendor = structuredClone(old)
+setField(vendor, studio, 'contractTotal', '2,100,000')
+setField(vendor, studio, 'prepaid', '0')
+assert.equal(fieldValue(vendor, studio, 'contractTotal'), '2100000')
+assert.equal(fieldValue(vendor, studio, 'prepaid'), '0')
+assert.throws(() => setField(vendor, studio, 'contractTotal', '55,00'))
+assert.equal(fieldValue(vendor, studio, 'contractTotal'), '2100000')
+assert.equal(fieldValue(vendor, studio, 'studio'), old.studio)
+assert.deepEqual(vendor.notes, old.notes)
 setField(draft, venue, 'venue', '새 예식장')
 assert.equal(describe('{venue}', draft, '기존 예식장'), '새 예식장')
 assert.equal(draft.guarantee, null)

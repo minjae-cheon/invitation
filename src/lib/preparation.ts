@@ -1,4 +1,5 @@
 import { tasks, type PrepTask } from '../data/preparation.ts'
+import { whole } from './plan-fields.ts'
 import { year } from '../data/wedding.ts'
 import type { DocumentLayout } from './document-layout.ts'
 
@@ -70,12 +71,9 @@ const isTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
 export function setField(data: Preparation, task: PrepTask, key: string, value: string) {
   const field = task.fields.find(f => f.key === key)
   if (!field) throw new Error('준비 항목의 입력란을 확인해 주세요.')
-  const text = value.trim()
+  const text = field.type === 'number' ? String(whole(value, field.label) ?? '') : value.trim()
   const max = key === 'studio' ? 40 : 200
   if (text.length > max) throw new Error(field.label + ' 입력란에 ' + max + '자 이내로 적어 주세요.')
-  if (field.type === 'number' && text && (!/^\d+$/.test(text) || !Number.isSafeInteger(Number(text)))) {
-    throw new Error(field.label + '에 0 이상의 정수를 입력해 주세요.')
-  }
   if (field.type === 'date' && text && !isDate(text)) {
     throw new Error(field.label + ' 입력란에 올바른 날짜를 입력해 주세요.')
   }

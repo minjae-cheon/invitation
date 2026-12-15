@@ -5,6 +5,8 @@ import {
   dueText, initialPrep, progress, toggle, fieldValue, setField, timeline,
   saveMemo, removeMemo, type Preparation, type PrepSnapshot, type PrepMemo,
 } from '../lib/preparation'
+import { bindAmounts } from './amount-inputs'
+import { whole, groupAmount } from '../lib/plan-fields'
 import { setupTodoBoard, todoText } from './todo-board'
 import type { Attachment } from '../lib/admin-documents'
 import { nextDocumentLayout, type Rename, type DocumentLayout } from '../lib/document-layout'
@@ -28,7 +30,10 @@ const views = tasks.map(task => {
   const form = row.querySelector<HTMLFormElement>('[data-fields]')!
   const inputs = [...form.querySelectorAll('input')]
   const submit = form.querySelector<HTMLButtonElement>('[type=submit]')!
-  return { task, row, form, inputs, submit }
+  const discard = form.querySelector<HTMLButtonElement>('[data-discard]')!
+  const balance = form.querySelector<HTMLElement>('[data-balance]')
+  bindAmounts(form)
+  return { task, row, form, inputs, submit, discard, balance }
 })
 type View = typeof views[number]
 type Edit = { view: View; id: string; remove: boolean; opener: HTMLButtonElement }
@@ -100,7 +105,16 @@ function renderMemos(row: HTMLDetailsElement, entries: PrepMemo[]) {
   const nodes = entries.map((entry, index) => {
     const item = existing.get(entry.id) ?? template.content.firstElementChild!.cloneNode(true) as HTMLElement
     item.dataset.item = entry.id
-    item.querySelector('[data-text]')!.textContent = entry.text
+    const content = item.querySelector<HTMLElement>('[data-text]')!
+    if (content.textContent !== entry.text) {
+      const firstBreak = entry.text.indexOf('\n')
+      if (firstBreak > 0 && firstBreak <= 40) {
+        // Keep the newline in textContent for editing and converting to a task.
+        const title = document.createElement('strong')
+        title.textContent = entry.text.slice(0, firstBreak)
+        content.replaceChildren(title, entry.text.slice(firstBreak))
+      } else content.textContent = entry.text
+    }
     const prefix = '메모 ' + (index + 1)
     item.querySelector('[data-to-task]')!.setAttribute('aria-label', prefix + ' 할 일로 옮기기')
     item.querySelector('[data-edit]')!.setAttribute('aria-label', prefix + ' 수정')
@@ -115,11 +129,31 @@ function renderMemos(row: HTMLDetailsElement, entries: PrepMemo[]) {
 const venueDefaults: Record<string, string> = {
   venue: wedding.venue, hall: wedding.hall, date: wedding.date, time: wedding.time,
 }
-function fillFields({task, form, inputs, submit}: View, data: Preparation) {
+function showBalance({ balance, form }: View) {
+  if (!balance) return
+  balance.textContent = ''
+  const read = (key: string) => whole((form.elements.namedItem(key) as HTMLInputElement).value, key)
+  try {
+    const total = read('contractTotal')
+    const paid = read('prepaid')
+    if (total === null || paid === null) return
+    balance.textContent = paid > total ? '기납부액이 계약 금액보다 커요' :
+      '잔금 ' + (total - paid).toLocaleString('ko-KR') + '원'
+  } catch {
+    // Incomplete input is validated on submit.
+  }
+}
+
+function fillFields(view: View, data: Preparation) {
+  const { task, form, inputs, submit, discard } = view
   const defaults = task.id === 'venue' && !data.details?.venue?.fields
   for (const input of inputs) {
-    input.value = fieldValue(data, task, input.name) || (defaults ? venueDefaults[input.name] ?? '' : '')
+    const raw = fieldValue(data, task, input.name) || (defaults ? venueDefaults[input.name] ?? '' : '')
+    input.value = input.inputMode === 'numeric' ? groupAmount(raw).value : raw
+    input.removeAttribute('aria-invalid')
   }
+  showBalance(view)
+  discard.hidden = true
   delete form.dataset.dirty
   submit.textContent = '정보 저장'
 }
@@ -156,7 +190,12 @@ function paint(data: Preparation, reload = false, preserveDrafts = false) {
     const next = agenda.find(e => e.task === task && !e.todo.checked)?.todo
     row.dataset.state = skipped ? 'skipped' : done ? 'done' : 'todo'
     row.querySelector('.count')!.textContent = skipped ? '생략' : done ? '완료' : count + ' / ' + todos.length
-    const details = task.fields.map(field => fieldValue(data, task, field.key)).filter(Boolean)
+    const details = task.fields.filter(field => !field.extra && field.type !== 'tel' && field.key !== 'arrangements')
+      .map(field => {
+        const value = fieldValue(data, task, field.key)
+        if (!value || field.type !== 'number') return value
+        return groupAmount(value).value + (field.label.match(/\((.)\)$/)?.[1] ?? '')
+      }).filter(Boolean).slice(0, 4)
     if (task.id === 'venue' && !details.length) details.push(wedding.venue, wedding.hall)
     if (task.id === 'venue') {
       const fields = data.details?.venue?.fields ?? venueDefaults
@@ -315,6 +354,7 @@ export function setupPreparation(run: (action: () => Promise<void>) => Promise<v
       if (dialog.open) get('prep-error').textContent = message
       else {
         if (origin && view.row.contains(origin)) origin.after(feedback)
+        if (origin === view.form) view.form.querySelector<HTMLInputElement>('[aria-invalid]')?.focus()
         feedback.textContent = message
       }
     }
@@ -328,25 +368,49 @@ export function setupPreparation(run: (action: () => Promise<void>) => Promise<v
   }
 
   for (const view of views) {
-    const { task, row, form, inputs, submit } = view
+    const { task, row, form, inputs, submit, discard } = view
     for (const button of row.querySelectorAll<HTMLButtonElement>('[data-fields-toggle], [data-note-toggle]')) {
       const section = get(button.getAttribute('aria-controls')!)
-      button.onclick = () => {
+      button.onclick = event => {
         section.hidden = !section.hidden
         button.setAttribute('aria-expanded', String(!section.hidden))
+        if (!section.hidden && event.detail === 0 && form.contains(button)) {
+          section.querySelector('input')?.focus()
+        }
       }
     }
     row.ontoggle = () => {
       if (!row.open && (selected === 'todo' || selected === 'done')) filterList(true)
     }
-    form.oninput = () => {
+    discard.onclick = () => {
+      if (!saved) return
+      fillFields(view, saved.prep ?? preset)
+      row.querySelector('[data-feedback]')!.textContent = ''
+      submit.focus({ preventScroll: true })
+    }
+    form.oninput = event => {
+      if (event.target instanceof HTMLInputElement) event.target.removeAttribute('aria-invalid')
+      showBalance(view)
+      discard.hidden = false
       form.dataset.dirty = 'true'
       submit.textContent = '변경 저장'
     }
     form.onsubmit = event => {
       event.preventDefault()
       void commit(view, data => {
-        for (const input of inputs) setField(data, task, input.name, input.value)
+        for (const input of inputs) {
+          try {
+            setField(data, task, input.name, input.value)
+          } catch (error) {
+            const group = input.closest<HTMLElement>('[id][hidden]')
+            if (group && form.contains(group)) {
+              group.hidden = false
+              form.querySelector('[data-fields-toggle]')?.setAttribute('aria-expanded', 'true')
+            }
+            input.setAttribute('aria-invalid', 'true')
+            throw error
+          }
+        }
       }, data => {
         fillFields(view, data)
         submit.textContent = '저장됨'

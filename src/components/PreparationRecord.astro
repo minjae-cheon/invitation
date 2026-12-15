@@ -1,0 +1,102 @@
+---
+import { ChevronDown, FileText } from '@lucide/astro'
+import type { PrepTask } from '../data/preparation'
+import DocumentShelf from './DocumentShelf.astro'
+import VenueContract from './VenueContract.astro'
+
+interface Props { task: PrepTask }
+const { task } = Astro.props
+const venue = task.id === 'venue'
+const primary = task.fields.filter(field => !field.extra)
+const extra = task.fields.filter(field => field.extra)
+const extraId = task.id + '-additional'
+const titleId = task.id + '-record-title'
+---
+<div class:list={['record', {venue}]}>
+  {venue && <VenueContract/>}
+  <fieldset data-prep-form class="records" disabled>
+    <legend class="sr-only">{task.title} 기록</legend>
+    {venue && (
+      <button data-fields-toggle type="button" aria-expanded="false" aria-controls="venue-info" id={titleId}>
+        <span>예식 정보와 연락처</span><span data-fields-summary></span><ChevronDown size={16}/>
+      </button>
+    )}
+    <form data-fields autocomplete="off" aria-labelledby={titleId} id={venue ? 'venue-info' : undefined} hidden={venue}>
+      {!venue && (
+        <header>
+          <h4 id={titleId}><FileText size={17} stroke-width={1.6}/>{task.infoTitle}</h4>
+          {extra.length > 0 && <span data-balance aria-live="polite"></span>}
+        </header>
+      )}
+      {[primary, extra].map((fields, i) => fields.length > 0 && (
+        <div class="fields" id={i ? extraId : undefined} hidden={!!i}>
+          {fields.map(({key, label, type = 'text', placeholder}) => (
+            <label>{label}
+              <input name={key} type={type === 'number' ? 'text' : type} placeholder={placeholder}
+                maxlength={type === 'text' || type === 'tel' ? (key === 'studio' ? 40 : 200) : undefined}
+                inputmode={type === 'number' ? 'numeric' : undefined}/>
+            </label>
+          ))}
+          {i === 1 && <small>이 금액은 준비 기록에만 저장돼요. 웨딩홀 정산과는 별개예요.</small>}
+        </div>
+      ))}
+      <div class="save">
+        {extra.length > 0 && (
+          <button type="button" data-fields-toggle aria-expanded="false" aria-controls={extraId}>
+            연락처·비용<ChevronDown size={15}/>
+          </button>
+        )}
+        {task.id === 'guests' && <small>정산에는 계약 정보에 적은 보증 인원을 사용해요.</small>}
+        <button type="button" data-discard hidden>취소</button>
+        <button type="submit" class="solid">정보 저장</button>
+      </div>
+    </form>
+  </fieldset>
+  {!venue && <DocumentShelf scope={task.id} contract={!!extra.length}/>}
+</div>
+
+<style>
+  .record { margin: 2px 0 12px; }
+  .record:not(.venue) { border: 1px solid var(--line); border-radius: 8px; overflow: clip; }
+  .venue .records { border-bottom: 1px solid var(--line); }
+  fieldset, label { min-width: 0; }
+  header, h4, .save, button { display: flex; align-items: center; gap: 6px; }
+  header { justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; }
+  h4 { font-weight: 550; font-size: 16px; }
+  h4 :global(svg), [data-balance] { color: var(--wine); }
+  [data-balance] { font-size: 13px; font-variant-numeric: tabular-nums; }
+  [data-balance]:empty { display: none; }
+  [data-fields] { background: var(--soft); padding: 14px clamp(12px,2.2vw,22px) 16px; }
+  .fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px 16px; }
+  .fields + .fields { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .fields label { font-size: 13px; color: var(--subtle); }
+  .fields input { margin-top: 4px; display: block; }
+  .fields input[inputmode=numeric] { text-align: right; font-variant-numeric: tabular-nums; }
+  .fields input[aria-invalid] { border-color: var(--wine); }
+  small { color: var(--subtle); font: 400 12px/1.55 var(--sans); grid-column: 1/-1; }
+  .save { justify-content: end; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+  .save small { margin-right: auto; flex: 1 1 155px; }
+  .save button { min-height: 44px; color: var(--wine); font-size: 14px; }
+  .save [data-discard] { color: var(--subtle); }
+  [data-fields-toggle] { margin-right: auto; }
+  .venue [data-fields-toggle] { width: 100%; min-height: 48px; padding: 0 10px; font-weight: 500; font-size: 15px; }
+  [data-fields-summary] { flex: 1; min-width: 0; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; text-align: right; font-size: 13px; font-weight: 400; color: var(--subtle); }
+  [data-fields-toggle][aria-expanded=true] :global(svg) { transform: rotate(180deg); }
+  @container (min-width: 691px) {
+    .fields { grid-template-columns: repeat(4,minmax(0,1fr)); }
+    .fields:has(label:nth-child(5)), .fields + .fields { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  }
+  @container (max-width: 690px) {
+    .fields { gap: 10px; }
+    .fields + .fields label:first-child { grid-column: 1/-1; }
+    .fields input { padding-inline: 7px; }
+    .save { gap: 8px; }
+    .save button { font-size: 13px; }
+    .save .solid { padding-inline: 12px; }
+    .venue [data-fields-toggle] { padding-inline: 0; }
+  }
+  @container (max-width: 325px) {
+    .fields { grid-template-columns: 1fr; }
+    .save { gap: 6px; }
+  }
+</style>

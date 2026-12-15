@@ -89,6 +89,11 @@ for (const task of tasks) {
       assert(body.slice(form, shelf).includes('name="' + field + '"'))
     }
   }
+  const card = body.indexOf(task.id === 'venue' ? 'id="venue-contract-form"' : 'data-fields')
+  const docs = body.indexOf(`data-doc-scope="${task.id}"`)
+  const checklist = body.indexOf(`data-inline="${task.id}"`)
+  assert(card >= 0 && card < docs && docs < checklist && checklist < body.indexOf('data-note-toggle'), 'Incorrect section order: ' + task.id)
+  assert(body.includes('data-discard'), 'Missing record reset: ' + task.id)
   assert(body.includes(`data-doc-scope="${task.id}"`), 'Missing document shelf: ' + task.id)
   assert(body.includes(`data-inline="${task.id}"`), 'Missing inline checklist: ' + task.id)
   for (const control of ['data-inline-list', 'data-inline-add', 'data-inline-recover', 'data-inline-error']) {
