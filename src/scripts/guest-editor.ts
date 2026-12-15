@@ -36,7 +36,7 @@ export function setupGuestEditor(save: Change) {
     confirmation.hidden = !remove
     error.textContent = ''
     if (remove) {
-      el('question').textContent = (selection?.row?.name || '선택한 그룹') + '의 명단과 정산 기록을 삭제할까요? 하객 응답은 남아요.'
+      el('question').textContent = (selection?.row?.name || '선택한 그룹') + '의 명단과 정산 기록을 삭제할까요? 모바일 청첩장 응답은 남아요.'
       el('keep').focus()
     }
   }

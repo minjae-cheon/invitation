@@ -1,5 +1,5 @@
 ---
-import { ChevronRight, LogOut, MessageSquareText, RefreshCw, RotateCcw, Search, X, ListChecks, UsersRound, Wallet, Images } from '@lucide/astro'
+import { Heart, ChevronRight, LogOut, MessageSquareText, RefreshCw, RotateCcw, Search, X, ListChecks, UsersRound, Wallet, Images } from '@lucide/astro'
 import AdminGallery from '../components/AdminGallery.astro'
 import ContractEditor from '../components/ContractEditor.astro'
 import GuestEditor from '../components/GuestEditor.astro'
@@ -7,12 +7,16 @@ import PlanCosts from '../components/PlanCosts.astro'
 import Preparation from '../components/Preparation.astro'
 import PlanBoard from '../components/PlanBoard.astro'
 import Layout from '../layouts/Layout.astro'
-import { names, wedding } from '../data/wedding'
+import { portraitUrl } from '../lib/portrait'
+import '../styles/admin.css'
+import { wedding } from '../data/wedding'
 
+const portrait = portraitUrl('wedding-look.webp')
+const date = wedding.date.replaceAll('-', ' . ')
 const sections = [
   { id: 'prep', title: '결혼 준비', icon: ListChecks },
-  { id: 'plan', title: '기준 명단', icon: UsersRound },
-  { id: 'reply', title: '하객 응답', icon: MessageSquareText },
+  { id: 'plan', title: '하객 명단', icon: UsersRound },
+  { id: 'reply', title: '모바일 청첩장 응답', icon: MessageSquareText },
   { id: 'cost', title: '비용·정산', icon: Wallet },
   { id: 'gallery', title: '갤러리', icon: Images },
 ]
@@ -24,85 +28,97 @@ const totals = [
 ]
 ---
 <Layout title="결혼식 관리">
-  <main>
-    <header class="masthead">
-      <div>
-        <p class="couple">{names} <span>{wedding.date.replaceAll('-', '. ')}</span></p>
-        <h1>결혼식 관리</h1>
-      </div>
-      <div class="tools" id="admin-tools" hidden>
-        <button class="quiet" id="refresh" aria-label="현재 메뉴 새로고침" title="새로고침" data-request><RefreshCw size={17}/><span>새로고침</span></button>
-        <button id="logout" class="quiet"><LogOut size={16}/>로그아웃</button>
-      </div>
-    </header>
-    <noscript>응답을 보려면 자바스크립트를 켜 주세요.</noscript>
-
+  <main id="organizer">
+    <noscript>관리 화면을 열려면 자바스크립트를 켜 주세요.</noscript>
     <form id="login" method="post" hidden>
-      <h2>관리자 로그인</h2>
-      <p>등록한 계정으로 로그인해 결혼 준비와 하객 소식을 확인하세요.</p>
-      <label>이메일<input id="email" type="email" autocomplete="username" required /></label>
-      <label>비밀번호<input id="password" type="password" autocomplete="current-password" required /></label>
-      <button type="submit" class="solid" data-request>로그인</button>
+      <div class="cover">
+        <img src={portrait} width="623" height="623" alt="" />
+        <p class="couple">{wedding.groom}<Heart size={13} stroke-width={1.5}/>{wedding.bride}</p>
+        <p class="date">{date}</p>
+      </div>
+      <div class="credentials">
+        <h1>관리자 로그인</h1>
+        <label>이메일<input id="email" type="email" autocomplete="username" required /></label>
+        <label>비밀번호<input id="password" type="password" autocomplete="current-password" required /></label>
+        <button type="submit" class="solid" data-request>로그인</button>
+      </div>
     </form>
     <p id="notice" role="status" aria-live="polite"></p>
 
     <section id="dashboard" aria-label="결혼식 관리 화면" data-view="prep-panel" hidden>
-      <nav aria-label="결혼식 관리">
-        {sections.map(({ id, title, icon: Icon }) => (
-          <button type="button" data-panel={id + '-panel'} aria-controls={id + '-panel'} aria-pressed={id === 'prep' ? 'true' : 'false'}>
-            <Icon size={19} stroke-width={1.65} aria-hidden="true"/><span>{title}</span>
-          </button>
-        ))}
-      </nav>
-      <aside id="demo" hidden>
-        <p><strong>미리보기</strong><span id="demo-text">가상 명단과 예시 응답을 보고 있어요.</span></p>
-        <button id="reset" class="quiet" data-request><RotateCcw size={15}/>초기화</button>
-      </aside>
-      <Preparation />
-      <PlanBoard />
-      <section id="reply-panel" aria-label="하객 응답" hidden>
-        <dl class="totals">
-          {totals.map(([id, title, unit]) => (
-            <div>
-              <dt>{title}</dt>
-              <dd><strong id={id}></strong>{unit}</dd>
-            </div>
+      <div class="rail">
+        <div class="masthead">
+          <img src={portrait} width="623" height="623" alt=""/>
+          <div>
+            <h1 class="couple">{wedding.groom}<Heart size={11} stroke-width={1.5}/>{wedding.bride}<span class="sr-only"> 결혼식 관리</span></h1>
+            <p class="date">{date}</p>
+          </div>
+        </div>
+        <nav aria-label="결혼식 관리">
+          {sections.map(({ id, title, icon: Icon }) => (
+            <button type="button" data-panel={id + '-panel'} aria-controls={id + '-panel'} aria-label={title} aria-pressed={id === 'prep' ? 'true' : 'false'}>
+              <Icon size={19} stroke-width={1.6} aria-hidden="true"/>
+              <span>{title}</span>
+            </button>
           ))}
-        </dl>
-        <p class="hint">하객이 직접 보낸 응답이에요. 중복으로 의심되는 응답도 직접 제외하기 전까지 집계에 포함돼요.</p>
+        </nav>
+        <div id="admin-tools" hidden>
+          <button class="quiet" id="refresh" aria-label="현재 메뉴 새로고침" title="새로고침" data-request><RefreshCw size={17}/><span>새로고침</span></button>
+          <button class="quiet" id="logout" aria-label="로그아웃" title="로그아웃"><LogOut size={18}/><span>로그아웃</span></button>
+        </div>
+      </div>
+      <div id="sections">
+        <aside id="demo" hidden>
+          <p><strong>미리보기</strong><span id="demo-text">가상 명단과 예시 응답을 보고 있어요.</span></p>
+          <button id="reset" class="quiet" data-request><RotateCcw size={15}/>초기화</button>
+        </aside>
+        <Preparation />
+        <PlanBoard />
+        <section id="reply-panel" aria-label="모바일 청첩장 응답" hidden>
+          <h2>모바일 청첩장 응답</h2>
+          <dl class="totals">
+            {totals.map(([id, title, unit]) => (
+              <div>
+                <dt>{title}</dt>
+                <dd><strong id={id}></strong>{unit}</dd>
+              </div>
+            ))}
+          </dl>
+          <p class="hint">중복 의심 응답도 직접 제외하기 전까지 집계에 포함돼요.</p>
 
-        <header class="list-heading">
-          <h2>응답 목록 <span id="count" aria-live="polite"></span></h2>
-        </header>
-        <div class="filters">
-          <label>
-            <Search size={17} aria-hidden="true" />
-            <input id="search" type="search" autocomplete="off" aria-label="성함 검색" placeholder="성함 검색" />
-          </label>
-          <select id="side" aria-label="하객 구분">
-            <option value="">양측 모두</option>
-            <option value="groom">신랑 측</option>
-            <option value="bride">신부 측</option>
-          </select>
-          <select id="status" aria-label="응답 상태">
-            <option value="">모든 상태</option>
-            <option value="suspected">중복 의심</option>
-            <option value="distinct">동명이인</option>
-            <option value="excluded">집계 제외</option>
-            <option value="active">집계 포함</option>
-            <option value="attending">참석</option>
-            <option value="declined">불참</option>
-            <option value="message">축하 인사 있음</option>
-          </select>
-        </div>
-        <div class="grid-row headings" aria-hidden="true">
-          <span>성함</span><span>최근 응답</span><span>참석</span><span>식사</span><span>상태</span>
-        </div>
-        <ul id="responses-list"></ul>
-        <p id="empty" hidden></p>
-      </section>
-      <PlanCosts />
-      <AdminGallery />
+          <header class="list-heading">
+            <h3>응답 목록 <span id="count" aria-live="polite"></span></h3>
+          </header>
+          <div class="filters">
+            <label>
+              <Search size={17} aria-hidden="true" />
+              <input id="search" type="search" autocomplete="off" aria-label="성함 검색" placeholder="성함 검색" />
+            </label>
+            <select id="side" aria-label="하객 구분">
+              <option value="">양측 모두</option>
+              <option value="groom">신랑 측</option>
+              <option value="bride">신부 측</option>
+            </select>
+            <select id="status" aria-label="응답 상태">
+              <option value="">모든 상태</option>
+              <option value="suspected">중복 의심</option>
+              <option value="distinct">동명이인</option>
+              <option value="excluded">집계 제외</option>
+              <option value="active">집계 포함</option>
+              <option value="attending">참석</option>
+              <option value="declined">불참</option>
+              <option value="message">축하 인사 있음</option>
+            </select>
+          </div>
+          <div class="grid-row headings" aria-hidden="true">
+            <span>성함</span><span>최근 응답</span><span>참석</span><span>식사</span><span>상태</span>
+          </div>
+          <ul id="responses-list"></ul>
+          <p id="empty" hidden></p>
+        </section>
+        <PlanCosts />
+        <AdminGallery />
+      </div>
     </section>
     <GuestEditor />
     <ContractEditor />
@@ -163,91 +179,31 @@ const totals = [
 </script>
 
 <style>
-  :global(html) { background: #faf9f6; }
-  main {
-    --wine: #77463d; --ink: #362f2b; --line: #e3ddd5; --subtle: #706962;
-    color: var(--ink); text-align: left; font-size: 15px;
-    max-width: 1050px; margin: auto; padding: clamp(30px, 6vw, 72px) clamp(16px, 4vw, 42px) 88px;
-  }
-  [hidden] { display: none !important; }
   header, aside, .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .masthead { margin-bottom: 22px; }
-  #dashboard:is([data-view="prep-panel"],[data-view="gallery-panel"]) #demo { display: none; }
-  .tools { display: flex; align-items: center; gap: clamp(10px, 2.5vw, 26px); }
-  #refresh { min-width: 42px; justify-content: center; }
-  nav {
-    z-index: 2; position: sticky; top: 0; background: #faf9f6;
-    display: grid; grid-template-columns: repeat(5,minmax(0,1fr));
-    border-bottom: 1px solid var(--line); margin-bottom: 26px;
-  }
-  nav button {
-    display: flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 0;
-    margin-bottom: -1px; color: var(--subtle); white-space: nowrap;
-    border-bottom: 2px solid transparent; border-radius: 8px 8px 0 0;
-  }
-  nav button[aria-pressed=true] { background: #f3eee9; color: var(--wine); border-color: currentColor; font-weight: 600; }
-  @media (hover:hover) { nav button:hover { color: var(--wine); background: #f6f2ee; } }
-  @media(max-width:640px) {
-    .masthead { margin-bottom: 14px; }
-    #refresh span { display: none; }
-    nav { margin: 0 -6px 20px; font-size: clamp(12px,3.5vw,14px); }
-    nav button { flex-direction: column; gap: 4px; padding: 10px 0 8px; letter-spacing: -.025em; }
-  }
-  @media(max-width:380px) {
-    .tools { gap: 2px; }
-    #logout { font-size: 13px; gap: 4px; }
-    .masthead .couple span { display: block; margin-left: 0; }
-  }
-  .couple { color: var(--subtle); font-size: 13px; }
-  .couple span { margin-left: 10px; letter-spacing: .04em; }
-  h1, h2 { font: 400 clamp(28px, 4vw, 38px)/1.4 var(--serif); }
-  h1 { margin-top: 8px; }
-  h2 { font-size: 23px; }
-  .hint, #count, #login p { color: var(--subtle); font: 400 13px/1.7 var(--sans); }
-  button { min-height: 44px; }
-  .quiet { display: inline-flex; align-items: center; flex: none; gap: 7px; font-size: 14px; color: var(--wine); }
-  .quiet:hover { text-decoration: underline; text-underline-offset: 4px; }
-  input, select, .solid, .muted { padding: 10px 13px; min-height: 46px; border: 1px solid #dcd6ce; border-radius: 7px; background: white; }
-  button:disabled { opacity: .55; }
-  .solid { color: white; background: #5b423c; border-color: #5b423c; }
-  .solid:hover { background: #442e29; }
-  .muted:hover { background: #f5f2ee; }
-  input, select { width: 100%; font-size: 16px; }
-  #login { margin: 8vh auto 16px; max-width: 398px; border-radius: 14px; padding: clamp(22px, 4vw, 36px); background: white; border: 1px solid var(--line); }
-  #login p { margin: 6px 0 28px; }
-  #login label { display: block; margin-top: 16px; font-size: 14px; }
-  #login input { margin-top: 6px; }
-  #login button { margin-top: 26px; width: 100%; }
-  #notice:not(:empty), #detail-error:not(:empty) { padding: 12px; border-radius: 7px; text-align: center; color: var(--wine); background: #f5ece5; margin-bottom: 15px; }
-  #notice:not(:empty) { position: sticky; top: 70px; z-index: 3; }
-  #notice[data-success]:not(:empty) {
-    position: fixed; top: auto; bottom: max(16px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
-    width: max-content; max-width: 92vw; margin: 0; padding: 10px 16px; font-size: 14px; border-radius: 10px;
-    background: #40352ff5; color: white; pointer-events: none;
-  }
+  .hint, #count { color: var(--subtle); font: 400 13px/1.7 var(--sans); }
+  #detail-error:not(:empty) { padding: 12px; text-align: center; color: var(--wine); background: #f5ece5; margin-bottom: 15px; }
   aside { color: #765044; background: #f5ede5; padding: 4px 18px; border-radius: 8px; font-size: 14px; margin-bottom: 16px; }
   aside strong { font-weight: 600; margin-right: 12px; }
-  .totals { display: grid; grid-template-columns: repeat(4,1fr); padding: 23px 0; border: 1px solid var(--line); background: white; border-radius: 12px; }
+  .totals { display: grid; grid-template-columns: repeat(4,1fr); margin-top: 20px; padding: 20px 0; background: var(--soft); border-radius: 5px; }
   .totals div { padding: 0 clamp(18px,3.4vw,40px); }
   .totals div + div { border-left: 1px solid var(--line); }
   dt { font-size: 14px; color: var(--subtle); }
   dd { margin-top: 6px; font-size: 14px; }
-  dd strong { font: 500 32px/1.25 var(--sans); letter-spacing: -.04em; font-variant-numeric: tabular-nums; margin-right: 5px; }
+  dd strong { font: 500 28px/1.3 var(--sans); letter-spacing: -.04em; font-variant-numeric: tabular-nums; margin-right: 5px; }
   .totals div:last-child :is(dt,dd) { color: #98462e; }
   .hint { margin-top: 10px; }
-  .list-heading { margin: 34px 0 12px; }
+  .list-heading { margin: 32px 0 14px; font: 400 20px/1.45 var(--serif); }
   #count { display: inline-block; margin-left: 4px; }
-  .filters { display: grid; grid-template-columns: 1fr 158px 190px; gap: 10px; margin-bottom: 18px; }
-  .filters label { position: relative; }
+  .filters { display: grid; grid-template-columns: minmax(0,1fr) 158px 190px; gap: 10px; margin-bottom: 18px; }
+  .filters label { position: relative; min-width: 0; }
   .filters label :global(svg) { position: absolute; left: 14px; top: calc(50% - 8.5px); color: var(--subtle); }
-  #search { padding-left: 40px; }
   .grid-row {
     width: 100%; display: grid; align-items: center; gap: 12px;
     grid-template-columns: minmax(168px, 1.65fr) minmax(130px, 1.25fr) .7fr .7fr 1fr 46px;
     text-align: left; padding: 19px clamp(8px, 1.5vw, 20px);
   }
   .headings { color: var(--subtle); font-size: 13px; padding-block: 10px; }
-  .item { background: white; border-bottom: 1px solid var(--line); }
+  .item { border-bottom: 1px solid var(--line); }
   li:first-child .item { border-top: 1px solid var(--line); }
   .item:is(:hover,:focus-visible) { background: #f8f4ed; }
   .item:focus-visible { outline-offset: -2px; }
@@ -278,18 +234,16 @@ const totals = [
   #confirm .actions { margin-top: 16px; }
   #apply { background: #863f30; }
   @media(max-width:720px) {
-    .totals { grid-template-columns: 1fr 1fr; gap: 20px 0; padding: 18px 0; }
-    .totals div + div:nth-child(3) { border: none; }
-    .totals div { padding-inline: min(6vw,28px); }
-    dt, dd { font-size: 13px; }
-    dd { margin-top: 2px; }
-    dd strong { font-size: 26px; }
+    .totals { text-align: center; padding: 16px 0; margin-top: 14px; }
+    .totals div { padding-inline: 0; }
+    dt, dd { font-size: clamp(11px,3.2vw,13px); }
+    dd { margin-top: 4px; }
+    dd strong { font-size: clamp(19px,5.4vw,25px); margin-right: 2px; }
     aside { padding: 10px 12px; font-size: 13px; }
     aside strong { margin-right: 7px; }
     aside .quiet { font-size: 13px; }
     .filters { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; }
     .filters label { grid-column: 1 / -1; }
-    .filters select { padding-inline: 8px; }
     .headings { display: none; }
     .grid-row.item {
       grid-template-columns: auto 1fr auto; gap: 5px 12px; padding: 16px;
@@ -306,9 +260,8 @@ const totals = [
     .filters { margin-bottom: 14px; }
     .actions { font-size: 14px; }
   }
-  @media(max-width:390px) {
+  @media(max-width:410px) {
     .filters { grid-template-columns: .86fr 1.14fr; }
-    .filters select { padding-inline: 4px; }
     .grid-row.item { padding-inline: 12px; }
   }
   @media(max-height:640px) {

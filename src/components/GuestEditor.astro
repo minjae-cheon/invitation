@@ -9,17 +9,17 @@ import { ChevronDown, X, Trash } from '@lucide/astro'
     </header>
     <fieldset>
       <div class="fields">
+        <label class="wide">성함 · 그룹명 <span>필수</span>
+          <input name="name" required placeholder="이름 또는 일행 대표 이름"/>
+        </label>
         <label>구분
           <select name="side"><option value="groom">신랑 측</option><option value="bride">신부 측</option></select>
         </label>
         <label>분류
-          <input name="category" list="guest-categories" placeholder="선택 또는 직접 입력"/>
+          <input name="category" list="guest-categories" placeholder="선택 또는 입력"/>
           <datalist id="guest-categories"></datalist>
         </label>
-        <label class="wide">성함 · 그룹명 <span>필수</span>
-          <input name="name" required placeholder="이름 또는 한 일행의 대표 이름"/>
-        </label>
-        <p id="guest-duplicate" class="wide" hidden>같은 측에 같은 이름이 있어요. 저장하면 두 그룹을 따로 관리해요.</p>
+        <p id="guest-duplicate" class="wide" hidden>같은 측에 같은 이름이 있어요. 저장하면 두 그룹으로 나뉘어요.</p>
         <label>대인 (명)<input name="adults" inputmode="numeric" placeholder="미정"/></label>
         <label>소인 (명)<input name="children" inputmode="numeric" placeholder="미정"/></label>
         <label>참석 확률 (%)
@@ -36,7 +36,7 @@ import { ChevronDown, X, Trash } from '@lucide/astro'
         </label>
       </div>
       <details id="guest-settlement">
-        <summary>실제 참석 · 축의금<ChevronDown size={17}/></summary>
+        <summary>실제 참석 · 축의금<ChevronDown size={17} aria-hidden="true"/></summary>
         <div class="fields">
           <label>실제 참석
             <select name="actual"><option value="">확인 전</option><option>참석</option><option>불참</option></select>
@@ -44,7 +44,7 @@ import { ChevronDown, X, Trash } from '@lucide/astro'
           <label>축의금 (원)<input name="gift" inputmode="numeric" placeholder="미기록"/></label>
           <label>식사 대인 (명)<input name="actualAdults" inputmode="numeric" placeholder="미기록"/></label>
           <label>식사 소인 (명)<input name="actualChildren" inputmode="numeric" placeholder="미기록"/></label>
-          <p class="wide">식사하지 않은 경우 0을 입력하세요. 빈칸은 미기록으로 남아요.</p>
+          <p class="wide">식사하지 않았으면 0을 입력해 주세요. 빈칸은 미기록으로 남아요.</p>
         </div>
       </details>
     </fieldset>
@@ -66,26 +66,28 @@ import { ChevronDown, X, Trash } from '@lucide/astro'
 </dialog>
 <style>
   [hidden] { display: none !important; }
-  dialog { width: min(500px,95vw); background: #fffefb; max-height: 92dvh; overflow: auto; overscroll-behavior: contain; border-radius: 14px; font-size: 14px; scroll-padding: 75px 0 120px; }
+  dialog { width: min(500px,95vw); background: var(--paper); max-height: 92dvh; overflow: auto; overscroll-behavior: contain; font-size: 14px; scroll-padding: 75px 0 120px; }
   form { padding-inline: clamp(14px, 4vw, 24px); }
-  header, footer { position: sticky; background: #fffefb; z-index: 1; }
+  header, footer { position: sticky; background: var(--paper); z-index: 1; }
   header, footer div, summary, button { display: flex; align-items: center; justify-content: space-between; }
   header { top: 0; border-bottom: 1px solid var(--line); padding-block: 9px; }
   h2 { font: 400 23px/1.45 var(--serif); outline: none; }
-  button { min-height: 44px; justify-content: center; padding-inline: 12px; border-radius: 8px; color: var(--subtle); gap: 5px; }
+  button { min-height: 44px; justify-content: center; padding-inline: 12px; border-radius: 5px; color: var(--subtle); gap: 5px; }
   button:disabled { opacity: .6; }
-  #guest-close { margin-right: -10px; }
-  .fields { display: grid; gap: 13px 12px; grid-template-columns: repeat(2,minmax(0,1fr)); padding-block: 16px; }
-  label { font-size: 13px; }
+  #guest-close { width: 44px; margin-right: -10px; }
+  fieldset { min-width: 0; }
+  .fields { display: grid; gap: 14px 12px; grid-template-columns: repeat(2,minmax(0,1fr)); padding-block: 20px; }
+  label { min-width: 0; font-size: 13px; }
   label span { font-size: 12px; margin-left: 4px; color: var(--wine); }
-  input, select { display: block; min-height: 44px; width: 100%; font-size: 16px; margin-top: 5px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: white; }
-  input::placeholder { color: #8b837b; font-size: 14px; }
+  input, select { display: block; margin-top: 5px; }
+  input[inputmode] { font-variant-numeric: tabular-nums; }
+  input[list]::-webkit-calendar-picker-indicator { cursor: pointer; color: var(--subtle); }
   .wide { grid-column: 1 / -1; }
-  details { padding: 0 14px; margin: 0 0 15px; background: #f5f1eb; border-radius: 9px; }
-  summary { padding: 12px 0; list-style: none; color: var(--wine); }
+  details { border-top: 1px solid var(--line); }
+  summary { padding: 14px 0; list-style: none; color: var(--wine); font-weight: 500; }
   summary::-webkit-details-marker { display: none; }
-  details[open] :global(svg) { transform: rotate(180deg); }
-  details .fields { padding-top: 0; }
+  details[open] summary :global(svg) { transform: rotate(180deg); }
+  details .fields { padding-top: 2px; }
   p { font-size: 13px; color: var(--subtle); }
   footer { border-top: 1px solid var(--line); padding: 12px 0 16px; bottom: 0; }
   footer div { justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
@@ -95,13 +97,19 @@ import { ChevronDown, X, Trash } from '@lucide/astro'
   #guest-duplicate, #guest-error:not(:empty) { color: #934023; }
   #guest-error:not(:empty) { margin-bottom: 10px; }
   #guest-question { width: 100%; }
-  .primary-action { background: #5b423c; padding-inline: 20px; color: white; }
+  .primary-action { background: var(--cocoa); padding-inline: 20px; color: white; }
   #guest-confirm { background: #943e30; }
-  @media(max-width:360px) {
-    .fields { gap: 10px 8px; }
-    input, select { padding-inline: 6px; }
-    input::placeholder { font-size: 12px; }
+  @media(hover:hover) {
+    button:enabled:not(.primary-action):hover { background: var(--soft); }
+    .primary-action:enabled:hover { background: #442e29; }
+  }
+  @media(max-width:380px), (max-height:700px) {
+    .fields { gap: 10px 8px; padding-block: 12px; }
+    input[list]::placeholder { font-size: 12px; }
     button { padding-inline: 8px; }
+    .primary-action { padding-inline: 12px; }
+    footer { padding-block: 10px; }
+    footer div { gap: 6px; }
   }
   @media(max-height:480px) {
     header, footer { position: static; }

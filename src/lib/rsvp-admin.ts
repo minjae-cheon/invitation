@@ -94,7 +94,7 @@ export type PlanSnapshot = {
 export async function readSnapshot(): Promise<PlanSnapshot> {
   if (!supabase) return { revision: 0, updated_at: null, plan: samplePlan() }
   const { data, error } = await supabase.rpc('get_wedding_plan')
-  if (error?.code === 'PGRST202') throw new Error('기준 명단을 사용하려면 Supabase에서 최신 setup.sql을 적용해 주세요.')
+  if (error?.code === 'PGRST202') throw new Error('하객 명단을 사용하려면 Supabase에서 최신 setup.sql을 적용해 주세요.')
   if (error || !data) return fail(error?.code)
   return data
 }
@@ -164,7 +164,7 @@ export async function savePrep(revision: number, prep: Preparation): Promise<Pre
   }
   const { data, error } = await supabase.rpc('save_wedding_prep', { p_revision: revision, p_prep: prep })
   if (error?.message === 'prep_conflict') throw new Error(stale)
-  if (error?.message === 'prep_invalid') throw new Error('준비 내용의 길이나 입력값을 확인해 주세요.')
+  if (error?.message === 'prep_invalid') throw new Error('준비 기록의 입력값과 전체 용량(최대 32KB)을 확인해 주세요. 긴 메모는 줄여서 다시 시도해 주세요.')
   if (error || !data) return fail(error?.code)
   return data
 }

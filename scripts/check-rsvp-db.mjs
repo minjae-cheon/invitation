@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
+import { tasks } from '../src/data/preparation.ts'
+import { checkTodo, progress, removeTodo, saveMemo, saveTodo, setField } from '../src/lib/preparation.ts'
 
 // Everything runs in memory. Supply only the Supabase objects used by setup.sql.
 const setup = readFileSync(new URL('../supabase/setup.sql', import.meta.url), 'utf8')
@@ -293,7 +295,7 @@ async function check(upgrade) {
     await rows("select set_config('request.jwt.claim.sub',$1,false)", [id])
     const prep = {
       version: 1, checked: ['example'], skipped: ['extra'], studio: '', guarantee: null,
-      notes: { example: '테스트 메모' },
+      notes: { example: '테스트 메모', studio: '기존 메모' },
     }
     const initialPrep = await getPrep()
     assert.deepEqual(initialPrep, { revision: 0, updated_at: null, prep: null })
@@ -394,7 +396,18 @@ async function check(upgrade) {
     assert.deepEqual(await getPlan(), saved)
     // RSVP edits, sheet imports and re-running setup leave shared preparation data intact.
     assert.deepEqual(await getPrep(), savedPrep)
-    const partnerPrep = { ...prep, checked: [], skipped: [], studio: '예시', guarantee: 7, notes: {} }
+    // Additional fields and lists fit the installed v1 schema. No new SQL is required.
+    const partnerPrep = structuredClone(savedPrep.prep)
+    const studio = tasks.find(task => task.id === 'studio')
+    const guests = tasks.find(task => task.id === 'guests')
+    setField(partnerPrep, studio, 'studio', '예시')
+    setField(partnerPrep, studio, 'shootDate', '2027-04-03')
+    setField(partnerPrep, guests, 'guarantee', '7')
+    removeTodo(partnerPrep, studio, 'studio.rush')
+    const extra = saveTodo(partnerPrep, studio, '소품 준비')
+    checkTodo(partnerPrep, studio, extra, true)
+    saveMemo(partnerPrep, studio, '두 번째 메모')
+    saveMemo(partnerPrep, guests, '인원 확인 중')
     const revisedPrep = await savePrep(savedPrep.revision, partnerPrep)
     assert.equal(revisedPrep.revision, 2)
     assert.deepEqual(revisedPrep.prep, partnerPrep)
@@ -410,7 +423,12 @@ async function check(upgrade) {
     assert.equal(cleared.revision, 3)
     assert.equal(cleared.plan, null)
     await assert.rejects(savePlan(replaced.revision, plan), /plan_conflict/)
-    assert.deepEqual(await getPrep(), revisedPrep)
+    const shared = await getPrep()
+    assert.deepEqual(shared, revisedPrep)
+    const studioItem = progress(shared.prep).items.find(item => item.task.id === 'studio')
+    assert.equal(studioItem.todos.find(t => t.id === extra).checked, true)
+    assert(!studioItem.todos.some(t => t.id === 'studio.rush'))
+    assert.deepEqual(studioItem.memos.map(m => m.text), ['기존 메모', '두 번째 메모'])
     const clearedPrep = await savePrep(revisedPrep.revision, null)
     assert.equal(clearedPrep.revision, 3)
     assert.equal(clearedPrep.prep, null)

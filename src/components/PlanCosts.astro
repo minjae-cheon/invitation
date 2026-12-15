@@ -1,86 +1,101 @@
 ---
 import { Settings2 } from '@lucide/astro'
 ---
-<section id="cost-panel" hidden aria-label="비용과 정산">
-  <p id="cost-empty">기준 명단을 열 수 없어요. 새로고침해 주세요.</p>
+<section id="cost-panel" hidden aria-label="비용·정산">
+  <p id="cost-empty">하객 명단을 열 수 없어요. 새로고침해 주세요.</p>
   <div id="cost-content" hidden>
-    <div class="title">
-      <h2>웨딩홀 비용</h2>
-      <p id="cost-venue"></p>
-      <button id="cost-edit" data-request aria-haspopup="dialog" aria-controls="contract-dialog"><Settings2 size={16}/>계약 정보</button>
-    </div>
+    <header>
+      <div>
+        <h2>비용·정산</h2>
+        <p id="cost-venue"></p>
+      </div>
+      <button id="cost-edit" data-request aria-haspopup="dialog" aria-controls="contract-dialog"><Settings2 size={16} aria-hidden="true"/>계약 정보</button>
+    </header>
     <div class="summary">
       {['예상 총비용', '실제 총비용'].map(label => (
         <div>
-          <h3>{label}</h3>
+          <span>{label}</span>
           <strong></strong>
           <p></p>
         </div>
       ))}
     </div>
-    <p id="cost-rates"></p>
+    <div class="title">
+      <h3>웨딩홀 비용</h3>
+      <p id="cost-rates"></p>
+    </div>
     <table aria-label="예상 비용과 실제 정산 금액 비교">
       <thead><tr><th scope="col">정산 내역</th><th scope="col">예상</th><th scope="col">실제</th></tr></thead>
       <tbody id="cost-lines"></tbody>
     </table>
-    <p>양측 명단의 전체 행에서 대인과 소인 예상 인원을 각각 합산해 올림해요. 보증 인원 미달분은 대인 식대로 계산해요.</p>
-    <p>실제 비용은 기준 명단에 참석 여부와 식사 인원을 모두 기록하면 표시돼요.</p>
+    <p>양측의 예상 인원은 대인과 소인별로 합산해 올림해요. 보증 인원 미달분은 대인 식대로 계산해요.</p>
+    <p>하객 명단에 참석 여부와 식사 인원을 모두 기록하면 실제 비용이 표시돼요.</p>
 
     <div class="title">
-      <h2>축의금</h2>
-      <p>명단에 기록한 실제 식사 인원과 축의금 합계</p>
+      <h3>축의금</h3>
     </div>
-    <table aria-label="관리 구분별 인원과 축의금">
+    <table class="gift-totals" aria-label="관리 구분별 인원과 축의금">
       <thead><tr>{['구분', '예상', '식사', '미기록', '축의금'].map(label => <th scope="col">{label}</th>)}</tr></thead>
       <tbody id="cost-gifts"></tbody>
     </table>
-    <p>가족·친척·부모님 지인은 양가로, 나머지는 부부로 구분해요. 시트에 입력한 0원은 기록으로, 빈칸은 미기록으로 집계해요.</p>
+    <p>가족·친척·부모님 지인은 양가로, 나머지는 부부로 구분해요. 0원은 기록으로, 빈칸은 미기록으로 집계해요.</p>
 
     <div class="title">
-      <h2>청첩장 인쇄</h2>
+      <h3>청첩장 인쇄</h3>
       <p id="cost-order"></p>
     </div>
     <table aria-label="양가별 청첩장 수량">
       <thead><tr>{['구분', '실물', '모바일', '미선택', '필요 부수'].map(label => <th scope="col">{label}</th>)}</tr></thead>
       <tbody id="cost-cards"></tbody>
     </table>
-    <p>실물 부수를 비워 두면 1부로 계산해요. 다른 일행과 함께 전달할 때는 시트에 0부로 입력해 주세요.</p>
+    <p>실물 부수를 비워 두면 1부로 계산해요. 다른 일행과 함께 전달할 때는 0부로 입력해 주세요.</p>
   </div>
 </section>
 <style>
   #cost-panel { font-variant-numeric: tabular-nums; }
   [hidden] { display: none; }
-  .title { display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; margin: 32px 0 12px; }
-  .title:first-child { margin-top: 14px; }
-  #cost-edit { display: flex; align-items: center; gap: 6px; color: var(--wine); font-size: 14px; min-height: 44px; margin-left: auto; }
-  h2 { font: 400 23px/1.5 var(--serif); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+  .title { display: flex; align-items: baseline; gap: 4px 16px; flex-wrap: wrap; margin: 42px 0 14px; }
+  #cost-edit { display: flex; align-items: center; gap: 6px; color: var(--wine); font-size: 14px; min-height: 44px; flex: none; padding: 0 14px; border: 1px solid var(--line); border-radius: 5px; }
+  #cost-edit:enabled:hover { background: var(--soft); }
+  h2 { font: 400 28px/1.45 var(--serif); }
+  h3 { font: 400 22px/1.5 var(--serif); }
   #cost-empty { text-align: center; padding: 3rem 1rem; }
-  p, h3 { font-size: 13px; color: var(--subtle); }
-  #cost-rates { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 12px 0; }
+  p { font-size: 13px; color: var(--subtle); }
+  #cost-venue:not(:empty) { margin-top: 4px; }
+  #cost-rates { display: flex; flex-wrap: wrap; gap: 2px 12px; }
   #cost-rates :global(span) { white-space: nowrap; }
-  .summary { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 20px 0;
-    border-radius: 12px; background: white; border: 1px solid var(--line); }
+  .summary { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 20px 0; background: var(--soft); }
+  .summary span { font-size: 14px; color: var(--subtle); }
   .summary div { padding-inline: clamp(16px,3vw,34px); }
   .summary div + div { border-left: 1px solid var(--line); }
   .summary strong { display: block; margin: 6px 0; color: var(--wine);
-    font: 500 clamp(19px,3.5vw,30px)/1.35 var(--sans); letter-spacing: -.04em; }
+    font: 500 clamp(18px,4.6vw,28px)/1.3 var(--sans); letter-spacing: -.04em; }
   .summary strong[data-wait] { color: var(--subtle); font-weight: 400; }
   table { width: 100%; table-layout: fixed; text-align: right; font-size: 14px; }
-  th, table :global(tbody :is(th,td)) { padding: 10px 4px; border-bottom: 1px solid var(--line); font-weight: 400; }
+  th, table :global(tbody :is(th,td)) { padding: 12px; border-bottom: 1px solid var(--line); font-weight: 400; }
   th:first-child, table :global(tbody th) { text-align: left; }
-  thead { font-size: 13px; color: var(--subtle); background: #f3efe9; }
+  thead { font-size: 13px; color: var(--subtle); background: var(--soft); }
   table :global(tbody tr:last-child :is(th,td)) { font-weight: 550; color: var(--wine); }
-  table + p { margin-top: 10px; }
-  th:first-child { width: 26%; }
-  th:nth-child(5) { width: 28%; }
+  table + p { margin-top: 12px; }
+  th:first-child { width: 25%; }
+  th:nth-child(5) { width: 26%; }
   @media(max-width: 560px) {
+    header { margin-bottom: 16px; }
+    #cost-edit { padding-inline: 10px; }
+    .title { margin-top: 32px; }
+    .summary { padding-block: 16px; }
     .summary div { padding-inline: min(3vw,16px); }
+    .summary p { font-size: 12px; }
     table, thead { font-size: clamp(12px,3.5vw,14px); }
     th, table :global(tbody :is(th,td)) { padding-inline: 2px; }
-    th:first-child { width: 23%; }
-    th:nth-child(5) { width: 29%; }
+    th:first-child { width: 24%; }
+    th:nth-child(5) { width: 30%; }
   }
   @media(max-width: 360px) {
+    #cost-rates :global(span:first-child) { flex-basis: 100%; }
+    .gift-totals th:first-child { width: 19%; }
+    .gift-totals th:nth-child(2) { width: 19%; }
     .summary { grid-template-columns: 1fr; padding: 0; }
     .summary div { padding: 12px 16px; }
     .summary div + div { border: 0; border-top: 1px solid var(--line); }

@@ -136,7 +136,7 @@ export function renderBoard(snapshot: PlanSnapshot | null, responses: AdminRow[]
     el('plan-invites').setAttribute('aria-pressed', String(!costs))
     el('plan-results').setAttribute('aria-pressed', String(costs))
     el('plan-help').textContent = costs ? '실제 식사 인원과 축의금은 비용·정산에 반영돼요.' :
-      '하객 응답은 비교용이에요. 명단과 정산은 직접 편집한 내용으로 계산해요.'
+      '모바일 청첩장 응답은 비교용이에요. 명단과 정산은 직접 편집한 내용으로 계산해요.'
   }
   function resetSearch() { page = 0; show() }
   function changePage(delta: number) {

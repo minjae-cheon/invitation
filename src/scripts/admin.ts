@@ -187,7 +187,7 @@ async function refresh({ loadPlan = false, reset = false } = {}) {
       snapshot = await readSnapshot()
     } catch (error) {
       if (error instanceof AdminLoginError) throw error
-      warning = error instanceof Error ? error.message : '기준 명단을 불러오지 못했어요.'
+      warning = error instanceof Error ? error.message : '하객 명단을 불러오지 못했어요.'
     }
   }
   const firstLoad = dashboard.hidden
@@ -269,7 +269,7 @@ const startTransfer = setupSource(() => snapshot, plan => run(async () => {
     setContractCount(snapshot.plan?.contract.guarantee ?? null)
     renderBoard(snapshot, rows, openReview, openGuest, true)
   }
-  notify(!plan ? '저장한 기준 명단을 삭제했어요.' : demo ? '명단을 이 화면에 적용했어요.' : '새 기준 명단을 저장했어요.', true)
+  notify(!plan ? '저장한 하객 명단을 삭제했어요.' : demo ? '명단을 이 화면에 적용했어요.' : '새 하객 명단을 저장했어요.', true)
 }))
 
 function previewTransfer() {

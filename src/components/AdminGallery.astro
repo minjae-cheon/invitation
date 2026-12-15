@@ -84,7 +84,7 @@ const filters = [['all','전체'], ['photo','사진'], ['video','영상']]
 </section>
 <style>
   [hidden] { display: none !important; }
-  section { font-size: 14px; --soft: #f1ede7; }
+  section { font-size: 14px; }
   header, .filter-bar, .info, .viewer-top, .sender { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
   h2 { font: 400 25px/1.45 var(--serif); }
   a, .action, .pager, .links { display: inline-flex; align-items: center; gap: 5px; justify-content: center; }
@@ -95,21 +95,20 @@ const filters = [['all','전체'], ['photo','사진'], ['video','영상']]
   .caption, #gallery-info, time, #gallery-status, .pager, .state p { color: var(--subtle); font-size: 13px; }
   .caption { margin: 6px 0 20px; }
   .filter-bar { flex-wrap: wrap; margin-bottom: 18px; }
-  .choices { display: flex; flex: 1 1 300px; max-width: 440px; border-radius: 10px; background: #eeeae4; padding: 3px; }
-  .choices button { flex: 1; color: var(--subtle); min-height: 39px; border-radius: 7px; }
+  .choices { display: flex; flex: 1 1 300px; max-width: 360px; gap: 16px; border-bottom: 1px solid var(--line); }
+  .choices button { flex: 1; color: var(--subtle); min-height: 46px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
   .choices span { font-size: 12px; font-variant-numeric: tabular-nums; }
-  .choices [aria-pressed=true] { background: white; color: var(--wine); font-weight: 550; box-shadow: 0 1px 3px #68532f12; }
+  .choices [aria-pressed=true] { color: var(--wine); font-weight: 550; border-color: currentColor; }
   label { position: relative; flex: 0 1 276px; min-width: 0; }
   label :global(svg) { color: var(--subtle); position: absolute; top: calc(50% - 8px); left: 14px; }
-  input { width: 100%; min-height: 45px; font-size: 16px; padding: 8px 12px 8px 40px; background: white; border-radius: 8px; border: 1px solid var(--line); }
-  .state { text-align: center; background: white; padding: 44px 16px; border: 1px solid var(--line); border-radius: 13px; }
+  .state { text-align: center; background: var(--soft); padding: 44px 16px; border-radius: 5px; }
   .state > :global(svg) { margin: 0 auto 16px; color: var(--wine); }
   .state h3 { font: 400 20px/1.45 var(--serif); }
   .state p { margin: 8px 0 14px; }
   #gallery-copied:empty { margin: 8px 0 0; }
   #gallery-copy { background: var(--wine); border-color: var(--wine); color: white; }
   .links { display: flex; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
-  .action { background: #fff; color: var(--wine); border: 1px solid var(--line); border-radius: 8px; padding: 0 13px; flex-shrink: 0; }
+  .action { background: #fff; color: var(--wine); border: 1px solid var(--line); border-radius: 5px; padding: 0 13px; flex-shrink: 0; }
   .action:enabled:hover { background: var(--soft); }
   #gallery-status:not(:empty) { padding: 28px 0; text-align: center; }
   #gallery-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 24px 16px; scroll-margin-top: 84px; }

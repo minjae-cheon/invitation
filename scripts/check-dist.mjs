@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync, statSync } from 'node:fs'
 import { wedding } from '../src/data/wedding.ts'
+import { tasks } from '../src/data/preparation.ts'
 import { openings } from '../src/data/openings.ts'
 
 const site = new URL('https://minjae-cheon.github.io/invitation/')
@@ -47,7 +48,7 @@ assert.match(admin, /<button\b[^>]*data-panel="prep-panel"[^>]*aria-pressed="tru
 assert.match(admin, /<section\b[^>]*id="gallery-panel"[^>]*hidden/)
 assert(admin.includes('href="/invitation/snap/"') && admin.includes('href="/invitation/snap-qr.svg"'))
 for (const id of ['responses', 'headcount', 'meals', 'suspected', 'exclude', 'distinct', 'undo',
-  ...panels, 'prep-config', 'prep-progress', 'plan-file', 'plan-url', 'plan-apply', 'plan-list', 'plan-checks',
+  ...panels, 'prep-edit', 'prep-confirm', 'prep-cancel', 'prep-text', 'prep-progress', 'plan-file', 'plan-url', 'plan-apply', 'plan-list', 'plan-checks',
   'plan-add', 'plan-sheet', 'plan-results', 'plan-contract', 'plan-approve', 'guest-dialog', 'guest-form', 'guest-save',
   'guest-delete', 'guest-confirm', 'guest-continue', 'contract-dialog', 'contract-save', 'cost-edit',
   'gallery-setup', 'gallery-copy', 'gallery-grid', 'gallery-search', 'gallery-viewer', 'gallery-download']) {
@@ -60,6 +61,20 @@ for (const page of [home, snap]) {
 }
 assert.equal(admin.match(/<details\b[^>]*data-task=/g)?.length, 18, 'Missing preparation tasks')
 assert.equal(admin.match(/<button\b[^>]*data-jump=/g)?.length, 2, 'Missing preparation deadlines')
+for (const title of ['하객 명단', '모바일 청첩장 응답']) {
+  assert(admin.includes(`aria-label="${title}"`), 'Missing menu label: ' + title)
+}
+assert.doesNotMatch(admin, /기준 명단|하객 응답/)
+for (const task of tasks) {
+  const body = admin.split(`data-task="${task.id}"`)[1]?.split('</details>')[0]
+  assert(body && body.includes('data-fields'), 'Missing task form: ' + task.id)
+  for (const field of task.fields) {
+    assert(body.includes(`name="${field.key}"`), 'Missing field: ' + task.id + '.' + field.key)
+  }
+  for (const kind of ['todo', 'memo']) {
+    assert(body.includes(`data-add="${kind}"`) && body.includes(`data-list="${kind}"`), 'Missing task list: ' + kind)
+  }
+}
 const legacyMinimal = checkPage('minimal/')
 const legacySnap = checkPage('minimal/snap/')
 const editions = checkPage('compare/')
