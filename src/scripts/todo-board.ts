@@ -473,5 +473,11 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     setBusy(true)
     paint(null, [])
   }
-  return { paint, clear, setBusy, fromMemo }
+  function showOpen() {
+    category.value = ''
+    filter = 'open'
+    paintBoard()
+    filters[0].focus({ preventScroll: true })
+  }
+  return { paint, clear, setBusy, fromMemo, showOpen }
 }

@@ -32,7 +32,8 @@ export type Preparation = {
   notes: Record<string, string>
   studio: string
   guarantee: number | null
-  // Original v1 snapshots only contain the properties above.
+  // Absent in legacy snapshots that inferred completion from the checklist.
+  completed?: string[]
   details?: Record<string, TaskDetails>
   documentLayouts?: Record<string, DocumentLayout>
 }
@@ -41,7 +42,7 @@ export type PrepSnapshot = { revision: number; updated_at: string | null; prep: 
 export function initialPrep(params = new URLSearchParams()): Preparation {
   const headcount = params.get('guarantee') ?? ''
   return {
-    version: 1, checked: [], skipped: [], notes: {},
+    version: 1, checked: [], skipped: [], notes: {}, completed: [],
     studio: (params.get('studio') ?? '').trim().slice(0, 40),
     guarantee: /^\d{1,5}$/.test(headcount) ? Number(headcount) : null,
   }
@@ -235,14 +236,36 @@ export function removeMemo(data: Preparation, task: PrepTask, id: string) {
   }
 }
 
+// Freeze the old checklist-derived statuses before the first edit. Merely
+// opening a shared record never writes to the server or advances its revision.
+function completedIds(data: Preparation) {
+  if (Array.isArray(data.completed)) return data.completed
+  return tasks.filter(task => {
+    const todos = taskTodos(data, task)
+    return todos.length > 0 && todos.every(todo => todo.checked)
+  }).map(task => task.id)
+}
+
+export function withCompletion(data: Preparation): Preparation {
+  return { ...data, completed: completedIds(data) }
+}
+
+export function setPreparationDone(data: Preparation, task: PrepTask, done: boolean) {
+  if (task.phase === 3 && data.skipped.includes(task.id)) {
+    throw new Error('생략한 항목은 다시 검토한 뒤 완료할 수 있어요.')
+  }
+  data.completed = toggle(completedIds(data), task.id, done)
+}
+
 export function progress(data: Preparation) {
+  const marked = completedIds(data)
   const items = tasks.map(task => {
     const todos = taskTodos(data, task)
     const memos = taskMemos(data, task)
     const optional = task.phase === 3
     const skipped = optional && data.skipped.includes(task.id)
     const count = todos.filter(todo => todo.checked).length
-    const done = !skipped && todos.length > 0 && count === todos.length
+    const done = !skipped && marked.includes(task.id)
     const canRestore = !!data.details?.[task.id]?.removed?.length
     const todo = todos.find(todo => !todo.checked)
     const next: PrepTask['steps'][number] | undefined = todo && [todo.id.slice(task.id.length + 1), todo.text, todo.date ?? todo.when]

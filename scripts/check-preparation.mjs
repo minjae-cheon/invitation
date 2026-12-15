@@ -4,7 +4,8 @@ import { wedding } from '../src/data/wedding.ts'
 import { arrangeDocuments, nextDocumentLayout, validateDocumentName } from '../src/lib/document-layout.ts'
 import {
   checkTodo, describe, dueText, fieldValue, initialPrep, progress, removeMemo, removeTodo,
-  restoreTodos, saveMemo, saveTodo, setField, setTodoResult, setTodoSchedule, stepKey, timeline, todoMonth, toggle,
+  restoreTodos, saveMemo, saveTodo, setField, setPreparationDone, setTodoResult, setTodoSchedule, stepKey,
+  timeline, todoMonth, toggle, withCompletion,
 } from '../src/lib/preparation.ts'
 
 // The private object key stays stable when its visible label or position changes.
@@ -52,16 +53,57 @@ assert.equal(describe('{studio} · {venue} · 보증{guarantee}', data, '예식�
 for (const task of tasks) for (const [, line] of task.steps) assert(!describe(line, data, '홀').includes('{'))
 assert.equal(progress(data).total, 17)
 assert.equal(progress(data).completed, 0)
+assert.deepEqual(data.completed, [])
 data.checked = toggle(data.checked, keys[0], true)
 assert.equal(progress(data).items[0].next[0], venue.steps[1][0])
 assert.equal(progress(data).completed, 0)
 data.checked = keys
-data.skipped = ['hair', 'snap', venue.id]
-assert.equal(progress(data).completed, 17)
-assert.equal(progress(data).items.filter(item => item.skipped).length, 2)
-data.checked = toggle(data.checked, keys[0], false)
-assert.equal(progress(data).completed, 16)
-assert.equal(progress(data).items[0].next[0], venue.steps[0][0])
+assert.equal(progress(data).completed, 0)
+
+// Preserve v1 auto-completions once, before any edits to the checklist.
+const legacy = { ...data, skipped: ['hair', 'snap', venue.id] }
+delete legacy.completed
+assert.equal(progress(legacy).completed, 17)
+assert.equal(progress(legacy).items.filter(item => item.skipped).length, 2)
+const upgraded = withCompletion(legacy)
+assert(!Object.hasOwn(legacy, 'completed'))
+assert.equal(progress(upgraded).completed, 17)
+checkTodo(upgraded, venue, keys[0], false)
+assert.equal(progress(upgraded).completed, 17)
+assert.equal(progress(upgraded).items[0].next[0], venue.steps[0][0])
+checkTodo(upgraded, venue, keys[0], true)
+const checkedBeforeReopening = [...upgraded.checked]
+setPreparationDone(upgraded, venue, false)
+assert.equal(progress(withCompletion(JSON.parse(JSON.stringify(upgraded)))).completed, 16)
+assert.deepEqual(upgraded.checked, checkedBeforeReopening)
+
+// Completing a booking without any steps is allowed. New follow-ups stay on the agenda.
+const booking = initialPrep()
+for (const [step] of venue.steps) removeTodo(booking, venue, stepKey(venue, step))
+setPreparationDone(booking, venue, true)
+setPreparationDone(booking, venue, true)
+assert.deepEqual(booking.completed, [venue.id])
+assert.equal(progress(booking).items[0].done, true)
+const followUp = saveTodo(booking, venue, '최종 인원 전달')
+setTodoSchedule(booking, venue, followUp, '2027-05-01', '')
+setTodoResult(booking, venue, followUp, '담당자 확인 중')
+assert.equal(progress(booking).completed, 1)
+const pending = timeline(booking).find(e => e.todo.id === followUp)
+assert(!pending.skipped && !pending.todo.checked)
+assert.equal(pending.todo.date, '2027-05-01')
+setPreparationDone(booking, venue, false)
+assert.equal(progress(booking).completed, 0)
+assert.deepEqual(timeline(booking).find(e => e.todo.id === followUp).todo, pending.todo)
+
+const optional = tasks.find(t => t.id === 'hair')
+setPreparationDone(booking, optional, true)
+assert(progress(booking).items.find(i => i.task === optional).done)
+assert.equal(progress(booking).completed, 0)
+booking.skipped = [optional.id]
+assert.equal(progress(booking).items.find(i => i.task === optional).done, false)
+assert(timeline(booking).find(e => e.task === optional).skipped)
+assert.throws(() => setPreparationDone(booking, optional, true), /생략/)
+
 assert.equal(dueText('2027-05-12', '2027-05-11'), '1일 남음')
 assert.equal(dueText('2027-05-12', '2027-05-12'), '오늘 마감')
 assert.equal(dueText('2027-05-12', '2027-05-13'), '기한 지남')
@@ -310,4 +352,4 @@ assert.deepEqual(timeline(JSON.parse(JSON.stringify(schedule))), timeline(schedu
 removeTodo(schedule, venue, event)
 assert.equal(entry(event), undefined)
 assert(!JSON.stringify(schedule).includes(event))
-console.log('Verified venue, preparation fields, timeline, edits, restored checks, memo compatibility and deadlines')
+console.log('Verified independent preparation completion, v1 compatibility, venue, fields, timeline, edits, restored checks and deadlines')

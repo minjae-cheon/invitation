@@ -54,7 +54,7 @@ assert.match(admin, /<section\b[^>]*id="todo-panel"[^>]*hidden/)
 assert.match(admin, /<section\b[^>]*id="gallery-panel"[^>]*hidden/)
 assert(admin.includes('href="/invitation/snap/"') && admin.includes('href="/invitation/snap-qr.svg"'))
 for (const id of ['responses', 'headcount', 'meals', 'suspected', 'exclude', 'distinct', 'undo',
-  ...panels, 'prep-edit', 'prep-confirm', 'prep-cancel', 'prep-text', 'prep-progress', 'venue-contract',
+  ...panels, 'prep-edit', 'prep-confirm', 'prep-cancel', 'prep-text', 'prep-progress', 'prep-followups', 'prep-guide', 'venue-contract',
   'session-check', 'venue-contract-form', 'venue-terms', 'todo-keep-note',
   'doc-rename-dialog', 'doc-rename-input', 'doc-rename-save', 'doc-rename-cancel',
   'todo-list', 'todo-month', 'todo-entry', 'todo-add', 'todo-removed', 'todo-editor', 'todo-text', 'todo-clear-date', 'todo-save', 'todo-cancel',
@@ -67,6 +67,8 @@ for (const id of ['responses', 'headcount', 'meals', 'suspected', 'exclude', 'di
   assert(admin.includes(`id="${id}"`), 'Missing admin control: ' + id)
 }
 assert.doesNotMatch(admin, /docs\.google\.com\/spreadsheets\/d\/[-_A-Za-z0-9]+/, 'Do not publish a source sheet link')
+assert.deepEqual([...admin.matchAll(/<button\b[^>]*data-complete="([^"]+)"[^>]*aria-pressed="false"/g)].map(match => match[1]),
+  tasks.map(task => task.id), 'Missing independent preparation completion controls')
 assert.equal(admin.match(/<details\b[^>]*data-task=/g)?.length, 19, 'Missing preparation tasks')
 assert.equal(admin.match(/<button\b[^>]*\sdata-jump(?=[\s=>])/g)?.length, 2, 'Missing preparation deadlines')
 for (const title of ['할 일', '하객 명단', '모바일 청첩장 응답']) {
