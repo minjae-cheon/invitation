@@ -54,7 +54,7 @@ assert.match(admin, /<section\b[^>]*id="todo-panel"[^>]*hidden/)
 assert.match(admin, /<section\b[^>]*id="gallery-panel"[^>]*hidden/)
 assert(admin.includes('href="/invitation/snap/"') && admin.includes('href="/invitation/snap-qr.svg"'))
 for (const id of ['responses', 'headcount', 'meals', 'suspected', 'exclude', 'distinct', 'undo',
-  ...panels, 'prep-edit', 'prep-confirm', 'prep-cancel', 'prep-text', 'venue-toggle', 'venue-summary', 'prep-followups', 'prep-status', 'venue-contract',
+  ...panels, 'prep-edit', 'prep-confirm', 'prep-cancel', 'prep-text', 'venue-toggle', 'venue-summary', 'prep-countdown', 'prep-status', 'venue-contract',
   'session-check', 'venue-contract-form', 'venue-terms', 'todo-keep-note', 'todo-order', 'todo-order-dialog', 'todo-order-save', 'todo-sort',
   'doc-archive', 'doc-rename-dialog', 'doc-rename-input', 'doc-rename-save', 'doc-rename-cancel',
   'todo-list', 'todo-month', 'todo-entry', 'todo-add', 'todo-related', 'todo-editor', 'todo-text', 'todo-clear-date', 'todo-save', 'todo-cancel',
@@ -76,7 +76,7 @@ assert.deepEqual([...admin.matchAll(/<details\b[^>]*data-task="([^"]+)"/g)].map(
 assert.match(admin, /<button\b[^>]*id="venue-toggle"[^>]*aria-expanded="false"[^>]*aria-controls="venue-contract-form"/)
 assert.match(admin, /<form\b[^>]*id="venue-contract-form"[^>]*\bhidden\b/)
 assert.equal(admin.match(/<details\b[^>]*data-task=/g)?.length, 19, 'Missing preparation tasks')
-assert.equal(admin.match(/<button\b[^>]*\sdata-jump(?=[\s=>])/g)?.length, 2, 'Missing preparation deadlines')
+assert.doesNotMatch(admin, /id="prep-followups"|\sdata-jump=|가까운 마감일/, 'Keep deadline shortcuts off the preparation page')
 for (const title of ['할 일', '예상 하객 명단', '청첩장 응답', '실제 하객 명단', '신혼여행']) {
   assert(admin.includes(`aria-label="${title}"`), 'Missing menu label: ' + title)
 }

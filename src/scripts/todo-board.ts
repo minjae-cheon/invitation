@@ -33,8 +33,7 @@ const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getEle
 const clone = (name: string) => get<HTMLTemplateElement>(name).content.firstElementChild!.cloneNode(true) as HTMLElement
 type Clock = ReturnType<typeof seoulNow>
 
-// The short label is shared with the two deadline shortcuts on 결혼 준비.
-export function deadlineLabel(todo: PrepTodo, now: Clock, active = true) {
+function deadlineLabel(todo: PrepTodo, now: Clock, active = true) {
   const state = deadlineStatus(todo, now)
   if (!todo.date) return {
     label: todo.when ? '권장 · ' + todo.when : '마감일 설정',
@@ -716,12 +715,6 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     setBusy(true)
     paint(null, [])
   }
-  function showOpen() {
-    category.value = ''
-    filter = 'open'
-    paintBoard()
-    filters[0].focus({ preventScroll: true })
-  }
   const hasDraftPhoto = (path: string) => [...drafts.values()].some(draft => draft.images.includes(path))
-  return { paint, clear, setBusy, fromMemo, showOpen, hasDraftPhoto }
+  return { paint, clear, setBusy, fromMemo, hasDraftPhoto }
 }

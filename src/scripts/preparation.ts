@@ -5,12 +5,12 @@ import { paintRoute } from './day-route'
 import { tasks } from '../data/preparation'
 import { demo, readPrep, savePrep, AdminLoginError } from '../lib/rsvp-admin'
 import {
-  seoulNow, initialPrep, progress, toggle, fieldValue, setField, timeline, groupReviews, organizeRoute,
+  seoulNow, initialPrep, progress, toggle, fieldValue, setField, timeline, organizeRoute,
   saveMemo, removeMemo, type Preparation, type PrepSnapshot, type PrepMemo,
 } from '../lib/preparation'
 import { bindAmounts } from './amount-inputs'
 import { whole, groupAmount } from '../lib/plan-fields'
-import { setupTodoBoard, todoText, deadlineLabel } from './todo-board'
+import { setupTodoBoard, todoText } from './todo-board'
 import type { ResultPhotos } from './admin-documents'
 import type { Attachment } from '../lib/admin-documents'
 import { nextDocumentLayout, type Rename, type DocumentLayout } from '../lib/document-layout'
@@ -19,7 +19,6 @@ let board: ReturnType<typeof setupTodoBoard>
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const panel = get('prep-panel')
 const status = get('prep-status')
-const followups = get<HTMLButtonElement>('prep-followups')
 const warning = get('prep-warning')
 const dialog = get<HTMLDialogElement>('prep-edit')
 const text = get<HTMLTextAreaElement>('prep-text')
@@ -168,13 +167,13 @@ function fillFields(view: View, data: Preparation) {
   submit.textContent = '정보 저장'
 }
 
-function nextDates(data: Preparation, now: ReturnType<typeof seoulNow>, agenda: ReturnType<typeof timeline>) {
-  const upcoming = agenda.filter(e => !e.skipped && !e.todo.checked && e.todo.date)
+function scheduleClockUpdate(now: ReturnType<typeof seoulNow>, agenda: ReturnType<typeof timeline>) {
   // Re-evaluate at the end of the next due minute or at midnight in Seoul.
   // This is a local repaint, never a reload of the couple's saved data.
   window.clearTimeout(clockUpdate)
   if (saved) {
-    const timed = upcoming.find(({ todo }) => todo.date === now.date && todo.time && todo.time >= now.time)
+    const timed = agenda.find(({ skipped, todo }) =>
+      !skipped && !todo.checked && todo.date === now.date && todo.time && todo.time >= now.time)
     const end = Date.parse(now.date + 'T' + (timed?.todo.time || '23:59') + ':00+09:00') + 60_000
     const refresh = () => {
       if (!saved) return
@@ -184,20 +183,6 @@ function nextDates(data: Preparation, now: ReturnType<typeof seoulNow>, agenda: 
     }
     clockUpdate = window.setTimeout(refresh, Math.max(1000, end - Date.now()))
   }
-  // Do not let multiple reviews crowd out the next unrelated deadline.
-  const shortcuts = groupReviews(upcoming)
-  panel.querySelectorAll<HTMLButtonElement>('[data-jump]').forEach((button, index) => {
-    const entry = shortcuts[index]?.[0]
-    const date = entry?.todo.date
-    button.hidden = !date
-    button.dataset.jump = entry?.task.id ?? ''
-    button.dataset.id = entry?.todo.id ?? ''
-    const deadline = date && deadlineLabel(entry.todo, now)
-    button.querySelector('b')!.textContent = deadline ? deadline.label : ''
-    button.querySelector('small')!.textContent = deadline ? deadline.detail : ''
-    button.querySelector('.due-title')!.textContent = date ? todoText(entry.todo, data) : ''
-    button.dataset.state = deadline && deadline.urgent ? 'urgent' : 'todo'
-  })
 }
 
 function paint(data: Preparation, reload = false, preserveDrafts = false) {
@@ -216,9 +201,6 @@ function paint(data: Preparation, reload = false, preserveDrafts = false) {
   const diff = (Date.parse(date) - Date.parse(now.date)) / 86400000
   get('prep-countdown').textContent = !Number.isFinite(diff) ? '' :
     diff === 0 ? 'D-Day' : 'D' + (diff > 0 ? '−' : '+') + Math.abs(diff)
-  const pending = agenda.filter(entry => !entry.skipped && !entry.todo.checked).length
-  followups.hidden = !pending
-  followups.querySelector('b')!.textContent = pending + '개'
   for (const [index, { task, skipped, count, todos, memos }] of items.entries()) {
     const view = views[index]
     const { row } = view
@@ -251,7 +233,7 @@ function paint(data: Preparation, reload = false, preserveDrafts = false) {
     renderMemos(row, memos)
   }
   updateWarning(data)
-  nextDates(data, now, agenda)
+  scheduleClockUpdate(now, agenda)
   board.paint(saved ? data : null, agenda, reload && !preserveDrafts)
 }
 
@@ -385,10 +367,6 @@ export function setupPreparation(
   for (const shortcut of panel.querySelectorAll<HTMLButtonElement>('[data-prep-panel]')) {
     shortcut.onclick = () => switchPanel(shortcut.dataset.prepPanel + '-panel')
   }
-  followups.onclick = () => {
-    switchPanel('todo-panel')
-    board.showOpen()
-  }
 
   async function commit(view: View, change: (data: Preparation) => void, after?: (data: Preparation) => void) {
     const ticket = serial
@@ -519,8 +497,5 @@ export function setupPreparation(
       if (remove) removeMemo(data, view.task, id)
       else saveMemo(data, view.task, text.value, id)
     }, closeEdit)
-  }
-  for (const button of panel.querySelectorAll<HTMLButtonElement>('[data-jump]')) {
-    button.onclick = () => openTask(button.dataset.jump!, button.dataset.id)
   }
 }
