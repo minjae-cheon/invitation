@@ -3,20 +3,26 @@ import { ChevronDown, Paperclip, Plus } from '@lucide/astro'
 interface Props { scope: string; compact?: boolean; contract?: boolean }
 const { scope, compact = false } = Astro.props
 const contract = Astro.props.contract ?? scope === 'venue'
-const title = contract ? '계약서·관련 서류' : compact ? '첨부파일' : '관련 자료'
+const existingTitles: Record<string, string> = {
+  plan: '하객 명단', reply: '모바일 청첩장 응답', gallery: '갤러리', todo: '할 일 첨부파일',
+}
+const existing = Object.hasOwn(existingTitles, scope)
+const title = existing ? existingTitles[scope] : contract ? '계약서·관련 서류' : scope === 'cost' ? '영수증·정산 서류' : '관련 자료'
 ---
-<section data-doc-scope={scope} class:list={['doc-shelf', {compact}]} aria-label={title}>
+<section data-doc-scope={scope} data-doc-existing={existing || undefined} hidden={existing} class:list={['doc-shelf', {compact}]} aria-label={title}>
   <div class="bar">
     <button data-doc-toggle type="button" aria-expanded="false" aria-controls={'documents-' + scope}>
       <Paperclip size={15} aria-hidden="true"/>{title}<span data-doc-count></span><ChevronDown size={15} aria-hidden="true"/>
     </button>
-    <input data-doc-input type="file" multiple hidden disabled aria-label="첨부할 파일 선택"/>
-    <button data-doc-add type="button" disabled><Plus size={16}/>{contract ? '서류 첨부' : '파일 첨부'}</button>
-    <button data-doc-setup data-doc-sql type="button" aria-haspopup="dialog" hidden>보관함 설정</button>
-    <button data-doc-retry type="button" hidden>다시 불러오기</button>
+    {!existing && <>
+      <input data-doc-input type="file" multiple hidden disabled aria-label="첨부할 파일 선택"/>
+      <button data-doc-add type="button" disabled><Plus size={16}/>{contract ? '서류 첨부' : '파일 첨부'}</button>
+      <button data-doc-setup data-doc-sql type="button" aria-haspopup="dialog" hidden>보관함 설정</button>
+      <button data-doc-retry type="button" hidden>다시 불러오기</button>
+    </>}
   </div>
   <div id={'documents-' + scope} data-doc-body hidden>
-    <p data-doc-hint>PDF, 사진, 한글, 오피스, 텍스트 · 파일당 20MB</p>
+    <p data-doc-hint>{!existing && 'PDF, 사진, 한글, 오피스, 텍스트 · 파일당 20MB'}</p>
     <p data-doc-status role="status"></p>
     <ul data-doc-list></ul>
   </div>

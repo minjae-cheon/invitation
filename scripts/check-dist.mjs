@@ -54,9 +54,9 @@ assert.match(admin, /<section\b[^>]*id="todo-panel"[^>]*hidden/)
 assert.match(admin, /<section\b[^>]*id="gallery-panel"[^>]*hidden/)
 assert(admin.includes('href="/invitation/snap/"') && admin.includes('href="/invitation/snap-qr.svg"'))
 for (const id of ['responses', 'headcount', 'meals', 'suspected', 'exclude', 'distinct', 'undo',
-  ...panels, 'prep-edit', 'prep-confirm', 'prep-cancel', 'prep-text', 'prep-progress', 'prep-followups', 'prep-status', 'venue-contract',
-  'session-check', 'venue-contract-form', 'venue-terms', 'todo-keep-note',
-  'doc-rename-dialog', 'doc-rename-input', 'doc-rename-save', 'doc-rename-cancel',
+  ...panels, 'prep-edit', 'prep-confirm', 'prep-cancel', 'prep-text', 'venue-toggle', 'venue-summary', 'prep-followups', 'prep-status', 'venue-contract',
+  'session-check', 'venue-contract-form', 'venue-terms', 'todo-keep-note', 'todo-order', 'todo-order-dialog', 'todo-order-save', 'todo-sort',
+  'doc-archive', 'doc-rename-dialog', 'doc-rename-input', 'doc-rename-save', 'doc-rename-cancel',
   'todo-list', 'todo-month', 'todo-entry', 'todo-add', 'todo-removed', 'todo-editor', 'todo-text', 'todo-clear-date', 'todo-save', 'todo-cancel',
   'doc-pdf-page', 'doc-pdf-next', 'doc-pdf-prev', 'doc-pdf-zoom',
   'doc-entry', 'doc-viewer', 'doc-preview', 'doc-download', 'doc-close', 'doc-confirm', 'doc-setup', 'doc-copy', 'doc-editor', 'doc-reload',
@@ -68,8 +68,11 @@ for (const id of ['responses', 'headcount', 'meals', 'suspected', 'exclude', 'di
 }
 assert.doesNotMatch(admin, /docs\.google\.com\/spreadsheets\/d\/[-_A-Za-z0-9]+/, 'Do not publish a source sheet link')
 assert.doesNotMatch(admin, /<button\b[^>]*\sdata-(?:complete|filter)=/, 'Unexpected preparation list controls')
-assert.deepEqual([...admin.matchAll(/<input\b[^>]*type="checkbox"[^>]*data-complete="([^"]+)"/g)].map(match => match[1]),
-  tasks.map(task => task.id), 'Missing preparation completion checkboxes')
+assert.doesNotMatch(admin, /data-complete=|id="prep-progress"|예식 정보와 연락처/)
+assert.deepEqual([...admin.matchAll(/<details\b[^>]*data-task="([^"]+)"/g)].map(match => match[1]),
+  tasks.map(task => task.id), 'Preparation categories should be in phase order')
+assert.match(admin, /<button\b[^>]*id="venue-toggle"[^>]*aria-expanded="false"[^>]*aria-controls="venue-contract-form"/)
+assert.match(admin, /<form\b[^>]*id="venue-contract-form"[^>]*\bhidden\b/)
 assert.equal(admin.match(/<details\b[^>]*data-task=/g)?.length, 19, 'Missing preparation tasks')
 assert.equal(admin.match(/<button\b[^>]*\sdata-jump(?=[\s=>])/g)?.length, 2, 'Missing preparation deadlines')
 for (const title of ['할 일', '하객 명단', '모바일 청첩장 응답']) {
@@ -78,8 +81,7 @@ for (const title of ['할 일', '하객 명단', '모바일 청첩장 응답']) 
 assert.doesNotMatch(admin, /기준 명단|하객 응답/)
 for (const task of tasks) {
   const body = admin.split(`data-task="${task.id}"`)[1]?.split('</details>')[0]
-  assert(body && body.includes('data-fields'), 'Missing task form: ' + task.id)
-  assert(body.indexOf(`data-complete="${task.id}"`) > body.indexOf('</summary>'), 'Completion must stay inside task details: ' + task.id)
+  assert(body && body.includes(task.id === 'venue' ? 'venue-contract-form' : 'data-fields'), 'Missing task form: ' + task.id)
   for (const field of task.fields) {
     assert(body.includes(`name="${field.key}"`), 'Missing field: ' + task.id + '.' + field.key)
   }
@@ -89,7 +91,12 @@ for (const task of tasks) {
     const form = body.indexOf('id="venue-contract-form"')
     const shelf = body.indexOf('data-doc-scope="venue"')
     assert(form >= 0 && form < shelf && shelf < body.indexOf('data-inline="venue"'))
-    for (const field of ['guarantee', 'adultPrice', 'rent', 'prepaid']) {
+    for (const { key } of task.fields) {
+      assert.equal(body.split('name="' + key + '"').length, 2, 'Duplicate venue field ' + key)
+      assert(body.slice(form, shelf).includes('name="' + key + '"'))
+      assert(admin.includes('id="contract-' + key + '"'))
+    }
+    for (const field of ['guarantee', 'adultPrice', 'rent', 'prepaid', 'childPrice', 'discount', 'extras', 'includeChildren']) {
       assert(body.slice(form, shelf).includes('name="' + field + '"'))
     }
   }
@@ -97,10 +104,10 @@ for (const task of tasks) {
   const docs = body.indexOf(`data-doc-scope="${task.id}"`)
   const checklist = body.indexOf(`data-inline="${task.id}"`)
   assert(card >= 0 && card < docs && docs < checklist && checklist < body.indexOf('data-note-toggle'), 'Incorrect section order: ' + task.id)
-  assert(body.includes('data-discard'), 'Missing record reset: ' + task.id)
+  assert(body.includes(task.id === 'venue' ? 'venue-discard' : 'data-discard'), 'Missing record reset: ' + task.id)
   assert(body.includes(`data-doc-scope="${task.id}"`), 'Missing document shelf: ' + task.id)
   assert(body.includes(`data-inline="${task.id}"`), 'Missing inline checklist: ' + task.id)
-  for (const control of ['data-inline-list', 'data-inline-add', 'data-inline-recover', 'data-inline-error']) {
+  for (const control of ['data-inline-list', 'data-inline-add', 'data-inline-order', 'data-inline-recover', 'data-inline-error']) {
     assert(body.includes(control), 'Missing inline control: ' + task.id + ' ' + control)
   }
   assert(!body.includes('data-todos='), 'Do not require a separate page to check a task')
@@ -115,6 +122,7 @@ const route = admin.split('data-task="route"')[1].split('</details>')[0]
 assert(route.includes('id="day-route"') && route.indexOf('id="day-route"') < route.indexOf('id="route-info"'))
 for (const step of ['start', 'finish', 'departure', 'arrival', 'ceremony']) assert(route.includes('data-route-step="' + step + '"'))
 assert(admin.includes('마감일') && admin.includes('마감 시간'))
+assert.match(admin, /<template\b[^>]*id="todo-reviews"[^>]*>.*?data-reviews\b.*?data-review-order\b/s)
 assert.equal(admin.match(/id="todo-editor"/g)?.length, 1, 'Use one task editor for both views')
 assert(admin.indexOf('id="todo-editor"') > admin.indexOf('</section>', admin.indexOf('id="todo-entry"')),
   'Task editor must remain accessible with the main timeline hidden')
@@ -131,7 +139,7 @@ for (const control of ['toggle', 'input', 'save', 'done', 'cancel', 'error', 'va
   assert(admin.includes('data-result-' + control), 'Missing task result control: ' + control)
 }
 
-// Each preparation item and each of the five other admin panels has its own document shelf.
+// Preserve access to existing files without duplicating generic pickers across panels.
 const scopes = [...taskIds, ...panels.slice(1).map(id => id.replace(/-panel$/, ''))]
 assert(admin.includes('data-to-task'), 'Missing memo conversion')
 for (const action of ['grip', 'up', 'down', 'rename']) {
@@ -141,12 +149,18 @@ const shelves = [...admin.matchAll(/<section\b[^>]*\sdata-doc-scope="([^"]+)"[^>
 assert.equal(new Set(shelves.map(m => m[1])).size, 24, 'Expected 24 distinct document scopes')
 assert.deepEqual(shelves.map(m => m[1]).sort(), scopes.sort())
 assert.match(admin, /<template\b[^>]*id="doc-entry".*?data-doc-open\b.*?data-doc-download\b.*?data-doc-delete\b/s)
-for (const [, scope, shelf] of shelves) {
+for (const [markup, scope, shelf] of shelves) {
   const toggle = shelf.match(/<button\b[^>]*data-doc-toggle\b.*?<\/button>/s)?.[0] ?? ''
   assert(toggle.includes('aria-expanded="false"') && toggle.includes(`aria-controls="documents-${scope}"`) &&
     toggle.includes('data-doc-count'), 'Missing collapsed file count or toggle: ' + scope)
   assert.match(shelf, new RegExp('<div\\b[^>]*id="documents-' + scope + '"[^>]*data-doc-body\\b[^>]*\\bhidden\\b'),
     'File list should start collapsed: ' + scope)
+  if (['plan', 'reply', 'gallery', 'todo'].includes(scope)) {
+    assert.match(markup, /<section\b[^>]*data-doc-existing\b[^>]*>/)
+    assert.doesNotMatch(shelf, /data-doc-input|data-doc-add/)
+    assert(shelf.includes('data-doc-list'), 'Missing existing files: ' + scope)
+    continue
+  }
   assert.match(shelf, /<input\b[^>]*data-doc-input\b[^>]*type="file"[^>]*multiple/, 'Missing file picker: ' + scope)
   assert(shelf.includes('data-doc-add') && shelf.includes('data-doc-list'), 'Missing document controls: ' + scope)
 }

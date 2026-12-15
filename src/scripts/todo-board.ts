@@ -2,19 +2,23 @@ import { wedding } from '../data/wedding'
 import { tasks } from '../data/preparation'
 import {
   checkTodo, describe, progress, removeTodo, restoreTodos, saveTodo, setTodoResult, setTodoSchedule, deadlineStatus, seoulNow, dueText,
+  groupReviews, orderedTodos, setTodoOrder,
   removeMemo, hasResult, setResultImages, routeField, setField, type PrepMemo, type PrepTodo, type Preparation, type timeline,
 } from '../lib/preparation'
 import { validatePhoto } from '../lib/admin-documents'
 import type { ResultPhotos } from './admin-documents'
+import { setupTodoOrder } from './todo-order'
 
 type Change = (data: Preparation) => void | Promise<void>
 type Context = {
   list: HTMLElement
   add: HTMLButtonElement
+  order: HTMLButtonElement
   error: HTMLElement
   scope?: string
 }
 type Entry = ReturnType<typeof timeline>[number]
+const reviewsTitle = '웨딩홀 후기 쓰기'
 type Draft = {
   value: string
   original: string
@@ -61,6 +65,9 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
   const add = get<HTMLButtonElement>('add')
   const filters = panel.querySelectorAll<HTMLButtonElement>('[data-show]')
   const category = get<HTMLSelectElement>('category')
+  const orderEditor = setupTodoOrder()
+  const sort = get<HTMLButtonElement>('sort')
+  let byDeadline = false
   const removed = get<HTMLDetailsElement>('removed')
   const recover = removed.querySelector('div')!
   const dialog = get<HTMLDialogElement>('editor')
@@ -75,15 +82,17 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
   const submit = get<HTMLButtonElement>('save')
   const keepNote = get<HTMLInputElement>('keep-note')
   let fromNote: PrepMemo | undefined
-  const board: Context = { list, add, error: get('failure') }
+  const board: Context = { list, add, order: get<HTMLButtonElement>('order'), error: get('failure') }
   const groups = tasks.map(group => {
     const root = document.querySelector<HTMLElement>('[data-inline="' + group.id + '"]')!
     const section: Context & { scope: string } = {
       list: root.querySelector('[data-inline-list]')!,
       add: root.querySelector('[data-inline-add]')!,
+      order: root.querySelector('[data-inline-order]')!,
       error: root.querySelector('[data-inline-error]')!,
       scope: group.id,
     }
+    section.order.onclick = () => editOrder(section, groupReviews(entries.filter(e => e.task.id === section.scope)))
     const restore = root.querySelector<HTMLButtonElement>('[data-inline-recover]')!
     section.add.onclick = () => openEditor(section)
     restore.onclick = async () => {
@@ -130,6 +139,7 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
       filter = 'done'
       paintBoard()
       const row = rows(board).find(el => el.dataset.todo === id)
+      revealReview(row)
       const input = row?.querySelector<HTMLTextAreaElement>('[data-result-input]')
       if (input) input.focus()
       else row?.querySelector<HTMLButtonElement>('[data-result-toggle]')?.click()
@@ -141,11 +151,65 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
 
   function setBusy(value: boolean) {
     busy = value
-    add.disabled = cancel.disabled = submit.disabled = record.disabled = value
+    add.disabled = board.order.disabled = sort.disabled = cancel.disabled = submit.disabled = record.disabled = value
     fields.disabled = value || deleting
     for (const button of panel.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLFieldSetElement>(
-      '[data-step], [data-edit], [data-delete], [data-recover], [data-result-toggle], [data-result-form] fieldset, .timing',
+      '[data-step], [data-edit], [data-delete], [data-recover], [data-review-order], [data-result-toggle], [data-result-form] fieldset, .timing',
     )) button.disabled = value
+  }
+
+  function editOrder(context: Context, items: Entry[][], reviewsOnly = false) {
+    const data = saved
+    if (!data || busy || items.length < 2) return
+    // A collapsed group moves as one row. Within it, each step is separately movable.
+    const ids = new Map(items.map(group => [group[0].todo.id, group.map(entry => entry.todo.id)]))
+    const rows = items.map(group => {
+      const { task, todo } = group[0]
+      const due = todo.date ? [todo.date, todo.time].filter(Boolean).join(' ') + '까지' : ''
+      return {
+        id: todo.id,
+        title: group.length > 1 ? reviewsTitle : todoText(todo, data),
+        detail: group.length > 1 ? group.length + '개 항목' :
+          [!context.scope && !reviewsOnly && task.title, due].filter(Boolean).join(' · '),
+      }
+    })
+    orderEditor.open(rows, async keys => {
+      const ok = await commit(draft => setTodoOrder(draft, keys.flatMap(key => ids.get(key)!)))
+      if (ok && byDeadline) {
+        byDeadline = false
+        paintBoard()
+      }
+      return ok
+    }, reviewsOnly ? '후기 순서 편집' : '할 일 순서 편집')
+  }
+
+  function revealReview(row?: HTMLElement) {
+    const details = row?.closest<HTMLDetailsElement>('details[data-reviews]')
+    if (details) details.open = true
+  }
+
+  function makeItem(group: Entry[], data: Preparation, now: Clock, context: Context, expanded: boolean) {
+    if (group.length === 1) return makeRow(group[0], data, now, context)
+    const item = clone('reviews')
+    const details = item.querySelector('details')!
+    details.open = expanded || group.some(e => drafts.has(e.todo.id))
+    const remaining = group.filter(e => !e.todo.checked).length
+    const count = remaining === group.length ? remaining + '개' : remaining ? remaining + '개 남음' : group.length + '개 완료'
+    const next = agenda.find(e => group.includes(e) && !e.todo.checked && e.todo.date)
+    const due = next && deadlineLabel(next.todo, now)
+    const summary = details.querySelector('small')!
+    summary.toggleAttribute('data-urgent', !!due?.urgent)
+    summary.textContent = count
+    if (due) {
+      const date = document.createElement('time')
+      date.textContent = due.label
+      date.dateTime = [next.todo.date, next.todo.time].filter(Boolean).join('T')
+      summary.append(date)
+    }
+    details.querySelector('ul')!.append(...group.map(entry => makeRow(entry, data, now, context)))
+    details.querySelector<HTMLButtonElement>('[data-review-order]')!.onclick =
+      () => editOrder(context, group.map(entry => [entry]), true)
+    return item
   }
 
   function makeRow(entry: Entry, data: Preparation, now: Clock, context = board) {
@@ -395,20 +459,24 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
 
   // Use the same entries, ordering, editor and revision for both views. Filters only
   // affect the timeline. A preparation checklist always includes completed items.
+  let agenda: Entry[] = []
   let entries: Entry[] = []
-  function paint(data: Preparation | null, agenda: Entry[], reload = false) {
+  function paint(data: Preparation | null, chronological: Entry[], reload = false) {
     sizes.disconnect()
     saved = data
-    entries = data ? agenda : []
+    agenda = data ? chronological : []
+    entries = data ? orderedTodos(data, agenda) : []
     for (const [id, draft] of drafts) {
       if (reload) draft.error = ''
       if (!entries.some(e => e.todo.id === id)) drafts.delete(id)
     }
     const now = seoulNow()
     for (const { section, restore, empty } of groups) {
-      const items = entries.filter(e => e.task.id === section.scope)
+      const items = groupReviews(entries.filter(e => e.task.id === section.scope))
       if (section.scope === 'route') section.list.closest('fieldset')!.hidden = !items.length
-      section.list.replaceChildren(...(data ? items.map(e => makeRow(e, data, now, section)) : []))
+      const expanded = !!section.list.querySelector('[data-reviews][open]')
+      section.order.hidden = items.length < 2
+      section.list.replaceChildren(...(data ? items.map(group => makeItem(group, data, now, section, expanded)) : []))
       empty.hidden = !!items.length || !data
       restore.hidden = !data?.details?.[section.scope]?.removed?.length
       section.error.textContent = ''
@@ -421,13 +489,18 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     const data = saved
     filters.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.show === filter)))
     for (const value of list.querySelectorAll('[data-result-value]')) sizes.unobserve(value)
+    const expanded = !!list.querySelector('[data-reviews][open]')
     list.replaceChildren()
     recover.replaceChildren()
-    removed.hidden = get('empty').hidden = true
+    removed.hidden = get('empty').hidden = board.order.hidden = sort.hidden = true
     get('count').textContent = ''
-    if (!data) return
+    if (!data) {
+      board.order.onclick = null
+      return
+    }
     const now = seoulNow()
-    const visible = entries.filter(e => !category.value || category.value === e.task.id)
+    const manual = !!data.todoOrder?.length && !byDeadline
+    const visible = (manual ? entries : agenda).filter(e => !category.value || category.value === e.task.id)
       .filter(e => filter === 'all' || (filter === 'recorded' ? hasResult(e.todo) :
         filter === 'done' ? e.todo.checked : !e.todo.checked && !e.skipped))
     get('count').textContent = visible.length + '개'
@@ -435,9 +508,14 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     get('empty').textContent = filter === 'done' ? '아직 완료한 일이 없어요.' :
       filter === 'recorded' ? '할 일에 결과를 기록하면 여기에 모여요.' :
       filter === 'open' ? '남은 할 일이 없어요.' : '등록된 할 일이 없어요.'
+    const items = groupReviews(visible)
+    board.order.hidden = items.length < 2
+    board.order.onclick = () => editOrder(board, items)
+    sort.hidden = !data.todoOrder?.length || visible.length < 2
+    sort.textContent = manual ? '마감일순 보기' : '내 순서 보기'
     const months = new Map<string, HTMLElement>()
-    for (const entry of visible) {
-      const { key, title } = deadlineGroup(entry.todo, now, filter === 'open')
+    for (const group of items) {
+      const { key, title } = manual ? { key: 'manual', title: '내 순서' } : deadlineGroup(group[0].todo, now, filter === 'open')
       let section = months.get(key)
       if (!section) {
         section = clone('month')
@@ -445,10 +523,10 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
         section.querySelector('h3 span')!.textContent = title
         months.set(key, section)
       }
-      section.querySelector('ul')!.append(makeRow(entry, data, now))
+      section.querySelector('ul')!.append(makeItem(group, data, now, board, expanded))
     }
     for (const section of months.values()) {
-      section.querySelector('h3 small')!.textContent = section.querySelector('ul')!.childElementCount + '개'
+      section.querySelector('h3 small')!.textContent = section.querySelectorAll('[data-todo]').length + '개'
       list.append(section)
     }
     for (const { task, canRestore } of progress(data).items) {
@@ -477,6 +555,7 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
     if (!saved || dialog.open || !context.list.getClientRects().length) return
     const items = rows(context)
     const target = items.find(item => item.dataset.todo === id) ?? items[Math.min(index, items.length - 1)]
+    revealReview(target)
     const control = target?.querySelector<HTMLElement>(selector) ?? context.add
     control.focus({ preventScroll: true })
     if (scroll) target?.scrollIntoView({ block: 'center' })
@@ -592,7 +671,10 @@ export function setupTodoBoard(commit: (action: Change) => Promise<boolean>, ope
   add.onclick = () => openEditor(board)
   filters.forEach(b => { b.onclick = () => { filter = b.dataset.show!; paintBoard() } })
   category.onchange = paintBoard
+  sort.onclick = () => { byDeadline = !byDeadline; paintBoard() }
   function clear() {
+    orderEditor.clear()
+    byDeadline = false
     close()
     category.value = ''
     filter = 'open'

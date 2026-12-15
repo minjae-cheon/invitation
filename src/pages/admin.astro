@@ -78,11 +78,14 @@ const totals = [
           <button id="reset" class="quiet" data-request><RotateCcw size={15}/>초기화</button>
         </aside>
         <Preparation />
+        <details id="doc-archive" hidden>
+          <summary>기존 파일</summary>
+          {['plan', 'reply', 'gallery'].map(scope => <DocumentShelf scope={scope} compact />)}
+        </details>
         <TodoBoard />
         <PlanBoard />
         <section id="reply-panel" aria-label="모바일 청첩장 응답" hidden>
           <h2>모바일 청첩장 응답</h2>
-          <DocumentShelf scope="reply" compact />
           <dl class="totals">
             {totals.map(([id, title, unit]) => (
               <div>
@@ -234,6 +237,8 @@ const totals = [
   .when { margin: 5px 0 12px; }
   .note { white-space: pre-wrap; margin-top: 12px; padding: 15px; background: #f6f3ed; border-radius: 6px; }
   details { margin-bottom: 18px; border-block: 1px solid var(--line); color: var(--subtle); }
+  #dashboard:not([data-view="prep-panel"]) #doc-archive { display: none; }
+  #doc-archive { margin-top: 24px; border-bottom: none; }
   summary { font-weight: 500; padding-block: 12px; font-size: 14px; }
   details article { padding: 12px 0 16px; border-top: 1px solid var(--line); font-size: 14px; }
   details article .note { margin-top: 6px; padding: 10px 12px; }

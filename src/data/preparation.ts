@@ -1,6 +1,6 @@
 import { wedding } from './wedding.ts'
 
-export const phases = ['먼저 확인할 일', '3월부터 4월까지', '본식 전 최종 확인', '필요할 때만'] as const
+export const phases = ['예약과 계약', '미리 준비할 일', '3월', '3~4월', '5월', '본식 당일'] as const
 export type PrepField = {
   key: string
   label: string
@@ -12,7 +12,8 @@ export type PrepTask = {
   id: string
   title: string
   infoTitle?: string
-  phase: 0 | 1 | 2 | 3
+  phase: 0 | 1 | 2 | 3 | 4 | 5
+  optional?: boolean
   fields: PrepField[]
   steps: [key: string, text: string, when?: string][]
   due?: string
@@ -96,7 +97,36 @@ export const tasks: PrepTask[] = [
     ],
   },
   {
-    id: 'trip', title: '신혼여행', phase: 0, infoTitle: '여행 일정과 예약 정보',
+    id: 'hair', title: '헤어 변형', phase: 0, optional: true, infoTitle: '출장 예약과 스타일',
+    fields: [
+      { key: 'shop', label: '출장 업체' },
+      { key: 'looks', label: '희망 스타일' },
+      { key: 'date', label: '예약일', type: 'date' },
+      { key: 'time', label: '시작 시간', type: 'time' },
+      { key: 'hours', label: '진행 시간', placeholder: '예상 소요 시간' },
+      { key: 'second', label: '본식 2부 진행 여부' },
+      ...vendorExtras,
+    ],
+    steps: [
+      ['visit', '촬영일이 정해지면 {studio}에 외부 출장 가능 여부 문의하기'],
+      ['second', '본식 2부 헤어 변형은 별도로 결정하기'],
+    ],
+  },
+  {
+    id: 'snap', title: '아이폰 스냅', phase: 0, optional: true, infoTitle: '스냅 촬영 계약과 일정',
+    fields: [
+      { key: 'vendor', label: '촬영 업체' },
+      { key: 'package', label: '촬영 구성', placeholder: '사진·영상, 촬영 범위' },
+      { key: 'time', label: '촬영 시작 시간', type: 'time' },
+      { key: 'delivery', label: '파일 수령일', type: 'date' },
+      ...vendorExtras,
+    ],
+    steps: [
+      ['decide', '당일 사진과 짧은 영상이 꼭 필요한 경우에만 검토하기'],
+    ],
+  },
+  {
+    id: 'trip', title: '신혼여행', phase: 1, infoTitle: '여행 일정과 예약 정보',
     fields: [
       { key: 'destination', label: '여행지' },
       { key: 'hotel', label: '숙소' },
@@ -111,7 +141,19 @@ export const tasks: PrepTask[] = [
     ],
   },
   {
-    id: 'meeting', title: '상견례', phase: 0, infoTitle: '상견례 예약 정보',
+    id: 'home', title: '신혼집·혼수', phase: 1, infoTitle: '입주 계획과 혼수 예산',
+    fields: [
+      { key: 'move', label: '이사 계획', placeholder: '이사 여부와 지역' },
+      { key: 'date', label: '입주 예정일', type: 'date' },
+      { key: 'budget', label: '혼수 예산 (원)', type: 'number' },
+      { key: 'goods', label: '필요한 가전·가구' },
+    ],
+    steps: [
+      ['move', '이사할지 먼저 결정하기', '지금'],
+    ],
+  },
+  {
+    id: 'meeting', title: '상견례', phase: 2, infoTitle: '상견례 예약 정보',
     fields: [
       { key: 'place', label: '장소' },
       { key: 'people', label: '참석 인원 (명)', type: 'number' },
@@ -125,19 +167,7 @@ export const tasks: PrepTask[] = [
     ],
   },
   {
-    id: 'home', title: '신혼집·혼수', phase: 0, infoTitle: '입주 계획과 혼수 예산',
-    fields: [
-      { key: 'move', label: '이사 계획', placeholder: '이사 여부와 지역' },
-      { key: 'date', label: '입주 예정일', type: 'date' },
-      { key: 'budget', label: '혼수 예산 (원)', type: 'number' },
-      { key: 'goods', label: '필요한 가전·가구' },
-    ],
-    steps: [
-      ['move', '이사할지 먼저 결정하기', '지금'],
-    ],
-  },
-  {
-    id: 'guests', title: '하객 명단', phase: 1, infoTitle: '예상 인원과 전달 기한',
+    id: 'guests', title: '하객 명단', phase: 2, infoTitle: '예상 인원과 전달 기한',
     fields: [
       { key: 'guarantee', label: '성인 보증 인원 (명)', type: 'number' },
       { key: 'deadline', label: '최종 전달 기한', type: 'date' },
@@ -150,7 +180,7 @@ export const tasks: PrepTask[] = [
     ],
   },
   {
-    id: 'cards', title: '청첩장', phase: 1, infoTitle: '주문과 발송 일정',
+    id: 'cards', title: '청첩장', phase: 2, infoTitle: '주문과 발송 일정',
     fields: [
       { key: 'printer', label: '제작 업체' },
       { key: 'copies', label: '주문 수량 (부)', type: 'number' },
@@ -165,7 +195,22 @@ export const tasks: PrepTask[] = [
     ],
   },
   {
-    id: 'suit', title: '신랑 예복', phase: 1, infoTitle: '예복 계약과 피팅 일정',
+    id: 'ceremony', title: '식순·역할', phase: 2, infoTitle: '식순과 담당자',
+    fields: [
+      { key: 'order', label: '본식 순서' },
+      { key: 'deadline', label: '식순 전달일', type: 'date' },
+      { key: 'host', label: '사회자' },
+      { key: 'song', label: '축가 담당' },
+      { key: 'groomDesk', label: '신랑 측 축의대' },
+      { key: 'brideDesk', label: '신부 측 축의대' },
+    ],
+    steps: [
+      ['host', '사회자 정하기', '3월부터'], ['song', '축가 담당 정하기', '3월부터'],
+      ['desk', '축의대 담당 정하기', '3월부터'], ['order', '본식 식순 확정하기', '5월'],
+    ],
+  },
+  {
+    id: 'suit', title: '신랑 예복', phase: 3, infoTitle: '예복 계약과 피팅 일정',
     fields: [
       { key: 'shop', label: '예복 업체' },
       { key: 'style', label: '예복 종류', placeholder: '대여·맞춤, 색상 등' },
@@ -180,7 +225,7 @@ export const tasks: PrepTask[] = [
     ],
   },
   {
-    id: 'hanbok', title: '혼주 한복', phase: 1, infoTitle: '한복 선택과 피팅 일정',
+    id: 'hanbok', title: '혼주 한복', phase: 3, infoTitle: '한복 선택과 피팅 일정',
     fields: [
       { key: 'shop', label: '한복 업체' },
       { key: 'groom', label: '신랑 측 어머님', placeholder: '착용 여부와 색상' },
@@ -196,7 +241,7 @@ export const tasks: PrepTask[] = [
     ],
   },
   {
-    id: 'formal', title: '혼주 정장', phase: 1, infoTitle: '정장 준비와 피팅 일정',
+    id: 'formal', title: '혼주 정장', phase: 3, infoTitle: '정장 준비와 피팅 일정',
     fields: [
       { key: 'shop', label: '정장 업체' },
       { key: 'style', label: '착용 계획', placeholder: '기존 정장·대여·맞춤' },
@@ -212,22 +257,7 @@ export const tasks: PrepTask[] = [
     ],
   },
   {
-    id: 'ceremony', title: '식순·역할', phase: 1, infoTitle: '식순과 담당자',
-    fields: [
-      { key: 'order', label: '본식 순서' },
-      { key: 'deadline', label: '식순 전달일', type: 'date' },
-      { key: 'host', label: '사회자' },
-      { key: 'song', label: '축가 담당' },
-      { key: 'groomDesk', label: '신랑 측 축의대' },
-      { key: 'brideDesk', label: '신부 측 축의대' },
-    ],
-    steps: [
-      ['host', '사회자 정하기', '3월부터'], ['song', '축가 담당 정하기', '3월부터'],
-      ['desk', '축의대 담당 정하기', '3월부터'], ['order', '본식 식순 확정하기', '5월'],
-    ],
-  },
-  {
-    id: 'tasting', title: '시식', phase: 2, infoTitle: '시식 예약 정보', due: '05-12', dueStep: 'visit',
+    id: 'tasting', title: '시식', phase: 4, infoTitle: '시식 예약 정보', due: '05-12', dueStep: 'visit',
     fields: [
       { key: 'place', label: '시식 장소' },
       { key: 'people', label: '방문 인원 (명)', type: 'number' },
@@ -239,7 +269,7 @@ export const tasks: PrepTask[] = [
     ],
   },
   {
-    id: 'family', title: '혼주 헤어·메이크업', phase: 2, infoTitle: '혼주별 예약 정보', due: '05-15', dueStep: 'apply',
+    id: 'family', title: '혼주 헤어·메이크업', phase: 4, infoTitle: '혼주별 예약 정보', due: '05-15', dueStep: 'apply',
     fields: [
       { key: 'shop', label: '예약 장소' },
       { key: 'replace', label: '인원 대체 여부' },
@@ -256,7 +286,7 @@ export const tasks: PrepTask[] = [
     ],
   },
   {
-    id: 'flowers', title: '부케', phase: 2, infoTitle: '부케 주문과 수령 정보',
+    id: 'flowers', title: '부케', phase: 4, infoTitle: '부케 주문과 수령 정보',
     fields: [
       { key: 'shop', label: '주문처', placeholder: '예식장 또는 꽃집' },
       { key: 'style', label: '꽃 종류·색감' },
@@ -269,7 +299,7 @@ export const tasks: PrepTask[] = [
     ],
   },
   {
-    id: 'route', title: '본식 동선', phase: 2, infoTitle: '이동 계획과 도착 시간',
+    id: 'route', title: '본식 동선', phase: 5, infoTitle: '이동 계획과 도착 시간',
     fields: [
       { key: 'changing', label: '드레스 착용 장소' },
       { key: 'transport', label: '이동 수단', placeholder: '예식장까지 타고 갈 차' },
@@ -277,34 +307,5 @@ export const tasks: PrepTask[] = [
       { key: 'arrival', label: '예식장 도착 시간', type: 'time' },
     ],
     steps: [],
-  },
-  {
-    id: 'hair', title: '헤어 변형', phase: 3, infoTitle: '출장 예약과 스타일',
-    fields: [
-      { key: 'shop', label: '출장 업체' },
-      { key: 'looks', label: '희망 스타일' },
-      { key: 'date', label: '예약일', type: 'date' },
-      { key: 'time', label: '시작 시간', type: 'time' },
-      { key: 'hours', label: '진행 시간', placeholder: '예상 소요 시간' },
-      { key: 'second', label: '본식 2부 진행 여부' },
-      ...vendorExtras,
-    ],
-    steps: [
-      ['visit', '촬영일이 정해지면 {studio}에 외부 출장 가능 여부 문의하기'],
-      ['second', '본식 2부 헤어 변형은 별도로 결정하기'],
-    ],
-  },
-  {
-    id: 'snap', title: '아이폰 스냅', phase: 3, infoTitle: '스냅 촬영 계약과 일정',
-    fields: [
-      { key: 'vendor', label: '촬영 업체' },
-      { key: 'package', label: '촬영 구성', placeholder: '사진·영상, 촬영 범위' },
-      { key: 'time', label: '촬영 시작 시간', type: 'time' },
-      { key: 'delivery', label: '파일 수령일', type: 'date' },
-      ...vendorExtras,
-    ],
-    steps: [
-      ['decide', '당일 사진과 짧은 영상이 꼭 필요한 경우에만 검토하기'],
-    ],
   },
 ]

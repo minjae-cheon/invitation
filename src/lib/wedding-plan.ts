@@ -18,6 +18,11 @@ export type PlanRow = {
 export type PlanContract = {
   venue: string
   date: string
+  time?: string
+  hall?: string
+  contact?: string
+  arrangements?: string
+  originalDate?: string
   adultPrice: number | null
   childPrice: number | null
   guarantee: number | null

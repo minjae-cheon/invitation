@@ -1,3 +1,4 @@
+import { resolveVenue } from './preparation'
 import { planCosts } from '../lib/plan-costs'
 import type { WeddingPlan } from '../lib/wedding-plan'
 
@@ -25,9 +26,9 @@ export function renderCosts(plan: WeddingPlan | null) {
   }
   if (!plan) return
   const { forecast, actual, groups, cards, order } = planCosts(plan)
-  const { venue, date, guarantee, adultPrice, childPrice, includeChildren, extraCopies } = plan.contract
+  const { venue, hall, date, time, guarantee, adultPrice, childPrice, includeChildren, extraCopies } = resolveVenue(plan.contract)
   const rule = includeChildren === null ? '소인 포함 여부 미정' : includeChildren ? '소인 포함' : '소인 제외'
-  set('cost-venue', [venue, date].filter(Boolean).join(' · '))
+  set('cost-venue', [venue, hall, date, time].filter(Boolean).join(' · '))
   const rates = document.getElementById('cost-rates')!
   for (const text of ['보증 ' + people(guarantee) + ' (' + rule + ')', '대인 ' + money(adultPrice), '소인 ' + money(childPrice)]) {
     const item = document.createElement('span')

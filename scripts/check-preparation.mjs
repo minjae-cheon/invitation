@@ -4,9 +4,9 @@ import { wedding } from '../src/data/wedding.ts'
 import { arrangeDocuments, nextDocumentLayout, validateDocumentName } from '../src/lib/document-layout.ts'
 import {
   checkTodo, describe, dueText, fieldValue, initialPrep, progress, removeMemo, removeTodo,
-  restoreTodos, saveMemo, saveTodo, setField, setPreparationDone, setTodoResult, setTodoSchedule, stepKey,
-  deadlineStatus, organizeRoute, seoulNow, timeline, todoMonth, toggle, withCompletion,
-  hasResult, routeField, setResultImages,
+  restoreTodos, saveMemo, saveTodo, setField, setTodoResult, setTodoSchedule, stepKey,
+  deadlineStatus, organizeRoute, seoulNow, timeline, todoMonth, toggle,
+  hasResult, routeField, setResultImages, groupReviews, orderedTodos, setTodoOrder,
 } from '../src/lib/preparation.ts'
 
 // The private object key stays stable when its visible label or position changes.
@@ -35,10 +35,19 @@ for (const key of ['venue', 'hall', 'date', 'time']) {
   assert.equal(venue.fields.find(field => field.key === key).placeholder, wedding[key])
 }
 assert.equal(new Set(tasks.map(t => t.id)).size, tasks.length)
-assert.deepEqual(tasks.filter(t => t.phase === 3).map(t => t.id), ['hair', 'snap'])
-const route = tasks.find(t => t.id === 'route')
-assert.equal(phases[2], '본식 전 최종 확인')
-assert.equal(tasks.filter(t => t.phase === 2).at(-1), route)
+assert.deepEqual(phases, ['예약과 계약', '미리 준비할 일', '3월', '3~4월', '5월', '본식 당일'])
+const groups = [
+  ['venue', 'studio', 'dress', 'makeup', 'hair', 'snap'],
+  ['trip', 'home'],
+  ['meeting', 'guests', 'cards', 'ceremony'],
+  ['suit', 'hanbok', 'formal'],
+  ['tasting', 'family', 'flowers'],
+  ['route'],
+]
+assert.deepEqual(tasks.map(t => t.id), groups.flat())
+assert.deepEqual(phases.map((_, i) => tasks.filter(t => t.phase === i).map(t => t.id)), groups)
+assert.deepEqual(tasks.filter(t => t.optional).map(t => t.id), ['hair', 'snap'])
+const route = tasks.at(-1)
 assert.deepEqual(route.fields.map(f => f.key), ['changing', 'transport', 'departure', 'arrival'])
 assert.deepEqual(route.steps, [])
 assert.deepEqual(tasks.filter(t => t.due).map(t => t.due), ['05-12', '05-15'])
@@ -54,59 +63,42 @@ assert.equal(initialPrep().guarantee, null)
 assert.equal(initialPrep(new URLSearchParams({ guarantee: '-2' })).guarantee, null)
 assert.equal(describe('{studio} · {venue} · 보증{guarantee}', data, '예식장'), '예시 작가 · 예식장 · 보증 80명')
 for (const task of tasks) for (const [, line] of task.steps) assert(!describe(line, data, '홀').includes('{'))
-assert.equal(progress(data).total, 17)
-assert.equal(progress(data).completed, 0)
-assert.deepEqual(data.completed, [])
+assert(!Object.hasOwn(data, 'completed'))
+assert.deepEqual(Object.keys(progress(data)), ['items'])
 data.checked = toggle(data.checked, keys[0], true)
 assert.equal(progress(data).items[0].next[0], venue.steps[1][0])
-assert.equal(progress(data).completed, 0)
-data.checked = keys
-assert.equal(progress(data).completed, 0)
 
-// Preserve v1 auto-completions once, before any edits to the checklist.
+// Category order and visibility are independent of to-do checks or legacy completion flags.
 const legacy = { ...data, checked: keys.map(key => oldRouteIds[key] ?? key), skipped: ['hair', 'snap', venue.id] }
-delete legacy.completed
 const upgraded = organizeRoute(legacy)
-assert(!Object.hasOwn(legacy, 'completed'))
-assert.equal(progress(upgraded).completed, 17)
-assert.equal(progress(upgraded).items.filter(item => item.skipped).length, 2)
+assert(!Object.hasOwn(upgraded, 'completed'))
+assert.deepEqual(progress(upgraded).items.map(item => item.task.id), groups.flat())
+assert.deepEqual(progress(upgraded).items.filter(item => item.skipped).map(item => item.task.id), ['hair', 'snap'])
 assert(progress(upgraded).items.every(item => item.todos.every(todo => todo.checked)))
-assert.deepEqual(organizeRoute({ ...legacy, checked: ['venue.contract', 'venue.options', 'venue.parking'] }).completed, ['venue'])
+assert(progress(upgraded).items.every(item => !Object.hasOwn(item, 'done')))
 checkTodo(upgraded, venue, keys[0], false)
-assert.equal(progress(upgraded).completed, 17)
 assert.equal(progress(upgraded).items[0].next[0], venue.steps[0][0])
-checkTodo(upgraded, venue, keys[0], true)
-const checkedBeforeReopening = [...upgraded.checked]
-setPreparationDone(upgraded, venue, false)
-assert.equal(progress(withCompletion(JSON.parse(JSON.stringify(upgraded)))).completed, 16)
-assert.deepEqual(upgraded.checked, checkedBeforeReopening)
+const prior = organizeRoute({ ...upgraded, completed: ['venue', 'studio'] })
+assert.deepEqual(progress(prior), progress(upgraded))
+checkTodo(prior, venue, keys[0], true)
+assert.deepEqual(prior.completed, ['venue', 'studio'])
 
-// Completing a booking without any steps is allowed. New follow-ups stay on the agenda.
+// Empty categories still accept new follow-ups.
 const booking = initialPrep()
 for (const [step] of venue.steps) removeTodo(booking, venue, stepKey(venue, step))
-setPreparationDone(booking, venue, true)
-setPreparationDone(booking, venue, true)
-assert.deepEqual(booking.completed, [venue.id])
-assert.equal(progress(booking).items[0].done, true)
+assert.equal(progress(booking).items[0].todos.length, 0)
 const followUp = saveTodo(booking, venue, '최종 인원 전달')
 setTodoSchedule(booking, venue, followUp, '2027-05-01', '')
 setTodoResult(booking, venue, followUp, '담당자 확인 중')
-assert.equal(progress(booking).completed, 1)
 const pending = timeline(booking).find(e => e.todo.id === followUp)
 assert(!pending.skipped && !pending.todo.checked)
 assert.equal(pending.todo.date, '2027-05-01')
-setPreparationDone(booking, venue, false)
-assert.equal(progress(booking).completed, 0)
-assert.deepEqual(timeline(booking).find(e => e.todo.id === followUp).todo, pending.todo)
-
+assert.equal(pending.todo.result, '담당자 확인 중')
 const optional = tasks.find(t => t.id === 'hair')
-setPreparationDone(booking, optional, true)
-assert(progress(booking).items.find(i => i.task === optional).done)
-assert.equal(progress(booking).completed, 0)
-booking.skipped = [optional.id]
-assert.equal(progress(booking).items.find(i => i.task === optional).done, false)
+booking.skipped = toggle(booking.skipped, optional.id, true)
 assert(timeline(booking).find(e => e.task === optional).skipped)
-assert.throws(() => setPreparationDone(booking, optional, true), /생략/)
+booking.skipped = toggle(booking.skipped, optional.id, false)
+assert(!timeline(booking).find(e => e.task === optional).skipped)
 
 assert.equal(dueText('2027-05-12', '2027-05-11'), '1일 남음')
 assert.equal(dueText('2027-05-12', '2027-05-12'), '오늘 마감')
@@ -205,7 +197,6 @@ assert.equal(item(studio).todos[0].text, '촬영일 조정')
 assert(item(studio).todos[0].edited && item(studio).todos[0].checked)
 for (const todo of item(studio).todos) removeTodo(draft, studio, todo.id)
 assert.equal(item(studio).todos.length, 0)
-assert.equal(item(studio).done, false)
 assert.equal(item(studio).count, 0)
 assert(item(studio).canRestore)
 assert.throws(() => checkTodo(draft, studio, original, true))
@@ -213,13 +204,13 @@ assert.throws(() => setTodoResult(draft, studio, original, '숨긴 할 일'))
 const todo = saveTodo(draft, studio, '휴가 신청')
 assert.equal(item(studio).next[1], '휴가 신청')
 checkTodo(draft, studio, todo, true)
-assert(item(studio).done)
-assert.equal(progress(draft).completed, 1)
+assert.equal(item(studio).count, 1)
+assert.equal(item(studio).next, undefined)
 const same = saveTodo(draft, studio, '휴가 신청')
 setTodoResult(draft, studio, todo, '첫 번째 신청')
 setTodoResult(draft, studio, same, '두 번째 신청')
 assert.deepEqual(item(studio).todos.map(t => t.result), ['첫 번째 신청', '두 번째 신청'])
-assert.equal(progress(draft).completed, 0)
+assert.equal(item(studio).next[0], same.slice(studio.id.length + 1))
 assert.equal(saveTodo(draft, studio, '휴가 확인', todo), todo)
 assert.deepEqual(item(studio).todos.map(t => t.checked), [true, false])
 assert.throws(() => removeTodo(draft, guests, todo))
@@ -278,7 +269,7 @@ assert.equal(routeEntry('route.saved').result, '예약했어요')
 assert(routeEntry('route.saved').checked)
 assert.equal(fieldValue(routeDraft, route, 'arrival'), '09:30')
 assert.equal(progress(routeDraft).items.find(row => row.task === route).memos[0].text, '동선 확인')
-assert.deepEqual(routeDraft.completed, ['route'])
+assert(!Object.hasOwn(routeDraft, 'completed'))
 assert.deepEqual(organizeRoute(routeDraft), routeDraft)
 assert.deepEqual(organizeRoute({ ...previousRoute, completed: ['dress'] }).completed, ['dress'])
 restoreTodos(routeDraft, tasks.find(t => t.id === 'makeup'))
@@ -424,4 +415,43 @@ assert.deepEqual(timeline(JSON.parse(JSON.stringify(schedule))), timeline(schedu
 removeTodo(schedule, venue, event)
 assert.equal(entry(event), undefined)
 assert(!JSON.stringify(schedule).includes(event))
-console.log('Verified independent preparation completion, v1 compatibility, venue, fields, timeline, edits, restored checks and deadlines')
+// Presentation-only ordering is independent of deadlines, IDs and photo references.
+const orderData = initialPrep()
+const one = saveTodo(orderData, venue, '블로그에 웨딩홀 계약 후기 작성')
+const unrelated = saveTodo(orderData, venue, '주차 안내 받기')
+const two = saveTodo(orderData, venue, '카페에 후기 올리기')
+const three = saveTodo(orderData, venue, '리뷰 링크 전달')
+const otherReview = saveTodo(orderData, studio, '촬영 후기 작성')
+setTodoSchedule(orderData, venue, one, '2027-02-03', '17:00')
+setTodoSchedule(orderData, venue, two, '2027-04-13', '')
+setTodoResult(orderData, venue, two, '승인 완료')
+checkTodo(orderData, venue, two, true)
+setResultImages(orderData, venue, two, [a])
+const chronological = timeline(orderData)
+assert.deepEqual(orderedTodos(orderData), chronological)
+const ids = list => list.map(e => e.todo.id)
+const reviewSets = data => groupReviews(orderedTodos(data)).filter(g => g.length > 1).map(ids)
+assert.deepEqual(reviewSets(orderData), [[one, two, three]])
+const previousOrder = ids(chronological)
+const requested = [three, two, one, unrelated, 'venue.contract']
+setTodoOrder(orderData, requested)
+assert.deepEqual(timeline(orderData), chronological)
+assert.deepEqual(reviewSets(orderData), [[three, two, one]])
+assert.deepEqual(ids(orderedTodos(orderData)).filter(id => requested.includes(id)), requested)
+assert.deepEqual(orderedTodos(JSON.parse(JSON.stringify(orderData))), orderedTodos(orderData))
+for (const [index, id] of previousOrder.entries()) {
+  if (!requested.includes(id)) assert.equal(orderData.todoOrder[index], id)
+}
+assert.throws(() => setTodoOrder(orderData, [one, one]))
+assert.throws(() => setTodoOrder(orderData, [one, 'unknown']))
+assert.deepEqual(ids(orderedTodos(orderData)).filter(id => requested.includes(id)), requested)
+setTodoOrder(orderData, [two, three, one])
+saveTodo(orderData, venue, '리뷰 등록 확인', two)
+assert.deepEqual(reviewSets(orderData), [[two, three, one]])
+const more = saveTodo(orderData, venue, '식권 단가 확인')
+assert.equal(orderedTodos(orderData).at(-1).todo.id, more)
+removeTodo(orderData, venue, two)
+assert(!orderData.todoOrder.includes(two))
+assert.deepEqual(reviewSets(orderData), [[three, one]])
+assert(orderedTodos(orderData).some(e => e.todo.id === otherReview))
+console.log('Verified chronological preparation categories, v1 compatibility, venue, fields, timeline, edits, restored checks, deadlines, manual order and review groups')

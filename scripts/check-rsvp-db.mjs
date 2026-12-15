@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { tasks } from '../src/data/preparation.ts'
 import {
-  checkTodo, progress, removeTodo, saveMemo, saveTodo, setField, setPreparationDone,
-  setTodoResult, setTodoSchedule, withCompletion,
+  checkTodo, progress, removeTodo, saveMemo, saveTodo, setField,
+  setTodoResult, setTodoSchedule,
 } from '../src/lib/preparation.ts'
 
 // Everything runs in memory. Supply only the Supabase objects used by setup.sql.
@@ -462,7 +462,7 @@ async function check(upgrade) {
     // RSVP edits, sheet imports and re-running setup leave shared preparation data intact.
     assert.deepEqual(await getPrep(), savedPrep)
     // Additional fields and lists fit the installed v1 schema. No new SQL is required.
-    const partnerPrep = withCompletion(structuredClone(savedPrep.prep))
+    const partnerPrep = structuredClone(savedPrep.prep)
     const studio = tasks.find(task => task.id === 'studio')
     const guests = tasks.find(task => task.id === 'guests')
     setField(partnerPrep, studio, 'studio', '예시')
@@ -476,7 +476,6 @@ async function check(upgrade) {
     setTodoResult(partnerPrep, studio, 'studio.schedule', '일정 확인함')
     saveMemo(partnerPrep, studio, '두 번째 메모')
     saveMemo(partnerPrep, guests, '인원 확인 중')
-    setPreparationDone(partnerPrep, studio, true)
     partnerPrep.documentLayouts = { venue: [['venue/00000000-0000-4000-8000-000000000001.pdf', '홀 계약서.pdf']] }
     const revisedPrep = await savePrep(savedPrep.revision, partnerPrep)
     assert.equal(revisedPrep.revision, 2)
@@ -497,7 +496,7 @@ async function check(upgrade) {
     const shared = await getPrep()
     assert.deepEqual(shared, revisedPrep)
     const studioItem = progress(shared.prep).items.find(item => item.task.id === 'studio')
-    assert.equal(studioItem.done, true)
+    assert(!Object.hasOwn(studioItem, 'done'))
     assert(studioItem.todos.some(t => !t.checked))
     const sharedTodo = studioItem.todos.find(t => t.id === extra)
     assert.equal(sharedTodo.checked, true)

@@ -1,0 +1,84 @@
+---
+import { tasks } from '../data/preparation'
+
+interface Props { inline?: boolean }
+const { inline = false } = Astro.props
+const venue = tasks.find(task => task.id === 'venue')!
+const id = (name: string) => inline ? undefined : 'contract-' + name
+const primary = [
+  ['guarantee', '보증 인원', '명'], ['adultPrice', '대인 식대', '원'],
+  ['rent', '대관료', '원'], ['prepaid', '계약금·기납부액', '원'],
+]
+const other = [['childPrice', '소인 식대', '원'], ['extras', '기타 비용', '원'], ['discount', '할인액', '원']]
+---
+<div class="contract-fields">
+  <div class="event">
+    {venue.fields.map(({ key, label, type = 'text', placeholder }) => (<>
+      <label class:list={{ wide: key === 'arrangements' }}>{label}
+        <input id={id(key)} name={key} type={type} placeholder={key === 'arrangements' ? placeholder : undefined}
+          maxlength={type === 'text' || type === 'tel' ? 200 : undefined}/>
+      </label>
+      {key === 'time' && <p data-original-date hidden></p>}
+    </>))}
+  </div>
+  {[primary, other].map((group, i) => (
+    <div class="amounts" id={inline && i ? 'venue-extra' : undefined} hidden={inline && i === 1}>
+      {group.map(([name, label, unit]) => (
+        <label>{label}
+          <span>
+            <input id={id(name)} name={name} inputmode="numeric" data-label={label} placeholder="미정"/>
+            <b>{unit}</b>
+          </span>
+        </label>
+      ))}
+      {i === 1 && (
+        <label>소인 보증 인원 포함
+          <select id={id('includeChildren')} name="includeChildren">
+            <option value="">미정</option><option value="false">미포함</option><option value="true">포함 (1명)</option>
+          </select>
+        </label>
+      )}
+    </div>
+  ))}
+  {!inline && (
+    <div class="copies">
+      <label>청첩장 여분
+        <span>
+          <input id={id('extraCopies')} name="extraCopies" inputmode="numeric" data-label="청첩장 여분" placeholder="미정"/>
+          <b>부</b>
+        </span>
+      </label>
+      <p>실물 청첩장 주문 수량에 여분을 더해요.</p>
+    </div>
+  )}
+</div>
+
+<style>
+  .contract-fields { container-type: inline-size; min-width: 0; }
+  .event, .amounts, .copies {
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px 10px; align-items: end;
+  }
+  .event { border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+  [data-original-date] { grid-column: 1/-1; color: var(--subtle); font-size: 12px; overflow-wrap: anywhere; }
+  .amounts { margin-top: 12px; }
+  .copies { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .copies p { font-size: 12px; color: var(--subtle); align-self: center; }
+  label { min-width: 0; font-size: 13px; color: var(--subtle); }
+  label span { display: block; position: relative; }
+  input, select { display: block; margin-top: 4px; width: 100%; }
+  input { padding-inline: 7px; }
+  input[inputmode=numeric] { text-align: right; padding-inline-end: 28px; font-variant-numeric: tabular-nums; }
+  :global(#organizer) input[aria-invalid=true] { border-color: var(--wine); }
+  b { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font-weight: 400; pointer-events: none; }
+  @container (min-width: 665px) {
+    .event, .amounts { grid-template-columns: repeat(4,minmax(0,1fr)); column-gap: 16px; }
+    .wide { grid-column: span 3; }
+    input { padding-inline-start: 11px; }
+  }
+  @container (max-width: 325px) {
+    .event { grid-template-columns: minmax(0,1fr); gap: 9px; }
+  }
+  @container (max-width: 288px) {
+    .amounts, .copies { grid-template-columns: minmax(0,1fr); gap: 9px; }
+  }
+</style>

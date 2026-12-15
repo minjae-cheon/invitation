@@ -80,7 +80,7 @@ export function setupSource(current: () => PlanSnapshot | null, commit: (plan: W
       el('plan-input').hidden = true
       el('plan-preview').hidden = false
       el('plan-preview-count').textContent = '두 관리자에게 보이는 명단과 정산 내역을 지울까요?'
-      el('plan-disclosure').textContent = '하객 명단에서 직접 편집한 내용과 계약 정보도 삭제돼요. 구글 시트 원본과 모바일 청첩장 응답은 그대로 남아요.'
+      el('plan-disclosure').textContent = '하객 명단과 함께 웨딩홀 계약 정보도 삭제돼요. 예식 일시, 담당자 연락처와 정산 금액이 포함돼요. 계약서 파일, 구글 시트 원본, 모바일 청첩장 응답은 그대로 남아요.'
       apply.disabled = false
     }
     modal.showModal()
@@ -106,7 +106,7 @@ export function setupSource(current: () => PlanSnapshot | null, commit: (plan: W
         (data.incomplete ? '입력이 덜 된 ' + data.incomplete + '건은 예상에서 빠져요. ' : '') + '모바일 청첩장 응답은 유지돼요.'
       el('plan-disclosure').textContent = demo
         ? '이 화면에서만 명단과 비용을 확인해요. 가상 응답은 숨기고 이 탭에서 보낸 응답만 비교해요. 새로고침하면 초기화돼요.'
-        : '하객명, 초대·참석 정보, 축의금과 계약 금액이 관리자 전용 DB에 저장돼요. 원본 파일과 링크, 비고, 담당자 연락처는 저장하지 않아요.'
+        : '하객명, 초대·참석 정보, 축의금과 계약 금액이 관리자 전용 DB에 저장돼요. 원본 파일과 링크, 시트의 비고·연락처는 가져오지 않아요. 계약 정보에 직접 적은 연락처는 유지돼요.'
       feedback.textContent = ''
       preview = plan
       el('plan-replace').hidden = demo || !before

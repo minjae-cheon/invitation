@@ -1,8 +1,9 @@
 ---
-import { Plus, Pencil, Trash, ArrowUpRight, RotateCcw, CalendarDays, ChevronDown, NotebookPen, Check, X, ImagePlus, Image as Photo } from '@lucide/astro'
+import { Plus, Pencil, Trash, ArrowUpRight, RotateCcw, CalendarDays, ChevronDown, NotebookPen, Check, X, ImagePlus, Image as Photo, ListOrdered } from '@lucide/astro'
 import { tasks } from '../data/preparation'
 import { resultLimit } from '../lib/preparation'
 import DocumentShelf from './DocumentShelf.astro'
+import TodoOrder from './TodoOrder.astro'
 const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 있음'], ['all','전체']]
 ---
 <section id="todo-panel" aria-label="할 일" hidden>
@@ -26,6 +27,10 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
       <div></div>
     </details>
     <p id="todo-status" role="status"></p>
+    <div class="ordering">
+      <button type="button" id="todo-sort" hidden>마감일순 보기</button>
+      <button type="button" id="todo-order" aria-haspopup="dialog" hidden><ListOrdered size={16}/>순서 편집</button>
+    </div>
   </div>
   <p id="todo-failure" role="alert"></p>
   <div id="todo-list"></div>
@@ -40,6 +45,20 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
       <h3><CalendarDays size={18} stroke-width={1.5}/><span></span><small></small></h3>
       <ul></ul>
     </section>
+  </template>
+  <template id="todo-reviews">
+    <li>
+      <details data-reviews>
+        <summary>
+          <NotebookPen size={17}/>
+          <span>웨딩홀 후기 쓰기</span>
+          <small></small>
+          <ChevronDown size={16}/>
+        </summary>
+        <ul></ul>
+        <button type="button" data-review-order aria-haspopup="dialog"><ListOrdered size={15}/>후기 순서 편집</button>
+      </details>
+    </li>
   </template>
   <template id="todo-entry">
     <li data-todo>
@@ -126,6 +145,8 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
   </form>
 </dialog>
 
+<TodoOrder/>
+
 <style>
   header, .bar, .views, .tools, h3, [data-todo] label, button, summary, .tips, footer {
     display: flex; align-items: center; gap: 8px;
@@ -135,11 +156,15 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
   button:focus-visible, summary:focus-visible, li { scroll-margin-top: calc(var(--admin-offset) + 16px); }
   #todo-count { font: 400 13px/1.6 var(--sans); color: var(--subtle); margin-left: 4px; vertical-align: middle; }
   .bar { border-bottom: 1px solid var(--line); }
+  :global([data-doc-scope][hidden]) + .bar { margin-top: 14px; }
   .views { flex: none; white-space: nowrap; gap: clamp(16px,3vw,32px); }
   .views button { color: var(--subtle); min-height: 60px; margin-bottom: -1px; border-bottom: 2px solid transparent; }
   .views [aria-pressed=true] { color: var(--wine); font-weight: 550; border-color: currentColor; }
   #todo-panel #todo-category { width: clamp(184px,40%,204px); }
   .tools { justify-content: flex-end; gap: 2px 18px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; color: var(--subtle); }
+  .ordering { display: flex; align-items: center; gap: 16px; }
+  .ordering button, [data-review-order] { gap: 5px; font-size: 13px; }
+  #todo-sort { color: var(--subtle); }
   #todo-removed { margin-right: auto; }
   summary { min-height: 42px; list-style: none; color: var(--wine); font-size: 13px; }
   summary::-webkit-details-marker { display: none; }
@@ -152,6 +177,20 @@ const filters = [['open','남은 일'], ['done','완료'], ['recorded','결과 �
   h3 :global(svg) { color: var(--wine); }
   h3 small { margin-left: auto; color: var(--subtle); font: 400 12px/1.6 var(--sans); }
   ul { border-top: 1px solid var(--line); }
+  [data-reviews] { border-bottom: 1px solid var(--line); }
+  [data-reviews] summary { min-height: 54px; gap: 10px; font-size: 14px; cursor: pointer; padding-right: 8px; }
+  [data-reviews] summary span { color: var(--ink); font-weight: 500; }
+  [data-reviews] small { display: flex; flex-wrap: wrap; justify-content: end; gap: 0 8px; margin-left: auto; color: var(--subtle); font-size: 12px; white-space: nowrap; }
+  [data-reviews] small[data-urgent] { color: #9a3f29; font-weight: 500; }
+  [data-reviews] :global(svg) { flex: none; }
+  [data-reviews][open] summary :global(svg:last-child) { transform: rotate(180deg); }
+  [data-reviews] ul { margin-left: 9px; padding-left: 14px; border-left: 2px solid var(--line); }
+  [data-review-order] { margin-left: auto; margin-right: 8px; }
+  @container (max-width: 390px) {
+    [data-reviews] summary { gap: 6px; padding-right: 0; }
+    [data-reviews] summary span { flex: none; }
+    [data-reviews] ul { margin-left: 2px; padding-left: 6px; }
+  }
   [data-todo] {
     display: grid; grid-template-columns: minmax(0,1fr) 126px 132px 104px 42px 42px;
     align-items: center; border-bottom: 1px solid var(--line); padding-block: 6px;

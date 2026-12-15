@@ -35,17 +35,18 @@ export type Preparation = {
   notes: Record<string, string>
   studio: string
   guarantee: number | null
-  // Absent in legacy snapshots that inferred completion from the checklist.
+  // Preserve this field in old snapshots. Only individual to-dos use check marks now.
   completed?: string[]
   details?: Record<string, TaskDetails>
   documentLayouts?: Record<string, DocumentLayout>
+  todoOrder?: string[]
 }
 export type PrepSnapshot = { revision: number; updated_at: string | null; prep: Preparation | null }
 
 export function initialPrep(params = new URLSearchParams()): Preparation {
   const headcount = params.get('guarantee') ?? ''
   return {
-    version: 1, checked: [], skipped: [], notes: {}, completed: [],
+    version: 1, checked: [], skipped: [], notes: {},
     studio: (params.get('studio') ?? '').trim().slice(0, 40),
     guarantee: /^\d{1,5}$/.test(headcount) ? Number(headcount) : null,
   }
@@ -242,6 +243,7 @@ export function removeTodo(data: Preparation, task: PrepTask, id: string) {
     extra.removed = toggle(extra.removed ?? [], id, true)
   } else {
     extra.todos = extra.todos?.filter(entry => entry.id !== id)
+    if (data.todoOrder) data.todoOrder = data.todoOrder.filter(key => key !== id)
     delete extra.schedules?.[id]
     delete extra.results?.[id]
     delete extra.resultImages?.[id]
@@ -284,38 +286,12 @@ export function removeMemo(data: Preparation, task: PrepTask, id: string) {
   }
 }
 
-// Freeze the old checklist-derived statuses before the first edit. Merely
-// opening a shared record never writes to the server or advances its revision.
-function completedIds(data: Preparation, checklist = tasks) {
-  if (Array.isArray(data.completed)) return data.completed
-  return checklist.filter(task => {
-    const todos = taskTodos(data, task)
-    return todos.length > 0 && todos.every(todo => todo.checked)
-  }).map(task => task.id)
-}
-
-export function withCompletion(data: Preparation): Preparation {
-  return { ...data, completed: completedIds(data) }
-}
-
 // Only these built-in steps moved. The itinerary, its notes, and any tasks the
 // couple added there keep their original storage keys.
 const routeMoves = [['venue', 'arrival'], ['dress', 'change'], ['makeup', 'finish']] as const
 
 export function organizeRoute(data: Preparation): Preparation {
   const next = structuredClone(data)
-  if (!Array.isArray(next.completed)) {
-    // Older snapshots inferred progress from the checklist. Freeze it against
-    // the old sections before a new step can reopen a completed booking.
-    const previous = structuredClone(tasks)
-    const route = previous.find(task => task.id === 'route')!
-    for (const [scope, key] of routeMoves) {
-      const { steps } = previous.find(task => task.id === scope)!
-      const index = steps.findIndex(([step]) => step === key)
-      if (index >= 0) route.steps.push(...steps.splice(index, 1))
-    }
-    next.completed = completedIds(next, previous)
-  }
   const from = next.details?.route
   for (const [scope, key] of routeMoves) {
     const old = 'route.' + key
@@ -339,30 +315,19 @@ export function organizeRoute(data: Preparation): Preparation {
   return next
 }
 
-export function setPreparationDone(data: Preparation, task: PrepTask, done: boolean) {
-  if (task.phase === 3 && data.skipped.includes(task.id)) {
-    throw new Error('생략한 항목은 다시 검토한 뒤 완료할 수 있어요.')
-  }
-  data.completed = toggle(completedIds(data), task.id, done)
-}
-
 export function progress(data: Preparation) {
-  const marked = completedIds(data)
   const items = tasks.map(task => {
     const todos = taskTodos(data, task)
     const memos = taskMemos(data, task)
-    const optional = task.phase === 3
+    const optional = !!task.optional
     const skipped = optional && data.skipped.includes(task.id)
     const count = todos.filter(todo => todo.checked).length
-    const done = !skipped && marked.includes(task.id)
     const canRestore = !!data.details?.[task.id]?.removed?.length
     const todo = todos.find(todo => !todo.checked)
     const next: PrepTask['steps'][number] | undefined = todo && [todo.id.slice(task.id.length + 1), todo.text, todo.date ?? todo.when]
-    return { task, optional, skipped, done, next, count, todos, memos, canRestore }
+    return { task, optional, skipped, next, count, todos, memos, canRestore }
   })
-  const core = items.filter(item => !item.optional)
-  const completed = core.filter(item => item.done).length
-  return { items, completed, total: core.length }
+  return { items }
 }
 
 // Sort suggested windows within the undated list without inventing deadlines.
@@ -402,6 +367,45 @@ export function timeline(data: Preparation) {
     if (a.when === '지금' && b.when === '지금') return (firstChecks[a.id] ?? 3) - (firstChecks[b.id] ?? 3)
     return hintOrder(a).localeCompare(hintOrder(b))
   })
+}
+
+type Entry = ReturnType<typeof timeline>[number]
+
+// Keep the timeline chronological for reminders. Only the two checklists use
+// this order. Newly added rows follow the existing list until moved.
+export function orderedTodos(data: Preparation, agenda = timeline(data)) {
+  if (!data.todoOrder?.length) return agenda
+  const rank = new Map(data.todoOrder.map((id, i) => [id, i]))
+  const position = ({ todo }: Entry) => rank.get(todo.id) ?? rank.size
+  return [...agenda].sort((a, b) => position(a) - position(b))
+}
+
+// An inline checklist, review group or filtered board can move just its own
+// rows. Leave the slots occupied by all other categories and filters alone.
+export function setTodoOrder(data: Preparation, ids: string[]) {
+  const selected = new Set(ids)
+  let index = 0
+  const order = orderedTodos(data).map(({ todo }) => selected.has(todo.id) ? ids[index++] : todo.id)
+  if (ids.length < 2 || selected.size !== ids.length || index !== ids.length) {
+    throw new Error('목록이 바뀌었어요. 할 일 순서를 다시 확인해 주세요.')
+  }
+  data.todoOrder = order
+}
+
+// Fold the venue's multi-part review event at the first matching task. Its
+// steps retain their own IDs, schedules, results, photos and completion flags.
+export function groupReviews(entries: Entry[]) {
+  const reviews: Entry[] = []
+  const groups: Entry[][] = []
+  for (const entry of entries) {
+    if (entry.task.id === 'venue' && /후기|리뷰|(?:블로그|카페|인스타).*(?:작성|올리|게시|포스팅|인증)/.test(entry.todo.text)) {
+      if (!reviews.length) groups.push(reviews)
+      reviews.push(entry)
+    } else {
+      groups.push([entry])
+    }
+  }
+  return groups
 }
 
 export function describe(text: string, data: Preparation, venue: string) {

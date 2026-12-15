@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { changeGuest, emptyPlan, newGuest, guestFromForm, percent } from '../src/lib/plan-edit.ts'
 import { planTotals, comparePlan } from '../src/lib/wedding-plan.ts'
+import { mergeVenue, importVenue } from '../src/lib/venue-contract.ts'
 import { planCosts } from '../src/lib/plan-costs.ts'
 import { groupAmount, whole } from '../src/lib/plan-fields.ts'
 
@@ -35,6 +36,28 @@ function edit(row, changes) {
 
 const empty = emptyPlan()
 assert.equal(empty.contract.guarantee, null)
+const legacy = { venue: '준비 예식장', hall: '가든홀', contact: '담당자', arrangements: '지하 주차장', date: '2027-06-19', time: '10:30' }
+const combined = mergeVenue(empty.contract, legacy)
+for (const [key, value] of Object.entries(legacy)) assert.equal(combined[key], value)
+assert.equal(empty.contract.contact, undefined)
+const migrated = { ...combined, contact: '', time: '', venue: '', date: '' }
+assert.deepEqual(mergeVenue(migrated, legacy), migrated, 'Do not restore deliberately deleted details')
+for (const date of ['2027. 6. 26. (토) 오후 1:30', '2027-06-26T13:30', '2027년 6월 26일 13시 30분']) {
+  const sheet = { ...empty.contract, date, venue: '계약 예식장', guarantee: 120 }
+  const next = importVenue(sheet, combined)
+  assert.equal(next.venue, sheet.venue)
+  assert.equal(next.date, '2027-06-26')
+  assert.equal(next.time, '13:30')
+  assert.equal(next.hall, legacy.hall)
+  assert.equal(next.contact, legacy.contact)
+  assert.equal(next.arrangements, legacy.arrangements)
+  assert.equal(next.guarantee, 120)
+}
+for (const date of ['2027-02-29', '2027-06-12 25:85', '일시 협의 중']) {
+  const next = mergeVenue({ ...empty.contract, date }, legacy)
+  assert.equal(next.originalDate, date)
+  assert.equal(next.date, legacy.date)
+}
 const guest = edit(newGuest('bride'), {
   name: '  모의 하객 ', category: '친구', invitation: '실물', copies: '', adults: 2, children: 1, probability: '80%',
 })

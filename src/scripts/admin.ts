@@ -6,10 +6,11 @@ import {
 import { renderBoard } from './plan-board'
 import { setupDocuments } from './admin-documents'
 import { setupGallery } from './admin-gallery'
-import { setupPreparation, loadPreparation, clearPreparation, setContractCount, setPrepBusy } from './preparation'
+import { setupPreparation, loadPreparation, clearPreparation, resolveVenue, setVenueContract, setPrepBusy } from './preparation'
 import { captureTransfer, setupSource, closeSource, sourceError } from './plan-source'
 import { setupGuestEditor } from './guest-editor'
 import { setupContractEditor, setupVenueContract } from './contract-editor'
+import { importVenue } from '../lib/venue-contract'
 import { emptyPlan, changeGuest } from '../lib/plan-edit'
 import { normalizeName as normal, type PlanRow, type WeddingPlan } from '../lib/wedding-plan'
 
@@ -266,8 +267,9 @@ const saveContract = (contract: WeddingPlan['contract']) =>
 const contractEditor = setupContractEditor(saveContract)
 const venueContract = setupVenueContract(saveContract)
 function syncContract() {
-  setContractCount(demo && !snapshot?.revision ? null : snapshot?.plan?.contract.guarantee ?? null)
-  venueContract.fill(snapshot ? (snapshot.plan ?? emptyPlan()).contract : null)
+  const contract = snapshot ? resolveVenue((snapshot.plan ?? emptyPlan()).contract) : null
+  setVenueContract(contract)
+  venueContract.fill(contract)
   if (!snapshot) get('venue-error').textContent = '계약 정보를 불러오지 못했어요. 새로고침해 주세요.'
 }
 function openGuest(row: PlanRow | null) {
@@ -277,11 +279,15 @@ function openGuest(row: PlanRow | null) {
 }
 get('plan-contract').onclick = get('cost-edit').onclick = () => {
   if (!snapshot) return notify('계약 정보를 불러오지 못했어요. 비용·정산에서 새로고침해 주세요.')
-  if (!busy) contractEditor.open((snapshot.plan ?? emptyPlan()).contract)
+  if (!busy) contractEditor.open(resolveVenue((snapshot.plan ?? emptyPlan()).contract))
 }
 const startTransfer = setupSource(() => snapshot, plan => run(async () => {
   if (!snapshot) return
   const base = snapshot
+  if (plan) {
+    const current = resolveVenue((base.plan ?? emptyPlan()).contract)
+    plan = { ...plan, contract: importVenue(plan.contract, current) }
+  }
   const result = await saveSnapshot(base.revision, plan)
   if (snapshot !== base || dashboard.hidden) return
   snapshot = result
@@ -355,7 +361,7 @@ get('close').onclick = () => dialog.close()
 dialog.onclose = () => { if (!dialog.open) clearDetail() }
 
 search.oninput = side.onchange = status.onchange = showRows
-setupPreparation(run, id => switchPanel(id, true), notify, documents.resultPhotos)
+setupPreparation(run, id => switchPanel(id, true), documents.resultPhotos)
 get('refresh').onclick = () => {
   void run(async () => {
     const ticket = session

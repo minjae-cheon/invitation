@@ -32,9 +32,12 @@ function shelf(root: HTMLElement) {
   }
   toggle.onclick = () => expand(body.hidden)
   return {
-    scope: root.dataset.docScope!, expand, list: get('list'), status: get('status'), count: get('count'),
-    input: get<HTMLInputElement>('input'), add: get<HTMLButtonElement>('add'), help: get('hint'),
-    setup: get<HTMLButtonElement>('sql'), retry: get<HTMLButtonElement>('retry'),
+    root, toggle, scope: root.dataset.docScope!, expand, list: get('list'), status: get('status'), count: get('count'),
+    help: get('hint'),
+    upload: root.hasAttribute('data-doc-existing') ? null : {
+      input: get<HTMLInputElement>('input'), add: get<HTMLButtonElement>('add'),
+      setup: get<HTMLButtonElement>('sql'), retry: get<HTMLButtonElement>('retry'),
+    },
   }
 }
 type Shelf = ReturnType<typeof shelf>
@@ -42,6 +45,7 @@ type Shelf = ReturnType<typeof shelf>
 export function setupDocuments(onAuthFailure: () => void) {
   const shelves = [...document.querySelectorAll<HTMLElement>('[data-doc-scope]')].map(shelf)
   const todoShelf = shelves.find(s => s.scope === 'todo')!
+  const archive = el<HTMLDetailsElement>('archive')
   const template = el<HTMLTemplateElement>('entry')
   const rename = el<HTMLDialogElement>('rename-dialog')
   const renameForm = el<HTMLFormElement>('rename-form')
@@ -112,17 +116,27 @@ export function setupDocuments(onAuthFailure: () => void) {
 
   function controls() {
     for (const s of shelves) {
-      s.add.hidden = mode === 'setup' || mode === 'retry'
-      s.input.disabled = s.add.disabled = mode !== 'ready' || writing
-      s.setup.hidden = mode !== 'setup'
-      s.retry.hidden = mode !== 'retry'
+      if (s.upload) {
+        const { add, input, setup, retry } = s.upload
+        add.hidden = mode === 'setup' || mode === 'retry'
+        input.disabled = add.disabled = mode !== 'ready' || writing
+        setup.hidden = mode !== 'setup'
+        retry.hidden = mode !== 'retry'
+      } else {
+        const empty = !s.list.childElementCount
+        // Opening the archive should reveal its contents without another click.
+        if (empty || s.root.hidden) s.expand(!empty && archive.contains(s.root))
+        s.root.hidden = empty
+      }
       s.help.textContent = mode === 'setup' ? '비공개 보관함을 한 번 설정하면 계약서와 관련 문서를 첨부할 수 있어요.' :
-        mode === 'retry' ? '첨부파일 목록을 불러오지 못했어요.' : demo ? '미리보기 파일은 이 화면을 닫거나 새로고침하면 사라져요.' : hint
+        mode === 'retry' ? '첨부파일 목록을 불러오지 못했어요.' : demo ? '미리보기 파일은 이 화면을 닫거나 새로고침하면 사라져요.' : s.upload ? hint : ''
       if (mode === 'ready' && s.list.childElementCount > 1) s.help.textContent += ' 왼쪽 손잡이를 끌거나 눌러 순서를 바꿔요.'
       s.list.querySelectorAll<HTMLButtonElement>('[data-doc-delete], [data-doc-rename], [data-doc-grip], [data-doc-order] button').forEach(button => {
         button.disabled = writing || mode !== 'ready' || button.hasAttribute('data-edge')
       })
     }
+    archive.hidden = !archive.querySelector('[data-doc-scope]:not([hidden])')
+    if (archive.hidden) archive.open = false
     retry.disabled = mode === 'loading'
   }
 
@@ -144,7 +158,8 @@ export function setupDocuments(onAuthFailure: () => void) {
     writing = reload = false
     mode = 'locked'
     for (const s of shelves) {
-      s.input.value = s.count.textContent = s.status.textContent = ''
+      if (s.upload) s.upload.input.value = ''
+      s.count.textContent = s.status.textContent = ''
       s.list.replaceChildren()
       s.expand(false)
     }
@@ -261,8 +276,8 @@ export function setupDocuments(onAuthFailure: () => void) {
   }
 
   function photoUnavailable() {
-    if (mode === 'setup') return '할 일 상단에서 비공개 보관함을 먼저 설정해 주세요.'
-    if (mode === 'retry') return '할 일 상단에서 첨부파일을 다시 불러와 주세요.'
+    if (mode === 'setup') return '비용·정산에서 비공개 보관함을 먼저 설정해 주세요.'
+    if (mode === 'retry') return '화면 상단에서 새로고침해 주세요.'
     if (mode === 'locked') return '다시 로그인해 주세요.'
     return '첨부파일을 처리하고 있어요. 잠시 후 다시 시도해 주세요.'
   }
@@ -420,7 +435,11 @@ export function setupDocuments(onAuthFailure: () => void) {
         if (!signal.aborted) {
           confirm.disabled = cancel.disabled = close.disabled = false
           finishWrite()
-          if (!viewer.open) s.add.focus({ preventScroll: true })
+          if (!viewer.open) {
+            const target = s.upload?.add ?? (!s.root.hidden ? s.toggle :
+              s === todoShelf ? document.getElementById('todo-add') : archive.querySelector('summary'))
+            target?.focus({ preventScroll: true })
+          }
         }
       }
     }
@@ -520,15 +539,17 @@ export function setupDocuments(onAuthFailure: () => void) {
   }
 
   for (const s of shelves) {
-    s.input.accept = acceptedFiles
-    s.add.onclick = () => s.input.click()
-    s.input.onchange = () => {
-      const files = Array.from(s.input.files ?? [])
-      s.input.value = ''
+    if (!s.upload) continue
+    const { input, add: picker } = s.upload
+    input.accept = acceptedFiles
+    picker.onclick = () => input.click()
+    input.onchange = () => {
+      const files = Array.from(input.files ?? [])
+      input.value = ''
       void add(s, files)
     }
-    s.retry.onclick = () => { void load() }
-    s.setup.onclick = () => {
+    s.upload.retry.onclick = () => { void load() }
+    s.upload.setup.onclick = () => {
       source.hidden = true
       explanation.textContent = ''
       setup.showModal()
